@@ -1,9 +1,21 @@
 import { validate, apply } from './engine.js';
+import { storyDay } from './storyteller.js';
 
-const load = f => fetch(new URL(`../state/${f}`, import.meta.url)).then(r => r.json());
-const [world, today] = await Promise.all([load('world.json'), load('events.json')]);
-const events = validate(today.events, world);
-if (events.length < today.events.length) console.warn(`engine dropped ${today.events.length - events.length} invalid events`);
+const load = f => fetch(new URL(`../state/${f}`, import.meta.url), { cache: 'no-store' }).then(r => r.json());
+const SAVE = 'agent-town-save';
+const saved = (() => { try { return JSON.parse(globalThis.localStorage.getItem(SAVE)); } catch { return null; } })();
+const [fileWorld, today] = await Promise.all([load('world.json'), load('events.json')]);
+// Keep playing your own town, unless the server (Director) is further along.
+const world = saved && saved.day >= fileWorld.day ? saved : fileWorld;
+world.faith = world.faith ?? 50; world.pending = world.pending || [];
+const firstDay = world.day;
+let events = today.day === world.day ? validate(today.events, world) : storyDay(world);
+if (today.day === world.day && events.length < today.events.length) console.warn(`engine dropped ${today.events.length - events.length} invalid events`);
+const KEEP = ['id', 'name', 'role', 'mood', 'location', 'rel', 'body', 'hair', 'skin', 'acc', 'tag', 'work', 'home', 'goal', 'secret', 'lines'];
+function save() {
+  const citizens = world.citizens.map(c => Object.fromEntries(KEEP.filter(k => k in c).map(k => [k, c[k]])));
+  try { globalThis.localStorage.setItem(SAVE, JSON.stringify({ ...world, citizens })); } catch { /* private mode or Node: play without saving */ }
+}
 
 const W = 320, H = 200, S = 3;
 const $ = id => document.getElementById(id);
@@ -168,7 +180,8 @@ function chooseDest(c) {
 // ---------- state ----------
 const DAY = 90;
 let t = 0, speed = 1, paused = reduce, day = world.day;
-let particles = [], flood = null, fire = null, bolt = null, flash = 0, glitch = 0, ufo = null, rumorS = null, build = null, statue = false;
+let godStatue = world.inventions.includes('god-statue');
+let particles = [], flood = null, fire = null, bolt = null, flash = 0, glitch = 0, ufo = null, rumorS = null, build = null, statue = world.inventions.includes('statue');
 let selected = null, hover = null, prayerOn = null;
 const clouds = [{ x: 20, y: 40, r: 26 }, { x: 170, y: 120, r: 34 }, { x: 290, y: 20, r: 22 }];
 
@@ -248,7 +261,7 @@ const POW = {
   },
   aliens() {
     if (ufo || C.zorp) return; ufo = { x: -24, y: 30, phase: 'in', t: 0 };
-    news('UFO SPOTTED OVER AI TOWN', 'Dr. Ada: "I told you so." Mayor Gus: "Can it vote?"');
+    news('UFO SPOTTED OVER AI TOWN', 'Dr. Ada: "I told you so." Gus: "Can it vote?"');
     say(C.ada, 'I KNEW IT!');
   },
   stranger() {
@@ -260,12 +273,15 @@ const POW = {
   },
   glitch() { glitch = 1.3; },
 };
-document.querySelectorAll('[data-p]').forEach(btn => btn.onclick = () => { POW[btn.dataset.p](); syncButtons(); });
+// Miracles cost faith; answering prayers earns it back.
+const COST = { flood: 15, lightning: 10, rumor: 5, swap: 10, aliens: 20, stranger: 10 };
+document.querySelectorAll('[data-p]').forEach(btn => btn.onclick = () => {
+  const p = btn.dataset.p; if (world.faith < COST[p]) return;
+  world.pending.push({ power: p }); play({ type: 'faith', delta: -COST[p] }); POW[p]();
+});
 function syncButtons() {
-  document.querySelector('[data-p=flood]').disabled = !!flood;
-  document.querySelector('[data-p=aliens]').disabled = !!(ufo || C.zorp);
-  document.querySelector('[data-p=stranger]').disabled = !!C.stranger;
-  document.querySelector('[data-p=rumor]').disabled = !!rumorS;
+  const busy = { flood: !!flood, aliens: !!(ufo || C.zorp), stranger: !!C.stranger, rumor: !!rumorS };
+  document.querySelectorAll('[data-p]').forEach(b => { b.disabled = busy[b.dataset.p] || world.faith < COST[b.dataset.p]; });
 }
 
 // ---------- prayers ----------
@@ -285,11 +301,28 @@ $('prYes').onclick = () => endPrayer(true); $('prNo').onclick = () => endPrayer(
 // shortcut: known inventions get canned code and an effect; real modules arrive in M4.
 const CODE = {
   jetpack: ['function ignite(dex) {', '  dex.fuel = 100;', '  thrust(dex, UP * 9.8);', '}', 'if (!mayor.permit) warn("lol");', 'tests: 12 passed ✓'],
+  'pie-cannon': ['class PieCannon {', '  fire(target) { aim(target, "face"); }', '}', 'cannon.load(rosa.pies);', 'tests: 7 passed ✓'],
+  teleporter: ['function teleport(who, to) {', '  who.atoms.scatter();', '  who.atoms.gather(to); // usually', '}', 'tests: 3 passed, 1 "fine" ✓'],
+  'weather-machine': ['weather.set("rain", 0.2);', 'weather.set("rain", 1.0); // oops', 'button.rain.stuck = true;', 'tests: skipped (raining)'],
+  'truth-serum': ['const serum = mix(honesty, pie);', 'clawd.drink(serum);', 'clawd.say(clawd.secret);', 'tests: 1 passed, 1 regret'],
+  'god-statue': ['const god = imagine();', 'god.hat = "top";', 'statue.of(god).place(park);', 'tests: faith passed ✓'],
   statue: ['const statue = new Statue(mayor);', 'statue.size = "HUGE";', 'statue.material = "gold-ish";', 'place(statue, cityHall.lawn);', 'tests: 4 passed ✓'],
 };
 const BUILT = {
   jetpack: c => { c.flying = { t: 0 }; say(c, 'WHEEEEE!', 4); },
   statue: () => { statue = true; burst(70, 50, 30, ['#ffd54f', '#fff'], 30, 1, 10); },
+  'pie-cannon': () => {
+    for (let i = 0; i < 8; i++) setTimeout(() => burst(rand(20, 300), rand(20, 130), 25, ['#f6c177', '#e8a85d', '#fff3d6', '#c0392b'], 50, 1.4, 60, 2), i * 250);
+    cits.slice(0, 4).forEach(x => say(x, pick(['PIE!!', 'My hair!', 'Delicious violence.'])));
+  },
+  teleporter: c => {
+    burst(c.x, c.y - 6, 30, ['#a29bfe', '#fff'], 40, 1, 0);
+    const p = P[pick(Object.keys(P))]; Object.assign(c, { x: p.x, y: p.y, road: null, path: [], wait: 3 });
+    burst(c.x, c.y - 6, 30, ['#a29bfe', '#fff'], 40, 1, 0); say(c, 'Wrong place. Science!');
+  },
+  'weather-machine': () => POW.flood(),
+  'truth-serum': c => { say(c, 'I have to say something…'); POW.rumor(c); },
+  'god-statue': () => { godStatue = true; burst(250, 116, 40, ['#ffd54f', '#fff'], 40, 1.2, 10); },
 };
 function startBuild(e) {
   const c = C[e.who];
@@ -311,7 +344,7 @@ function play(e) {
     case 'move': if (!c.flying) { go(c, e.to); c.wait = 10; } break; // linger so crowds hold together
     case 'rumor': POW.rumor(C[e.about], e.chain.map(id => C[id])); break;
     case 'power': POW[e.name](target(e)); break;
-    case 'prayer': prayer(c, e.text, () => POW[e.grant](target(e)), () => { if (e.no) say(c, e.no); }); break;
+    case 'prayer': prayer(c, e.text, () => { answered(c, true); POW[e.grant](target(e)); }, () => { answered(c, false); if (e.no) say(c, e.no); }); break;
     case 'invent': startBuild(e); break;
     case 'headline': news(e.head, e.sub); break;
     case 'elect': elected(c); break;
@@ -319,13 +352,24 @@ function play(e) {
   if (e.type !== 'say' && e.type !== 'headline') { renderPeople(); syncButtons(); if (selected) select(selected); }
 }
 let evI = 0;
+function answered(c, granted) {
+  world.pending.push({ prayer: true, who: c.id, granted });
+  play({ type: 'faith', delta: granted ? 10 : -6 }); play({ type: 'mood', who: c.id, delta: granted ? 15 : -10 });
+}
+// Tomorrow: the Director's day if the server has one, else the storyteller writes it from what happened today.
+function newDay() {
+  world.day++; evI = 0;
+  events = storyDay(world); world.pending = []; save();
+  load('events.json').then(d => { if (d.day === world.day && evI === 0) events = validate(d.events, world); }).catch(() => {});
+}
 
 // ---------- update ----------
 function update(dt) {
   t += dt;
-  const d = world.day + Math.floor(t / DAY); if (d !== day) { day = d; $('pDay').textContent = 'Day ' + day; }
-  // shortcut: plays one day, then the town just lives; M2 loads the Director's next day here.
-  while (evI < events.length && t >= events[evI].at * DAY) play(events[evI++]);
+  if (t >= (world.day - firstDay + 1) * DAY) newDay();
+  if (world.day !== day) { day = world.day; $('pDay').textContent = 'Day ' + day; }
+  const dayT = t - (world.day - firstDay) * DAY;
+  while (evI < events.length && dayT >= events[evI].at * DAY) play(events[evI++]);
 
   for (const c of cits) {
     if (c.bubble && (c.bubble.t -= dt) <= 0) c.bubble = null;
@@ -456,6 +500,8 @@ function bubble(c) {
 }
 function render() {
   g.drawImage(bgc, 0, 0);
+  if (godStatue) { g.fillStyle = '#8d8d8d'; g.fillRect(244, 124, 13, 4); g.fillStyle = 'rgba(255,240,150,.5)'; g.fillRect(246, 100, 9, 2);
+    person(g, 250, 124, { body:'#fff4c2', skin:'#ffe7a0', hair:'#fff4c2', acc:'tophat' }, 0, false); }
   if (statue) { g.fillStyle = '#8d8d8d'; g.fillRect(66, 57, 8, 4); person(g, 70, 57, { body:'#e1b12c', skin:'#fbc531', hair:'#e1b12c', acc:'tophat' }, 0, false); }
   if (fire) { const f = fire.b; g.fillStyle = 'rgba(255,90,0,.25)'; g.fillRect(f.x - 2, f.y, f.w + 4, f.h); }
   if (C.clawd && WIN.length) for (const w of WIN) if (w.inc && Math.sin(t * 6 + w.s * 20) > .3) { g.fillStyle = '#7fe3c4'; g.fillRect(w.x + 1, w.y + 3, 1, 1); g.fillRect(w.x + 3, w.y + 1, 1, 1); }
@@ -515,7 +561,7 @@ function render() {
   }
   // HUD
   const h = hour(), hh = Math.floor(h), mm = Math.floor((h - hh) * 60 / 10) * 10;
-  const hud = `DAY ${day}  ·  ${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}  ${dk > .3 ? '🌙' : '☀️'}${paused ? '  ·  PAUSED' : ''}`;
+  const hud = `DAY ${day}  ·  ${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}  ${dk > .3 ? '🌙' : '☀️'}  ·  🙏 FAITH ${world.faith | 0}${paused ? '  ·  PAUSED' : ''}`;
   ctx.font = '800 14px system-ui, sans-serif'; const hw = ctx.measureText(hud).width + 24;
   ctx.fillStyle = 'rgba(10,12,20,.72)'; rr(ctx, 12, 12, hw, 30, 15); ctx.fill(); ctx.fillStyle = '#fff'; ctx.fillText(hud, 24, 32);
 }
@@ -531,6 +577,8 @@ cv.addEventListener('click', e => { const c = citizenAt(e); if (c) select(c); })
 $('pause').onclick = () => { paused = !paused; $('pause').textContent = paused ? '▶ Play' : '⏸ Pause'; };
 $('speed').onclick = () => { speed = speed === 1 ? 2 : speed === 2 ? 4 : 1; $('speed').textContent = `⏩ ${speed}×`; };
 if (paused) $('pause').textContent = '▶ Play';
+$('reset').onclick = () => { try { globalThis.localStorage.removeItem(SAVE); } catch {} location.reload(); };
+syncButtons();
 $('pDay').textContent = 'Day ' + day;
 
 world.citizens.forEach(p => { const pl = P[p.work]; addCitizen(p, pl.x + rand(-6, 6) | 0, pl.y); });

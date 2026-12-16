@@ -15,7 +15,9 @@ const TYPES = {
   invent:   { who: 'id', id: 'slug', spec: 'text' },
   headline: { head: 'text', sub: 'text?' },
   elect:    { who: 'id' },
+  faith:    { delta: 'num', why: 'text?' },
 };
+export const EVENT_TYPES = TYPES;
 
 const fieldOk = (kind, v, ids, places) => ({
   id: () => ids.has(v),
@@ -49,6 +51,7 @@ export function apply(world, e) {
     case 'move': C(e.who).location = e.to; break;
     case 'mood': { const c = C(e.who); c.mood = Math.max(0, Math.min(100, c.mood + e.delta)); break; }
     case 'rel': { const a = C(e.a); a.rel = a.rel || {}; a.rel[e.b] = Math.max(-100, Math.min(100, (a.rel[e.b] || 0) + e.delta)); break; }
+    case 'faith': world.faith = Math.max(0, Math.min(100, (world.faith ?? 50) + e.delta)); break;
     case 'invent': if (!world.inventions.includes(e.id)) world.inventions.push(e.id); break;
     case 'elect': {
       const old = C(world.mayor);

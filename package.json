@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "start": "python3 -m http.server 8000",
-    "test": "node --test tests/engine.test.js && node tests/smoke.js"
+    "director": "node src/director.js",
+    "test": "node --test tests/engine.test.js tests/story.test.js && node tests/smoke.js"
   }
 }

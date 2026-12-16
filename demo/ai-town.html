@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
 <title>AI Town · tiny demo</title>
 <style>
   :root { --bg:#0d0f15; --panel:#161a24; --line:#272d3c; --text:#e9ebf1; --muted:#97a0b3; --accent:#ffcc4d; }
@@ -24,6 +25,7 @@
   button:hover:not(:disabled) { background:linear-gradient(#36405c,#2a3045); transform: translateY(-1px); }
   button:disabled { opacity:.4; cursor:not-allowed; }
   button:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+  button small { opacity:.7; font-size:11px; }
   button.god { border-color:#6b5a2a; background:linear-gradient(#3a3320,#29251a); }
   .ctl { margin-left:auto; display:flex; gap:8px; }
   .note { color:var(--muted); font-size:12.5px; margin-top:10px; }
@@ -95,15 +97,15 @@
     </div>
     <div class="powers">
       <span class="lbl">God powers</span>
-      <button class="god" data-p="flood">🌊 Flood</button>
-      <button class="god" data-p="lightning">⚡ Lightning</button>
-      <button class="god" data-p="rumor">🗣️ Start a rumor</button>
-      <button class="god" data-p="swap">🔄 Swap two minds</button>
-      <button class="god" data-p="aliens">🛸 Aliens</button>
-      <button class="god" data-p="stranger">🧥 Send a stranger</button>
-      <div class="ctl"><button id="speed">⏩ 1×</button><button id="pause">⏸ Pause</button></div>
+      <button class="god" data-p="flood">🌊 Flood <small>🙏15</small></button>
+      <button class="god" data-p="lightning">⚡ Lightning <small>🙏10</small></button>
+      <button class="god" data-p="rumor">🗣️ Start a rumor <small>🙏5</small></button>
+      <button class="god" data-p="swap">🔄 Swap two minds <small>🙏10</small></button>
+      <button class="god" data-p="aliens">🛸 Aliens <small>🙏20</small></button>
+      <button class="god" data-p="stranger">🧥 Send a stranger <small>🙏10</small></button>
+      <div class="ctl"><button id="reset" title="Start over from day 1">🔄 New town</button><button id="speed">⏩ 1×</button><button id="pause">⏸ Pause</button></div>
     </div>
-    <div class="note">Today plays from <code>state/events.json</code>. Next, Claude writes each day and Codex builds what citizens invent. Click anyone to read their secret.</div>
+    <div class="note">Miracles cost 🙏 faith. Answer prayers to earn it back, or watch the town stop believing. Claude (or the built-in storyteller) writes every new day, and your town is saved in this browser. Click anyone to read their secret.</div>
   </div>
 
   <aside>

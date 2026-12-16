@@ -10,9 +10,27 @@ Claude writes each town day (who does what, who lies, who wins the election). Wh
 npm start   # python3 -m http.server 8000
 ```
 
-Open http://localhost:8000/demo/ai-town.html. It plays by itself. Use the god powers (flood, lightning, rumor, swap minds, aliens, stranger) and answer prayers. (Opening the file directly won't work, because browsers block modules on `file://`.)
+Open http://localhost:8000/demo/ai-town.html. (Opening the file directly won't work, because browsers block modules on `file://`.)
 
-The day plays from `state/events.json`, written by hand for now. No AI runs in it yet.
+**How to play.** The town lives on its own: feuds, rumors, inventions, elections every third day. You are its god.
+- Miracles (flood, lightning, rumor, swap minds, aliens, stranger) cost 🙏 faith.
+- Citizens pray to you. Grant a prayer for +10 faith, ignore it for -6, and they remember either way.
+- Low faith and the town turns on you (the priest opens a bar). High faith and they build you a statue.
+- Your town is saved in the browser. 🔄 New town starts over.
+
+## The Director (Claude writes each day)
+
+```bash
+npm run director        # apply today, ask Claude for tomorrow, write state/
+```
+
+It runs `claude -p` (Claude Code, signed in). If Claude fails or returns junk, the built-in storyteller (`src/storyteller.js`) writes the day, so the town never stops. Every 3 hours on the server:
+
+```cron
+0 */3 * * * cd ~/agent-town && node src/director.js --commit && git push
+```
+
+The browser picks up the Director's day at the next day change.
 
 ## Repo
 
@@ -20,9 +38,11 @@ The day plays from `state/events.json`, written by hand for now. No AI runs in i
 |---|---|
 | `demo/ai-town.html` | Page shell for the town |
 | `src/engine.js` | Validates and applies events; shared by Node and the browser |
-| `src/render.js` | Pixel town, citizens, god powers, event player |
-| `state/world.json` | Town state: citizens, places, mayor, inventions |
-| `state/events.json` | Today's events (the Director writes this from M2) |
+| `src/render.js` | Pixel town, citizens, god powers, faith, event player, save |
+| `src/storyteller.js` | Writes a day from the world's state, no AI needed |
+| `src/director.js` | Asks Claude to write the next day; storyteller fallback |
+| `state/world.json` | Town state at the start of the day: citizens, places, mayor, faith, inventions |
+| `state/events.json` | That day's events (written by the Director) |
 | `demo/orca-workflow.html` | How the agents run on a remote Orca server, animated |
 | `docs/plan.html` | Milestones |
 | `docs/high-level-design.html` | Parts and how they connect |

@@ -2,10 +2,11 @@
   "day": 1,
   "hour": 7,
   "mayor": "gus",
+  "faith": 50,
   "inventions": [],
   "places": ["diner", "hall", "news", "bar", "church", "apart", "house", "inc", "lab", "park", "market"],
   "citizens": [
-    { "id": "gus", "name": "Mayor Gus", "role": "Mayor", "mood": 70, "location": "hall", "rel": { "mina": -30 },
+    { "id": "gus", "name": "Gus", "role": "Mayor", "mood": 70, "location": "hall", "rel": { "mina": -30 },
       "body": "#e67e22", "hair": "#555", "skin": "#f1c27d", "acc": "tophat", "work": "hall", "home": "apart",
       "goal": "Stay mayor forever", "secret": "rigged the last election by 3 votes",
       "lines": ["Vote Gus. Or else.", "Taxes are up. You're welcome.", "Who painted my statue pink?"] },
