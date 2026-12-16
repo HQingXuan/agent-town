@@ -125,6 +125,8 @@ const W = 320, H = 200, S = 3;
 const $ = id => document.getElementById(id);
 const rand = (a, b) => a + Math.random() * (b - a);
 const pick = a => a[Math.floor(Math.random() * a.length)];
+// Town text will come from an AI later, so never insert it as raw HTML.
+const esc = s => String(s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 const cv = $('town'); cv.width = W * S; cv.height = H * S;
@@ -314,7 +316,7 @@ function news(head, sub) {
   if (ph.textContent) { old.unshift(ph.textContent); if (old.length > 5) old.pop(); }
   ph.textContent = head; $('pSub').textContent = sub || '';
   ph.classList.remove('flash'); void ph.offsetWidth; ph.classList.add('flash');
-  $('pOld').innerHTML = old.map(h => `<li>${h}</li>`).join('');
+  $('pOld').innerHTML = old.map(h => `<li>${esc(h)}</li>`).join('');
 }
 function renderPeople() {
   const box = $('people'); box.innerHTML = '';
@@ -323,7 +325,7 @@ function renderPeople() {
     const pc = document.createElement('canvas'); pc.width = 16; pc.height = 20; const x2 = pc.getContext('2d');
     person(x2, 8, 18, c, 0, false);
     d.appendChild(pc);
-    d.insertAdjacentHTML('beforeend', `<div class="n">${c.name}</div><div class="mood"><i id="m-${c.id}"></i></div>`);
+    d.insertAdjacentHTML('beforeend', `<div class="n">${esc(c.name)}</div><div class="mood"><i id="m-${esc(c.id)}"></i></div>`);
     d.onclick = d.onkeydown = e => { if (e.type === 'keydown' && e.key !== 'Enter') return; select(c); };
     box.appendChild(d);
   });
@@ -336,11 +338,11 @@ function updateMoods() {
 function select(c) {
   selected = c; renderPeople();
   const place = c.dest ? (typeof c.dest === 'string' ? (BB[c.dest] ? BB[c.dest].name : c.dest) : 'somewhere') : 'nowhere';
-  $('detail').innerHTML = `<h3>${c.name}</h3><div class="r">${c.role}</div>
-    <div class="k">Goal</div><div>${c.goal}</div>
+  $('detail').innerHTML = `<h3>${esc(c.name)}</h3><div class="r">${esc(c.role)}</div>
+    <div class="k">Goal</div><div>${esc(c.goal)}</div>
     <div class="k">Mood</div><div>${c.mood > 60 ? '😊 Happy' : c.mood > 30 ? '😐 Uneasy' : '😡 Furious'} (${c.mood | 0}/100)</div>
-    <div class="k">Heading to</div><div>${place}</div>
-    <div class="k">Secret · click to reveal</div><div class="secret" id="sec">${c.secret[0].toUpperCase() + c.secret.slice(1)}</div>`;
+    <div class="k">Heading to</div><div>${esc(place)}</div>
+    <div class="k">Secret · click to reveal</div><div class="secret" id="sec">${esc(c.secret[0].toUpperCase() + c.secret.slice(1))}</div>`;
   $('sec').onclick = e => e.target.classList.add('open');
 }
 

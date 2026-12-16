@@ -48,7 +48,7 @@ tests/                   smoke + engine tests</pre>
 <tr><td><code>invent</code></td><td>who, id, spec</td><td>Queues a Builder task</td></tr>
 <tr><td><code>headline</code></td><td>head, sub</td><td>Newspaper</td></tr>
 </table>
-<p>Each event also has <code>at</code> (0–1, its time in the day). The engine drops unknown types, unknown citizen ids and text over 140 characters. It caps a day at 60 events.</p>
+<p>Each event also has <code>at</code> (0–1, its time in the day). The engine drops unknown types, unknown citizen ids and text over 140 characters. It caps a day at 60 events. The renderer escapes all event text and never inserts it as HTML.</p>
 
 <h2>Director</h2>
 <pre># src/director.js, run by a systemd timer every 3 hours
