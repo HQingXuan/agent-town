@@ -43,12 +43,13 @@ tests/                   smoke + engine tests</pre>
 <tr><td><code>mood</code></td><td>who, delta, why</td><td>Changes mood</td></tr>
 <tr><td><code>rel</code></td><td>a, b, delta</td><td>Changes a friendship</td></tr>
 <tr><td><code>rumor</code></td><td>about, chain[]</td><td>Spreads a secret</td></tr>
-<tr><td><code>power</code></td><td>name, target</td><td>Flood, lightning, swap, …</td></tr>
-<tr><td><code>prayer</code></td><td>who, text, grant</td><td>Push to your phone. <code>grant</code> is the power used if you say yes</td></tr>
+<tr><td><code>power</code></td><td>name, target?</td><td>Flood, lightning, rumor, swap, aliens, stranger, glitch</td></tr>
+<tr><td><code>prayer</code></td><td>who, text, grant, target?, no?</td><td>Push to your phone. <code>grant</code> is the power used (on <code>target</code>) if you say yes; the citizen says <code>no</code> if you ignore it</td></tr>
 <tr><td><code>invent</code></td><td>who, id, spec</td><td>Queues a Builder task</td></tr>
 <tr><td><code>headline</code></td><td>head, sub</td><td>Newspaper</td></tr>
+<tr><td><code>elect</code></td><td>who</td><td>Makes <code>who</code> mayor</td></tr>
 </table>
-<p>Each event also has <code>at</code> (0–1, its time in the day). The engine drops unknown types, unknown citizen ids and text over 140 characters. It caps a day at 60 events. The renderer escapes all event text and never inserts it as HTML.</p>
+<p>Each event also has <code>at</code> (0–1, its time in the day). The engine drops unknown types, unknown citizen ids and places, missing fields, and text over 140 characters. It caps a day at 60 events. The renderer escapes all event text and never inserts it as HTML.</p>
 
 <h2>Director</h2>
 <pre># src/director.js, run by a systemd timer every 3 hours
@@ -71,7 +72,8 @@ Header: Authorization: Bearer $GOD_KEY</pre>
 
 <h2>Tests</h2>
 <ul>
-<li><code>tests/smoke.js</code>: runs the renderer headless (exists today).</li>
+<li><code>tests/smoke.js</code>: runs the renderer headless through a whole day of <code>state/events.json</code>.</li>
+<li><code>tests/engine.test.js</code>: validation, apply, and replay determinism.</li>
 <li>Engine: bad events are dropped, and a known day replays to the same world state.</li>
 <li>Each invention: Codex adds one test, and Builder doesn't merge without it.</li>
 </ul>

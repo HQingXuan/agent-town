@@ -1,10 +1,6 @@
-// Runs demo/ai-town.html headless with stubbed DOM and canvas; fails on any runtime error.
-const fs = require('fs');
-const path = require('path');
-const assert = require('assert');
-
-const html = fs.readFileSync(path.join(__dirname, '..', 'demo', 'ai-town.html'), 'utf8');
-const script = html.match(/<script>([\s\S]*)<\/script>/)[1];
+// Runs the renderer headless with stubbed DOM and canvas, playing state/events.json; fails on any runtime error.
+import { readFileSync } from 'node:fs';
+import assert from 'node:assert/strict';
 
 const noop = () => {};
 const ctx = () => new Proxy({}, {
@@ -33,8 +29,9 @@ const timers = [];
 global.requestAnimationFrame = f => { frame = f; };
 global.setTimeout = f => timers.push(f);
 global.performance = { now: () => now };
+global.fetch = async url => ({ json: async () => JSON.parse(readFileSync(url)) });
 
-eval(script);
+await import('../src/render.js');
 
 const headlines = new Set();
 for (let i = 0; i < 60 * 400; i++) {
@@ -46,4 +43,6 @@ for (let i = 0; i < 60 * 400; i++) {
   headlines.add(document.getElementById("pHead").textContent);
 }
 assert(headlines.size >= 8, `expected the story to move, saw ${headlines.size} headlines`);
+for (const h of ['BARTENDER MINA RUNS FOR MAYOR', 'ENGINEER FLIES OVER TOWN', 'MINA WINS! GUS DEMANDS RECOUNT', 'MAYOR UNVEILS STATUE OF SELF'])
+  assert(headlines.has(h), `missing headline from events.json: ${h}`);
 console.log(`ok: 400s simulated, ${headlines.size} headlines`);
