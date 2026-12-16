@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>agent-town · Low-level design</title>
+<style>
+body{margin:0;background:#fafaf7;color:#1f2330;font:16px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+main{max-width:860px;margin:0 auto;padding:40px 22px 80px}
+h1{margin:0 0 4px}h2{margin:34px 0 10px;border-bottom:1px solid #ddd;padding-bottom:6px}
+.m{color:#666}code{background:#eef0f4;padding:1px 5px;border-radius:4px;font-size:14px}
+pre{background:#1e2230;color:#e6e9f0;padding:12px 14px;border-radius:8px;overflow-x:auto;font-size:13px;line-height:1.5}
+table{border-collapse:collapse;width:100%;font-size:15px}th,td{border-bottom:1px solid #e3e3e3;padding:8px 6px;text-align:left;vertical-align:top}
+th{background:#f0f1f4}
+</style></head><body><main>
+<h1>agent-town · Low-level design</h1>
+<p class="m">Files, data shapes, commands. Matches milestones M1–M4 in <code>plan.html</code>.</p>
+
+<h2>Layout (target)</h2>
+<pre>state/world.json         town: day, hour, citizens, buildings, inventions
+state/events.json        the current day's events (Director output)
+state/pending.json       god actions waiting for the next tick
+citizens/&lt;id&gt;.md         one citizen's personality, secret and memory
+src/engine.js            validate + apply events (shared by Node and browser)
+src/director.js          builds the prompt, calls claude, writes events.json
+src/god-api.js           POST /god, POST /prayer/:id
+src/render/              split from demo/ai-town.html: map, sprites, effects, ui
+src/inventions/&lt;id&gt;.js   one module per invention (written by Codex)
+tests/                   smoke + engine tests</pre>
+
+<h2>world.json</h2>
+<pre>{
+  "day": 3, "hour": 7,
+  "citizens": [{ "id": "rosa", "name": "Rosa", "role": "Baker", "mood": 55,
+                 "location": "diner", "rel": { "mina": -40, "gus": 10 } }],
+  "inventions": ["jetpack"],
+  "mayor": "mina"
+}</pre>
+<p>Goals and secrets live in <code>citizens/&lt;id&gt;.md</code>, so a citizen's memory is plain text you can edit. The Director appends one short line per day to each citizen's "Memory" section.</p>
+
+<h2>Events</h2>
+<table>
+<tr><th>type</th><th>fields</th><th>effect</th></tr>
+<tr><td><code>say</code></td><td>who, text</td><td>Speech bubble</td></tr>
+<tr><td><code>move</code></td><td>who, to</td><td>Walks to a place</td></tr>
+<tr><td><code>mood</code></td><td>who, delta, why</td><td>Changes mood</td></tr>
+<tr><td><code>rel</code></td><td>a, b, delta</td><td>Changes a friendship</td></tr>
+<tr><td><code>rumor</code></td><td>about, chain[]</td><td>Spreads a secret</td></tr>
+<tr><td><code>power</code></td><td>name, target</td><td>Flood, lightning, swap, …</td></tr>
+<tr><td><code>prayer</code></td><td>who, text, grant</td><td>Push to your phone. <code>grant</code> is the power used if you say yes</td></tr>
+<tr><td><code>invent</code></td><td>who, id, spec</td><td>Queues a Builder task</td></tr>
+<tr><td><code>headline</code></td><td>head, sub</td><td>Newspaper</td></tr>
+</table>
+<p>Each event also has <code>at</code> (0–1, its time in the day). The engine drops unknown types, unknown citizen ids and text over 140 characters. It caps a day at 60 events. The renderer escapes all event text and never inserts it as HTML.</p>
+
+<h2>Director</h2>
+<pre># src/director.js, run by a systemd timer every 3 hours
+prompt = rules + world.json + citizens/*.md + last day's headlines + pending.json
+claude -p "$prompt" --output-format json   # reply must be {"events":[...]}
+engine.validate(events) → state/events.json → engine.apply → git commit "day N"</pre>
+<p>On a non-zero exit (for example a rate limit) or invalid JSON, the run is skipped, nothing is written, and it tries again at the next tick.</p>
+
+<h2>Builder (inventions)</h2>
+<pre>orca orchestration task-create --spec "Implement src/inventions/&lt;id&gt;.js per spec; add a test"
+orca orchestration worker-start --task &lt;taskId&gt; --worktree new-child --agent codex
+# Claude (coordinator) reviews the diff against the spec, then merges or retries (max 2)</pre>
+<p>Module contract: <code>export default { id, update(world, dt), draw(g, t) }</code>. The renderer loads every module listed in <code>world.inventions</code>. A module that throws is disabled, so the town keeps running. Limit: at most 2 inventions a day.</p>
+
+<h2>God API</h2>
+<pre>POST /god          { "power": "flood", "target": "diner" }   → pending.json
+POST /prayer/:id   { "grant": true }                         → pending.json
+Header: Authorization: Bearer $GOD_KEY</pre>
+<p>It binds to the Tailscale IP only. Prayers go out as push notifications (ntfy on a private topic, or Orca's own). Answers are applied at the next Director run, or right away for instant effects such as lightning.</p>
+
+<h2>Tests</h2>
+<ul>
+<li><code>tests/smoke.js</code>: runs the renderer headless (exists today).</li>
+<li>Engine: bad events are dropped, and a known day replays to the same world state.</li>
+<li>Each invention: Codex adds one test, and Builder doesn't merge without it.</li>
+</ul>
+</main></body></html>

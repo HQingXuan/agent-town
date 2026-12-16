@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jarvis on Orca: run agents from your phone</title>
+<style>
+  :root {
+    --bg: #0f1117; --panel: #181b24; --line: #2a2f3d; --text: #e8eaf0; --muted: #9aa1b2;
+    --claude: #d97757; --codex: #10a37f; --server: #6c8cff; --orca: #3ecfcf; --ok: #3ecf8e;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 16px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 1040px; margin: 0 auto; padding: 40px 24px 80px; }
+  h1 { font-size: 34px; margin: 0 0 6px; }
+  h2 { font-size: 22px; margin: 48px 0 14px; border-bottom: 1px solid var(--line); padding-bottom: 8px; }
+  p.lead { color: var(--muted); font-size: 18px; margin: 0; }
+  .muted { color: var(--muted); }
+  code { background: #232838; padding: 1px 6px; border-radius: 5px; font-size: 14px; }
+  pre { background: #12151d; border: 1px solid var(--line); border-radius: 10px; padding: 14px; overflow-x: auto; font-size: 13.5px; }
+  a { color: var(--orca); }
+
+  .demo { display: grid; grid-template-columns: 300px 1fr; gap: 28px; align-items: start;
+          background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 24px; }
+  @media (max-width: 820px) { .demo { grid-template-columns: 1fr; justify-items: center; } }
+  .phone { width: 280px; height: 560px; border-radius: 42px; background: #000; border: 10px solid #2b2b2f;
+           position: relative; overflow: hidden; box-shadow: 0 20px 50px rgba(0,0,0,.5); }
+  .notch { position: absolute; top: 8px; left: 50%; transform: translateX(-50%); width: 90px; height: 24px;
+           background: #000; border-radius: 14px; z-index: 3; border: 1px solid #222; }
+  .screen { position: absolute; inset: 0; padding: 44px 12px 12px; display: flex; flex-direction: column; gap: 8px;
+            background: #0d1016; }
+  .appbar { display: flex; justify-content: space-between; align-items: center; font-size: 13px; color: #b9bfd0;
+            border-bottom: 1px solid #232838; padding: 4px 4px 8px; }
+  .appbar b { color: var(--orca); font-size: 15px; }
+  .ws { font-size: 12px; color: var(--muted); padding: 0 4px; }
+  .bubble { padding: 9px 12px; border-radius: 16px; font-size: 13px; max-width: 90%; opacity: 0;
+            transform: translateY(6px); transition: opacity .35s, transform .35s; }
+  .bubble.show { opacity: 1; transform: none; }
+  .me { align-self: flex-end; background: #2f6bff; }
+  .bot { align-self: flex-start; background: #232734; }
+  .bot small { display: block; font-size: 11px; color: var(--muted); margin-bottom: 2px; }
+  .notif { position: absolute; left: 10px; right: 10px; top: 40px; z-index: 4; background: rgba(46,50,66,.97);
+           border-radius: 14px; padding: 10px 12px; font-size: 12.5px; opacity: 0; transform: translateY(-12px);
+           transition: opacity .4s, transform .4s; }
+  .notif.show { opacity: 1; transform: none; }
+  .notif b { display: block; font-size: 11.5px; color: #b9bfd0; margin-bottom: 2px; }
+  .composer { display: flex; gap: 6px; align-items: center; border: 1px solid #2a2f3d; border-radius: 18px;
+              padding: 6px 10px; font-size: 12.5px; color: var(--muted); }
+  .mic { width: 22px; height: 22px; border-radius: 50%; background: #2a2f3d; display: grid; place-items: center; font-size: 12px; }
+  .mic.on { background: #e5484d; animation: pulse 1s ease-in-out infinite; }
+  @keyframes pulse { 50% { box-shadow: 0 0 0 6px rgba(229,72,77,.25); } }
+
+  .flow { display: flex; flex-direction: column; gap: 12px; width: 100%; }
+  .node { display: grid; grid-template-columns: 46px 1fr auto; align-items: center; gap: 12px;
+          border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; background: #12151d;
+          transition: border-color .3s, box-shadow .3s, opacity .3s; opacity: .55; }
+  .node.active { opacity: 1; box-shadow: 0 0 0 2px var(--c) inset, 0 0 24px -6px var(--c); border-color: var(--c); }
+  .node.done { opacity: 1; }
+  .node.done .state { color: var(--ok); }
+  .icon { width: 46px; height: 46px; border-radius: 12px; display: grid; place-items: center; font-weight: 700;
+          background: var(--c); color: #fff; font-size: 14px; }
+  .node .t { font-weight: 600; }
+  .node .s { color: var(--muted); font-size: 13.5px; }
+  .state { font-size: 13px; color: var(--muted); white-space: nowrap; }
+  .arrow { text-align: center; color: var(--muted); font-size: 14px; line-height: 1; margin: -4px 0; }
+  .log { margin-top: 4px; background: #0b0d13; border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px;
+         font: 12.5px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; height: 140px; overflow-y: auto; color: #c7ccda; }
+  .log .c { color: var(--claude); } .log .x { color: var(--codex); } .log .v { color: var(--server); } .log .ok { color: var(--ok); }
+  .controls { display: flex; gap: 10px; margin-top: 14px; flex-wrap: wrap; align-items: center; }
+  button { background: #2a3045; color: var(--text); border: 1px solid #3a4160; border-radius: 10px; padding: 8px 16px;
+           font-size: 14px; cursor: pointer; }
+  button:hover { background: #343b55; }
+  button:focus-visible { outline: 2px solid var(--server); outline-offset: 2px; }
+  button.primary { background: var(--server); border-color: var(--server); color: #fff; }
+  .caption { font-size: 15px; min-height: 24px; margin-top: 12px; }
+
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 16px; }
+  .card h3 { margin: 0 0 6px; font-size: 17px; }
+  .card p { margin: 0; color: var(--muted); font-size: 14.5px; }
+  .tag { display: inline-block; font-size: 12px; padding: 2px 8px; border-radius: 999px; margin-bottom: 8px; color: #fff; }
+  ol.phases { padding-left: 22px; } ol.phases li { margin-bottom: 16px; }
+  ol.phases li b { display: block; }
+  .risk { border-left: 4px solid #f5a524; background: #1e1a10; padding: 12px 16px; border-radius: 8px; }
+  @media (prefers-reduced-motion: reduce) {
+    .mic.on { animation: none; }
+    .bubble, .notif, .node { transition: none; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <h1>Jarvis on Orca</h1>
+  <p class="lead">Tell the Orca app on your phone what to build. Your Lightsail server plans it with Claude, builds it with Codex, and pings you when it's done.</p>
+
+  <h2>Demo</h2>
+  <div class="demo" aria-label="Animated demo of the Jarvis workflow on Orca">
+    <div class="phone" aria-hidden="true">
+      <div class="notch"></div>
+      <div class="notif" id="notif"><b>ORCA · now</b><span id="notifText"></span></div>
+      <div class="screen">
+        <div class="appbar"><b>Orca</b><span>lightsail ● connected</span></div>
+        <div class="ws">space-game · Claude (coordinator)</div>
+        <div id="chat" style="flex:1;display:flex;flex-direction:column;gap:8px;justify-content:flex-end;overflow:hidden"></div>
+        <div class="composer"><span class="mic" id="mic">🎤</span><span id="typing">Message Claude…</span></div>
+      </div>
+    </div>
+
+    <div>
+      <div class="flow">
+        <div class="node" id="n-phone" style="--c: var(--orca)">
+          <div class="icon">App</div>
+          <div><div class="t">Orca phone app</div><div class="s">Dictate or type the task. Gets push notifications.</div></div>
+          <div class="state">waiting</div>
+        </div>
+        <div class="arrow">↓ Orca Relay or Tailscale</div>
+        <div class="node" id="n-server" style="--c: var(--server)">
+          <div class="icon">VM</div>
+          <div><div class="t">Lightsail · <code>orca-ide serve</code></div><div class="s">Keeps repos, worktrees, terminals and agents. On 24/7.</div></div>
+          <div class="state">waiting</div>
+        </div>
+        <div class="arrow">↓</div>
+        <div class="node" id="n-plan" style="--c: var(--claude)">
+          <div class="icon">C</div>
+          <div><div class="t">Claude · Coordinator</div><div class="s">Understands the ask, writes the plan, starts a Codex worker</div></div>
+          <div class="state">waiting</div>
+        </div>
+        <div class="arrow">↓ orchestration task</div>
+        <div class="node" id="n-build" style="--c: var(--codex)">
+          <div class="icon">X</div>
+          <div><div class="t">Codex · Worker</div><div class="s">Own worktree. Writes code, runs tests, reports done.</div></div>
+          <div class="state">waiting</div>
+        </div>
+        <div class="arrow">↓ ↺ new dispatch if fixes are needed</div>
+        <div class="node" id="n-check" style="--c: var(--claude)">
+          <div class="icon">C</div>
+          <div><div class="t">Claude · Reviewer</div><div class="s">Checks the diff against your ask, then tells you</div></div>
+          <div class="state">waiting</div>
+        </div>
+      </div>
+      <div class="log" id="log" aria-live="polite"></div>
+      <div class="caption" id="caption">Press Play.</div>
+      <div class="controls">
+        <button class="primary" id="play">▶ Play</button>
+        <button id="pause" disabled>⏸ Pause</button>
+        <button id="reset">↺ Reset</button>
+        <span class="muted" style="font-size:13px">Real runs take minutes to an hour. The demo is sped up.</span>
+      </div>
+    </div>
+  </div>
+
+  <h2>What you do</h2>
+  <div class="grid">
+    <div class="card"><span class="tag" style="background:var(--orca)">1</span><h3>Open Orca on your phone</h3><p>Pick the project. Tap the mic and say the task.</p></div>
+    <div class="card"><span class="tag" style="background:var(--server)">2</span><h3>Walk away</h3><p>Claude plans and hands the build to Codex. Your phone and Mac can sleep.</p></div>
+    <div class="card"><span class="tag" style="background:var(--ok)">3</span><h3>Get a ping</h3><p>"Agent finished." Or a question, if Claude needs you.</p></div>
+    <div class="card"><span class="tag" style="background:var(--codex)">4</span><h3>Review the diff</h3><p>On the phone, or later in Orca on your Mac. Commit when you like it.</p></div>
+  </div>
+
+  <h2>Who does what</h2>
+  <div class="grid">
+    <div class="card"><span class="tag" style="background:var(--claude)">Claude Pro · $20</span><h3>Coordinator + Reviewer</h3>
+      <p>Reads intent and plans. Uses few tokens, which fits Claude Pro's smaller limit.</p></div>
+    <div class="card"><span class="tag" style="background:var(--codex)">ChatGPT Plus · $20</span><h3>Worker</h3>
+      <p>Builds from the plan in its own worktree. Uses the most tokens, and Plus gives Codex more room.</p></div>
+    <div class="card"><span class="tag" style="background:var(--server)">Lightsail 4 GB · ~$24</span><h3>Remote Orca Server</h3>
+      <p>Runs <code>orca-ide serve</code> with no screen. Holds the repos, agents and sign-ins.</p></div>
+    <div class="card"><span class="tag" style="background:var(--orca)">Orca · free</span><h3>The glue</h3>
+      <p>Orchestration starts and tracks workers. The phone and Mac apps show the agents and the diffs.</p></div>
+  </div>
+
+  <h2>Build plan</h2>
+  <ol class="phases">
+    <li><b>1. Server setup (≈1 hour)</b>
+      Upgrade Lightsail to 4 GB. Add 4 GB swap. Install git, Tailscale, Claude Code and Codex CLI. Sign in to both agents on the server.</li>
+    <li><b>2. Install Orca on the server (≈30 minutes)</b>
+      Download the Linux <code>.deb</code> or AppImage (x64 or arm64, to match the machine). On Linux the command is <code>orca-ide</code>.
+      <pre>orca account add --agent claude
+orca account add --agent codex
+orca skills install --skill orca-cli --skill orchestration
+orca auth login            # needed for Relay and push to the phone
+orca-ide serve --pairing-address &lt;tailscale-ip&gt;</pre>
+      Run <code>serve</code> as a systemd service so it restarts after a reboot.</li>
+    <li><b>3. Pair your Mac (≈15 minutes)</b>
+      Install Orca and Tailscale on the Mac. Go to Settings → Remote Orca Servers → Add server, then paste the link <code>serve</code> printed.
+      Clone your project onto the server from there.</li>
+    <li><b>4. Pair your phone (≈10 minutes)</b>
+      On the Mac, pick the server in Settings, then open Settings → Mobile → Relay → QR code. Scan it with the Orca app.</li>
+    <li><b>5. Turn on orchestration (≈1 hour to tune)</b>
+      Enable it under Settings → Experimental. Give the Claude coordinator one standing instruction:
+      <pre>Plan the task in PLAN.md. Then start a Codex worker:
+  orca orchestration task-create --spec "Implement PLAN.md, run tests"
+  orca orchestration worker-start --task &lt;id&gt; --worktree new-child --agent codex
+When it reports done, review the diff against my ask.
+If it fails, start a retry with your notes. Max 2 retries.
+Ask me only when the task is unclear.</pre></li>
+    <li><b>6. Later: bots and schedules</b>
+      Orca Bots can start the same flow from a GitHub issue, Slack, a webhook, or a nightly schedule.</li>
+  </ol>
+
+  <h2>What changed from the first plan</h2>
+  <div class="grid">
+    <div class="card"><h3>No Siri Shortcut</h3><p>The Orca app has its own mic, chat and push notifications.</p></div>
+    <div class="card"><h3>No custom server code</h3><p>Orca handles the queue, the worktrees and the hand-off between agents.</p></div>
+    <div class="card"><h3>You can watch it</h3><p>See each agent's terminal and diff live, from the phone or the Mac.</p></div>
+  </div>
+
+  <h2>Limits</h2>
+  <div class="grid">
+    <div class="card"><h3>Beta</h3><p>Remote servers and the phone app are beta. Orchestration is experimental. Expect rough edges.</p></div>
+    <div class="card"><h3>Usage limits</h3><p>Expect 2–3 agents at once. Heavy use hits a 5-hour cap on either plan.</p></div>
+    <div class="card"><h3>Mac needed once</h3><p>Pairing the phone to a server runs through desktop Settings. After that, the Mac can stay off.</p></div>
+    <div class="card"><h3>Cost</h3><p>$40 for the two plans plus ~$24 for Lightsail. Orca is free.</p></div>
+  </div>
+
+  <h2>Safety</h2>
+  <div class="risk">
+    A paired phone can run commands on the server. Treat pairing links and QR codes like passwords, and revoke old ones in Settings.
+    Never open Orca's port to the internet. Keep the Lightsail firewall at SSH only, or close SSH too and use Tailscale.
+    Use Relay for the phone, not <code>--mobile-pairing</code>, because that one listens on every network interface.
+  </div>
+</main>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const nodes = ['n-phone', 'n-server', 'n-plan', 'n-build', 'n-check'];
+
+  function setNode(id, cls, state) {
+    const n = $(id);
+    n.classList.remove('active', 'done');
+    if (cls) n.classList.add(cls);
+    n.querySelector('.state').textContent = state;
+  }
+  function bubble(text, who, label) {
+    const b = document.createElement('div');
+    b.className = 'bubble ' + who;
+    if (label) { const s = document.createElement('small'); s.textContent = label; b.appendChild(s); }
+    b.appendChild(document.createTextNode(text));
+    $('chat').appendChild(b);
+    requestAnimationFrame(() => requestAnimationFrame(() => b.classList.add('show')));
+  }
+  function log(html) { const d = document.createElement('div'); d.innerHTML = html; $('log').appendChild(d); $('log').scrollTop = 1e9; }
+  const cap = t => $('caption').textContent = t;
+
+  // Each step: [delay ms before it runs, action]
+  const steps = [
+    [300, () => { cap('You open Orca and tap the mic.'); $('mic').classList.add('on'); $('typing').textContent = 'Listening…'; setNode('n-phone', 'active', 'listening'); }],
+    [1500, () => { $('typing').textContent = 'Add dark mode to my space game'; }],
+    [1200, () => { $('mic').classList.remove('on'); $('typing').textContent = 'Message Claude…'; bubble('Add dark mode to my space game', 'me');
+                   cap('The task goes to your Lightsail server.'); setNode('n-phone', 'done', 'sent ✓'); setNode('n-server', 'active', 'running');
+                   log('<span class="v">[orca]</span> message → claude (space-game, lightsail)'); }],
+    [1500, () => { setNode('n-plan', 'active', 'planning'); cap('Claude reads the ask and writes a plan.');
+                   bubble('On it. Planning now.', 'bot', 'Claude'); log('<span class="c">[claude]</span> reading repo… writing PLAN.md'); }],
+    [1600, () => { log('<span class="c">[claude]</span> PLAN.md: theme colors · settings toggle · save choice · tests');
+                   log('<span class="c">[claude]</span> $ orca orchestration task-create --spec "Implement PLAN.md"'); }],
+    [1400, () => { log('<span class="c">[claude]</span> $ orca orchestration worker-start --task task_7 --worktree new-child --agent codex');
+                   setNode('n-plan', 'done', 'plan ✓'); setNode('n-build', 'active', 'building');
+                   cap('Claude starts a Codex worker in its own worktree.'); bubble('Plan ready. Codex is building it.', 'bot', 'Claude'); }],
+    [1700, () => { cap('You put the phone away. Codex builds.'); log('<span class="x">[codex]</span> editing theme.css, Settings.tsx, store.ts'); }],
+    [1500, () => { log('<span class="x">[codex]</span> npm test → 23 passed');
+                   log('<span class="x">[codex]</span> $ orca orchestration send --type worker_done --outcome succeeded'); }],
+    [1500, () => { setNode('n-build', 'done', 'done ✓'); setNode('n-check', 'active', 'reviewing');
+                   cap('Claude reviews the diff.'); log('<span class="c">[claude]</span> review: no toggle on the pause menu → retry with notes'); }],
+    [1500, () => { setNode('n-check', '', 'waiting'); setNode('n-build', 'active', 'fixing'); cap('Codex fixes what Claude found.');
+                   log('<span class="x">[codex]</span> added toggle to PauseMenu.tsx · 24 tests passed · worker_done'); }],
+    [1600, () => { setNode('n-build', 'done', 'done ✓'); setNode('n-check', 'active', 'reviewing'); log('<span class="c">[claude]</span> review: PASS'); }],
+    [1300, () => { setNode('n-check', 'done', 'PASS ✓'); setNode('n-server', 'done', 'idle');
+                   log('<span class="ok">[orca]</span> agent finished → push sent to phone');
+                   $('notifText').textContent = 'Claude finished in space-game: dark mode added, 4 files, 24 tests pass.';
+                   $('notif').classList.add('show'); cap('Your phone buzzes.'); }],
+    [1800, () => { $('notif').classList.remove('show');
+                   bubble('Done. Dark mode works in settings and the pause menu. Diff is ready to review.', 'bot', 'Claude'); }],
+    [900, () => { cap('Done. You said one sentence.'); }],
+  ];
+
+  let i = 0, timer = null, running = false;
+  function next() {
+    if (i >= steps.length) { stop(); $('play').textContent = '▶ Replay'; return; }
+    const [delay, fn] = steps[i];
+    timer = setTimeout(() => { fn(); i++; if (running) next(); }, reduce ? 50 : delay);
+  }
+  function stop() { running = false; clearTimeout(timer); $('pause').disabled = true; }
+  function reset() {
+    stop(); i = 0; $('chat').innerHTML = ''; $('log').innerHTML = ''; $('mic').classList.remove('on');
+    $('typing').textContent = 'Message Claude…'; $('notif').classList.remove('show');
+    nodes.forEach(n => setNode(n, '', 'waiting')); cap('Press Play.'); $('play').textContent = '▶ Play';
+  }
+  $('play').onclick = () => { if (i >= steps.length) reset(); if (running) return; running = true; $('pause').disabled = false; $('play').textContent = '▶ Playing'; next(); };
+  $('pause').onclick = () => { stop(); $('play').textContent = '▶ Resume'; };
+  $('reset').onclick = reset;
+})();
+</script>
+</body>
+</html>
