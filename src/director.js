@@ -27,7 +27,7 @@ Rules:
 ${schema}
 - Make it dramatic, funny and consistent with moods, relationships (rel, -100..100), goals and secrets. Citizens act on their grudges.
 - React to what the god did yesterday (below). Ignored prayers make people bitter, granted ones make them devoted.
-- Include 3 to 6 headlines (Pip's newspaper), at most 2 prayers spaced at least 0.2 apart, at most 1 invent.
+- Include 3 to 6 headlines (Sarah's newspaper), at most 2 prayers spaced at least 0.2 apart, at most 1 invent.
 - Low faith (${world.faith ?? 50}/100 now) means doubt and rebellion; high faith means devotion and strange worship.
 - Use only the citizen ids listed. No markdown, no commentary.
 

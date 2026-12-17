@@ -34,14 +34,14 @@ Buildings (footprint = where the walls sit; roofs may rise up to 16 px above `y`
 
 | id | name | x | y | w | h | door x | look |
 |---|---|---|---|---|---|---|---|
-| diner | Rosa's Diner | 8 | 60 | 80 | 66 | 48 | cream walls, red-and-white striped awning, pie sign, warm windows |
+| diner | Rose's Diner | 8 | 60 | 80 | 66 | 48 | cream walls, red-and-white striped awning, pie sign, warm windows |
 | hall | City Hall | 156 | 28 | 140 | 98 | 224 | white stone, columns, blue-slate roof, steps, flagpole with a red/blue flag, clock |
 | news | Daily Byte | 360 | 52 | 88 | 74 | 404 | newspaper office, cream walls, dark roof, printing-press sign, stacks of papers |
 | bar | The Glitch | 456 | 68 | 64 | 58 | 488 | purple walls, neon sign that flickers (pink), slightly shady |
 | church | Church | 568 | 44 | 64 | 82 | 600 | white chapel, brown roof, steeple with gold cross, round stained-glass window |
 | apart | Apartments | 8 | 176 | 80 | 92 | 48 | brick, 3 floors, balconies with plants |
 | inc | Agents Inc. | 136 | 180 | 104 | 90 | 188 | dark modern startup, orange accent stripe, glass front, garage door, tiny server lights |
-| lab | Ada's Lab | 248 | 196 | 68 | 74 | 282 | teal roof, satellite dish, bubbling tubes in the window |
+| lab | Emily's Lab | 248 | 196 | 68 | 74 | 282 | teal roof, satellite dish, bubbling tubes in the window |
 | house | House | 568 | 192 | 64 | 76 | 600 | cozy blue cottage, flower box |
 | cottage | (decoration) | 568 | 312 | 44 | 44 | 590 | small brown cottage |
 
@@ -72,14 +72,14 @@ For each citizen: `assets/characters/<id>.png`, a **64×128 sprite sheet** = 4 c
 
 | id | name | role | look (keep these colors, they're used in the UI) | personality / secret to hint at |
 |---|---|---|---|---|
-| gus | Gus | Mayor | orange suit `#e67e22`, gray hair `#555555`, light skin `#f1c27d`, chunky gold chain of office | pompous, rigged the last election by 3 votes |
-| rosa | Rosa | Baker | red dress `#c0392b`, dark brown bun `#2b1a10`, tan skin `#e0ac69`, white apron, flour on cheeks | fiery, burned down the old bakery |
-| ada | Dr. Ada | Scientist | white lab coat `#ecf0f1`, red hair `#b03a2e`, pale skin `#ffdbac`, round goggles on forehead | believes the world is a simulation (she's right) |
-| pip | Pip | Reporter | yellow jacket `#f1c40f`, brown hair `#6d4c41`, brown skin `#c68642`, press card in hat band, notepad | makes up half the quotes |
-| clawd | Clawd | CEO, Agents Inc. | coral blazer `#d97757`, black slick hair `#222222`, pale skin `#ffdbac`, dark tie, sunglasses on head | tech-bro, no idea how the code works |
-| dex | Dex | Engineer, Agents Inc. | green hoodie `#10a37f`, black hair `#111111`, dark skin `#8d5524`, headphones, tired eyes | hates meetings, wrote the voting machine |
-| lou | Father Lou | Priest | black cassock `#26262e`, white hair `#cfcfcf`, light skin `#f1c27d`, white collar, small cross | kind, secretly doubts anyone is up there |
-| mina | Mina | Bartender | purple vest `#8e44ad`, orange hair `#f39c12`, tan skin `#e0ac69`, rolled sleeves, bar towel | charming schemer, stole Rosa's pie recipe, wants to be mayor |
+| gus | George | Mayor | orange suit `#e67e22`, gray hair `#555555`, light skin `#f1c27d`, chunky gold chain of office | pompous, rigged the last election by 3 votes |
+| rosa | Rose | Baker | red dress `#c0392b`, dark brown bun `#2b1a10`, tan skin `#e0ac69`, white apron, flour on cheeks | fiery, burned down the old bakery |
+| ada | Dr. Emily | Scientist | white lab coat `#ecf0f1`, red hair `#b03a2e`, pale skin `#ffdbac`, round goggles on forehead | believes the world is a simulation (she's right) |
+| pip | Sarah | Reporter | yellow jacket `#f1c40f`, brown hair `#6d4c41`, brown skin `#c68642`, press card in hat band, notepad | makes up half the quotes |
+| clawd | Mike | CEO, Agents Inc. | coral blazer `#d97757`, black slick hair `#222222`, pale skin `#ffdbac`, dark tie, sunglasses on head | tech-bro, no idea how the code works |
+| dex | Jake | Engineer, Agents Inc. | green hoodie `#10a37f`, black hair `#111111`, dark skin `#8d5524`, headphones, tired eyes | hates meetings, wrote the voting machine |
+| lou | Father Tom | Priest | black cassock `#26262e`, white hair `#cfcfcf`, light skin `#f1c27d`, white collar, small cross | kind, secretly doubts anyone is up there |
+| mina | Lisa | Bartender | purple vest `#8e44ad`, orange hair `#f39c12`, tan skin `#e0ac69`, rolled sleeves, bar towel | charming schemer, stole Rose's pie recipe, wants to be mayor |
 
 Visitors (same sheet format, no portraits needed):
 - `zorp`: small green alien `#6ab04c` with an antenna (red tip), big black eyes, polite.

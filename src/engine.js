@@ -38,6 +38,8 @@ export function validOne(e, world) {
   const spec = e && TYPES[e.type];
   if (!spec || !(Number.isFinite(e.at) && e.at >= 0 && e.at <= 1)) return false;
   const ids = new Set(world.citizens.map(c => c.id)), places = new Set(world.places);
+  // Romance in this town is between a man and a woman (Alex's call for now).
+  if (e.type === 'romance') { const g = id => (world.citizens.find(c => c.id === id) || {}).gender; if (!g(e.a) || g(e.a) === g(e.b)) return false; }
   return Object.entries(spec).every(([k, kind]) =>
     kind.endsWith('?') ? e[k] == null || fieldOk(kind.slice(0, -1), e[k], ids, places) : fieldOk(kind, e[k], ids, places));
 }

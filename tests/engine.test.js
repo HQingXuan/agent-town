@@ -27,6 +27,11 @@ test('drops unknown types, unknown citizens, long text and bad times', () => {
   assert.deepEqual(validate('nope', world()), []);
 });
 
+test('romance is only between a man and a woman', () => {
+  const ev = [{ at: .1, type: 'romance', a: 'rosa', b: 'mina', stage: 'couple' }, { at: .2, type: 'romance', a: 'rosa', b: 'gus', stage: 'couple' }];
+  assert.deepEqual(validate(ev, world()).map(e => e.b), ['gus']);
+});
+
 test('sorts by time and caps a day at 60 events', () => {
   const evs = Array.from({ length: 70 }, (_, i) => ({ at: 1 - i / 100, type: 'say', who: 'rosa', text: 'pie' }));
   const out = validate(evs, world());

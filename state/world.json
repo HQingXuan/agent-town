@@ -20,7 +20,7 @@
   "citizens": [
     {
       "id": "gus",
-      "name": "Gus",
+      "name": "George",
       "role": "Mayor",
       "mood": 70,
       "location": "hall",
@@ -38,19 +38,20 @@
       "work": "hall",
       "home": "apart",
       "goal": "Stay mayor forever. Get a bigger statue.",
-      "secret": "rigged the Founding Election by 3 votes and paid Dex in pie",
+      "secret": "rigged the Founding Election by 3 votes and paid Jake in pie",
       "lines": [
-        "Vote Gus. Or else.",
+        "Vote George. Or else.",
         "Who painted my statue pink?",
-        "Big Gus would never.",
+        "Big George would never.",
         "Four more years! …What do you mean, funeral?",
         "I won by 3 votes. Fair and square. Mostly square."
       ],
-      "crush": "rosa"
+      "crush": "rosa",
+      "gender": "m"
     },
     {
       "id": "rosa",
-      "name": "Rosa",
+      "name": "Rose",
       "role": "Baker",
       "mood": 70,
       "location": "diner",
@@ -66,19 +67,20 @@
       "work": "diner",
       "home": "apart",
       "goal": "Win the Pie Contest and prove the recipe is hers",
-      "secret": "burned down the old bakery to destroy the rigged ballots and protect Gus",
+      "secret": "burned down the old bakery to destroy the rigged ballots and protect George",
       "lines": [
         "Fresh pie! The recipe is MINE.",
         "Something smells burnt… again.",
         "Don't look at me like that, Kevin.",
-        "Mina is a thief. A very annoying thief.",
+        "Lisa is a thief. A very annoying thief.",
         "This pie is named Gerald. Be nice to Gerald."
       ],
-      "crush": "gus"
+      "crush": "gus",
+      "gender": "f"
     },
     {
       "id": "ada",
-      "name": "Dr. Ada",
+      "name": "Dr. Emily",
       "role": "Scientist",
       "mood": 70,
       "location": "lab",
@@ -100,13 +102,14 @@
         "I measured a pixel today.",
         "Hi, Camera.",
         "The map ends at the river. Why?",
-        "Lou thinks the sky is art. The sky is a texture."
+        "Tom thinks the sky is art. The sky is a texture."
       ],
-      "crush": "lou"
+      "crush": "lou",
+      "gender": "f"
     },
     {
       "id": "pip",
-      "name": "Pip",
+      "name": "Sarah",
       "role": "Reporter",
       "mood": 70,
       "location": "news",
@@ -122,19 +125,20 @@
       "tag": "#b7950b",
       "work": "news",
       "home": "apart",
-      "goal": "Win the Pulitzer (it was made up by Pip)",
-      "secret": "writes every letter to the Dear Byte love column, and 41 unsent love letters to Dex",
+      "goal": "Win the Pulitzer (it was made up by Sarah)",
+      "secret": "writes every letter to the Dear Byte love column, and 41 unsent love letters to Jake",
       "lines": [
         "Any scandals? Anyone?",
         "Quote me: \"chaos\".",
         "Off the record? Nothing is off the record.",
-        "Has anyone seen Dex? For a story. Professionally."
+        "Has anyone seen Jake? For a story. Professionally."
       ],
-      "crush": "dex"
+      "crush": "dex",
+      "gender": "f"
     },
     {
       "id": "clawd",
-      "name": "Clawd",
+      "name": "Mike",
       "role": "CEO, Agents Inc.",
       "mood": 70,
       "location": "inc",
@@ -150,19 +154,20 @@
       "work": "inc",
       "home": "house",
       "goal": "IPO by Friday. Every Friday.",
-      "secret": "is secretly a script Dex wrote to run standups, who promoted himself",
+      "secret": "is secretly a script Jake wrote to run standups, who promoted himself",
       "lines": [
         "We're disrupting bread.",
         "Synergy!",
-        "Dex, ship it by lunch.",
-        "Mina, have you considered: us?",
+        "Jake, ship it by lunch.",
+        "Lisa, have you considered: us?",
         "What is code, really?"
       ],
-      "crush": "mina"
+      "crush": "mina",
+      "gender": "m"
     },
     {
       "id": "dex",
-      "name": "Dex",
+      "name": "Jake",
       "role": "Engineer, Agents Inc.",
       "mood": 70,
       "location": "inc",
@@ -184,14 +189,15 @@
         "No meetings.",
         "It works on my machine.",
         "Who touched prod?!",
-        "Ada would understand this regex.",
-        "Why does Pip keep smiling at me?"
+        "Emily would understand this regex.",
+        "Why does Sarah keep smiling at me?"
       ],
-      "crush": "ada"
+      "crush": "ada",
+      "gender": "m"
     },
     {
       "id": "lou",
-      "name": "Father Lou",
+      "name": "Father Tom",
       "role": "Priest",
       "mood": 70,
       "location": "church",
@@ -212,18 +218,19 @@
         "Is anyone up there?",
         "Sunday service. Free pie.",
         "That was… a sign? Was that a sign?",
-        "Ada says prayer is a feature request."
+        "Emily says prayer is a feature request."
       ],
-      "crush": "ada"
+      "crush": "ada",
+      "gender": "m"
     },
     {
       "id": "mina",
-      "name": "Mina",
+      "name": "Lisa",
       "role": "Bartender",
       "mood": 70,
       "location": "bar",
       "rel": {
-        "rosa": 30,
+        "rosa": -30,
         "gus": -50,
         "clawd": 10
       },
@@ -234,14 +241,14 @@
       "work": "bar",
       "home": "apart",
       "goal": "Become mayor. Win back Grandma Lu's recipe.",
-      "secret": "stole Rosa's pie recipe and has loved Rosa since the night of the fire",
+      "secret": "stole Rose's pie recipe, and saw Rose on the bridge the night of the fire",
       "lines": [
-        "Drinks on me if you vote Mina!",
-        "Gus has secrets.",
-        "Last call. For your career, Gus.",
-        "Rosa looked at me today. Angrily. Still counts."
+        "Drinks on me if you vote Lisa!",
+        "George has secrets.",
+        "Last call. For your career, George.",
+        "Mike keeps sending flowers. Coded flowers."
       ],
-      "crush": "rosa"
+      "gender": "f"
     }
   ],
   "couples": [],

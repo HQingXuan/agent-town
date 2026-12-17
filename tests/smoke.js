@@ -44,7 +44,7 @@ for (let i = 0; i < 60 * 400; i++) {
   headlines.add(document.getElementById("pHead").textContent);
 }
 assert(headlines.size >= 8, `expected the story to move, saw ${headlines.size} headlines`);
-for (const h of ['BARTENDER MINA RUNS FOR MAYOR', 'ENGINEER FLIES OVER TOWN', 'MINA WINS! GUS DEMANDS RECOUNT', 'MAYOR UNVEILS STATUE OF SELF'])
+for (const h of ['BARTENDER LISA RUNS FOR MAYOR', 'ENGINEER FLIES OVER TOWN', 'LISA WINS! GEORGE DEMANDS RECOUNT', 'MAYOR UNVEILS STATUE OF SELF'])
   assert(headlines.has(h), `missing headline from events.json: ${h}`);
 assert.equal(document.getElementById('pDay').textContent, 'Day 5', 'new days keep coming after events.json ends');
 console.log(`ok: 400s simulated, ${headlines.size} headlines`);

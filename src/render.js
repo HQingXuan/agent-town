@@ -2,7 +2,7 @@ import { validate, apply } from './engine.js';
 import { storyDay } from './storyteller.js';
 
 const load = f => fetch(new URL(`../state/${f}`, import.meta.url), { cache: 'no-store' }).then(r => r.json());
-const SAVE = 'agent-town-save';
+const SAVE = 'agent-town-save-v2'; // v2: new names, so old saves start fresh
 const saved = (() => { try { return JSON.parse(globalThis.localStorage.getItem(SAVE)); } catch { return null; } })();
 const [fileWorld, today] = await Promise.all([load('world.json'), load('events.json')]);
 // Keep playing your own town, unless the server (Director) is further along.
@@ -61,14 +61,14 @@ let craters = [];
 const WALK_X = [56, 168, 272];
 
 const B = [
-  { id:'diner',  name:"Rosa's Diner",  x:4,   y:30, w:40, h:33, wall:'#ecd2a8', roof:'#c0392b', door:24 },
+  { id:'diner',  name:"Rose's Diner",  x:4,   y:30, w:40, h:33, wall:'#ecd2a8', roof:'#c0392b', door:24 },
   { id:'hall',   name:'City Hall',     x:78,  y:14, w:70, h:49, wall:'#e3e7ee', roof:'#55678f', door:112, hall:true },
   { id:'news',   name:'Daily Byte',    x:180, y:26, w:44, h:37, wall:'#f4e7c5', roof:'#3f3f46', door:202 },
   { id:'bar',    name:'The Glitch',    x:228, y:34, w:32, h:29, wall:'#5a3f6b', roof:'#2d1f38', door:244 },
   { id:'church', name:'Church',        x:284, y:22, w:32, h:41, wall:'#f0ede4', roof:'#7a5c3e', door:300, steeple:true },
   { id:'apart',  name:'Apartments',    x:4,   y:88, w:40, h:46, wall:'#b9775a', roof:'#6b3e2e', door:24 },
   { id:'inc',    name:'Agents Inc.',   x:68,  y:90, w:52, h:45, wall:'#2b3040', roof:'#d97757', door:94, inc:true },
-  { id:'lab',    name:"Ada's Lab",     x:124, y:98, w:34, h:37, wall:'#cfe9e4', roof:'#2a7f75', door:141 },
+  { id:'lab',    name:"Emily's Lab",     x:124, y:98, w:34, h:37, wall:'#cfe9e4', roof:'#2a7f75', door:141 },
   { id:'house',  name:'House',         x:284, y:96, w:32, h:38, wall:'#a8c3e0', roof:'#3d5a80', door:300 },
 ];
 const BB = Object.fromEntries(B.map(x => [x.id, x]));
@@ -190,7 +190,7 @@ const humans = () => cits.filter(c => c.id !== 'zorp' && c.id !== 'stranger');
 const POW = {
   flood() {
     if (flood) return; flood = { level: H, phase: 'rise', t: 0 };
-    news('FLASH FLOOD SWALLOWS SOUTH SIDE', 'Residents flee to the church. Father Lou: "I asked for more people, not this."');
+    news('FLASH FLOOD SWALLOWS SOUTH SIDE', 'Residents flee to the church. Father Tom: "I asked for more people, not this."');
     say(C.lou, 'Everyone inside! Free pie!');
   },
   lightning(target) {
@@ -200,7 +200,7 @@ const POW = {
     const owner = cits.find(c => c.work === tg.id);
     if (owner) { owner.mood -= 30; say(owner, `My ${tg.name}!!`); }
     cits.filter(c => c !== owner && !c.locked).slice(0, 3).forEach(c => { go(c, tg.id); say(c, pick(['FIRE!!', 'Call someone!', 'Not again!'])); });
-    news(`LIGHTNING STRIKES ${tg.name.toUpperCase()}`, 'Pip, at the scene: "Finally, a story."');
+    news(`LIGHTNING STRIKES ${tg.name.toUpperCase()}`, 'Sarah, at the scene: "Finally, a story."');
   },
   rumor(subject, chain) {
     if (rumorS) return;
@@ -219,7 +219,7 @@ const POW = {
   },
   aliens() {
     if (ufo || C.zorp) return; ufo = { x: -24, y: 30, phase: 'in', t: 0 };
-    news('UFO SPOTTED OVER AI TOWN', 'Dr. Ada: "I told you so." Gus: "Can it vote?"');
+    news('UFO SPOTTED OVER AI TOWN', 'Dr. Emily: "I told you so." George: "Can it vote?"');
     say(C.ada, 'I KNEW IT!');
   },
   stranger() {
@@ -233,21 +233,21 @@ const POW = {
   meteor(tg) {
     const x = tg ? (tg.x + (tg.w || 0) / 2) : rand(20, 300), y = tg ? (tg.y + (tg.h || 0) / 2) : rand(30, 170);
     meteors.push({ x: x + 140, y: -30, tx: x, ty: y });
-    news('METEOR INBOUND!', 'Pip: "Finally, a story." Dr. Ada: "Called it."');
+    news('METEOR INBOUND!', 'Sarah: "Finally, a story." Dr. Emily: "Called it."');
   },
   dinosaur() {
     if (dino) return; dino = { x: -30, y: pick([72, 144]), roar: 1 };
-    news('DINOSAUR ON MAIN STREET', 'Gus: "Does it pay taxes?" Dr. Ada: "It is NOT extinct, then."');
+    news('DINOSAUR ON MAIN STREET', 'George: "Does it pay taxes?" Dr. Emily: "It is NOT extinct, then."');
   },
   tornado() {
     if (tornado) return; tornado = { x: rand(40, 280), y: rand(60, 160), vx: rand(-30, 30), vy: rand(-20, 20), t: 12 };
     news('TORNADO TOUCHES DOWN IN TOWN', 'Residents report "a lot of spinning".');
   },
-  frogs() { frogRain = 7; news('IT IS RAINING FROGS', 'Father Lou: "This is very on-brand for us."'); },
+  frogs() { frogRain = 7; news('IT IS RAINING FROGS', 'Father Tom: "This is very on-brand for us."'); },
   party() {
     if (party) return; party = 14;
     humans().forEach(c => { if (!c.flying) { go(c, 'park'); c.wait = 12; } c.mood += 10; });
-    news('GOD THROWS A PARTY IN THE PARK', 'Everyone came. Even Gus danced. Badly.');
+    news('GOD THROWS A PARTY IN THE PARK', 'Everyone came. Even George danced. Badly.');
   },
   zombies(tg) { const c = (tg && tg.id && tg) || pick(humans()); ACT.zombify(c); },
 };
@@ -413,10 +413,10 @@ function update(dt) {
     if (ufo.phase === 'in') { ufo.x += (190 - ufo.x) * dt * 1.3; ufo.y = 30 + Math.sin(t * 3) * 2 + (ufo.x / 190) * 20; if (Math.abs(ufo.x - 190) < 1) { ufo.phase = 'beam'; ufo.t = 0; } }
     else if (ufo.phase === 'beam') {
       if (ufo.t > 2.2 && !C.zorp) {
-        const z = addCitizen({ id:'zorp', name:'Zorp', role:'Visitor', body:'#6ab04c', hair:'#6ab04c', skin:'#badc58', acc:'antenna', work:'park', home:'park', tag:'#4a8a2c',
+        const z = addCitizen({ id:'zorp', name:'Gary', role:'Visitor', body:'#6ab04c', hair:'#6ab04c', skin:'#badc58', acc:'antenna', work:'park', home:'park', tag:'#4a8a2c',
           goal:'Find "the manager"', secret:'is here to buy the town', lines:['Take me to your prompt.', 'Your planet has 8 people?', 'I come in peace. And for pie.'] }, 190, 110);
         z.road = { x: 186, y: 70 }; burst(190, 104, 30, ['#c7ecee', '#7bed9f', '#fff'], 30, 1, 0);
-        say(z, 'Take me to your manager.'); news('ALIEN LANDS IN PARK', 'Says its name is Zorp. Asks for "the manager". Gus volunteers.');
+        say(z, 'Take me to your manager.'); news('ALIEN LANDS IN PARK', 'Says its name is Gary. Asks for "the manager". George volunteers.');
         say(C.gus, 'I\'m the manager!');
       }
       if (ufo.t > 3.6) ufo.phase = 'out';
@@ -504,7 +504,7 @@ function updateChaos(dt) {
   }
   if (outbreak > 0 && (outbreak -= dt) <= 0) {
     outbreak = 0; burst(141, 120, 60, ['#7fe3c4', '#fff'], 60, 1.2, 0);
-    news('DR. ADA CURES ZOMBIES WITH PIE', 'Nobody knows how. Rosa wants credit.');
+    news('DR. EMILY CURES ZOMBIES WITH PIE', 'Nobody knows how. Rose wants credit.');
   }
 }
 function fly(c, dt) {
