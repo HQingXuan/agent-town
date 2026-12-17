@@ -19,15 +19,33 @@ const INVENTIONS = [
   { id: 'statue', by: 'mayor', spec: 'A golden statue of the mayor on the City Hall lawn.', say: 'Build me a giant statue. Of me.', head: 'MAYOR UNVEILS STATUE OF SELF', sub: 'It is 40% larger than City Hall says it is.' },
 ];
 
+// Each citizen has a few prayers; one is picked. grant is the power you unleash by saying yes.
 const PRAYERS = {
-  gus:   c => ({ text: `Keep me mayor. Smite ${c.enemy.name}.`, grant: 'lightning', target: c.enemy.work, no: 'Fine. I will rig it myself.' }),
-  rosa:  c => ({ text: `Make ${c.enemy.name} pay. Please.`, grant: 'rumor', target: c.enemy.id, no: "Fine. I'll do it myself." }),
-  ada:   () => ({ text: 'Show me the edge of the world.', grant: 'glitch', no: 'Silence. Typical simulation.' }),
-  pip:   () => ({ text: 'Give me a front-page story. Please.', grant: 'flood', no: 'Slow news day. Again.' }),
-  clawd: () => ({ text: 'Send investors. Any investors. Even aliens.', grant: 'aliens', no: 'Guess we pivot to bread.' }),
-  dex:   () => ({ text: 'Please. No more meetings.', grant: 'lightning', target: 'inc', no: "Guess I'll join the 3pm sync." }),
-  lou:   () => ({ text: 'Lord, send me a sign. Any sign.', grant: 'stranger', no: 'Silence again…' }),
-  mina:  c => ({ text: `Expose ${c.enemy.name}. Everyone should know.`, grant: 'rumor', target: c.enemy.id, no: 'I have other ways.' }),
+  gus: c => [
+    { text: `Keep me mayor. Smite ${c.enemy.name}.`, grant: 'lightning', target: c.enemy.work, no: 'Fine. I will rig it myself.' },
+    { text: `Drop a meteor on ${c.enemy.name}'s place. Small one.`, grant: 'meteor', target: c.enemy.work, no: 'Worth a shot.' }],
+  rosa: c => [
+    { text: `Make ${c.enemy.name} pay. Please.`, grant: 'rumor', target: c.enemy.id, no: "Fine. I'll do it myself." },
+    { text: `Turn ${c.enemy.name} into a zombie. Just for a bit.`, grant: 'zombies', target: c.enemy.id, no: 'Probably for the best.' }],
+  ada: () => [
+    { text: 'Show me the edge of the world.', grant: 'glitch', no: 'Silence. Typical simulation.' },
+    { text: 'Prove dinosaurs are real. For science.', grant: 'dinosaur', no: 'Peer review rejected again.' }],
+  pip: () => [
+    { text: 'Give me a front-page story. Please.', grant: 'flood', no: 'Slow news day. Again.' },
+    { text: 'Something nobody will believe. Frogs, maybe?', grant: 'frogs', no: 'I will just make one up.' },
+    { text: 'A tornado. A small, photogenic one.', grant: 'tornado', no: 'Weather report it is.' }],
+  clawd: () => [
+    { text: 'Send investors. Any investors. Even aliens.', grant: 'aliens', no: 'Guess we pivot to bread.' },
+    { text: 'We need a launch party. A HUGE one.', grant: 'party', no: 'Pizza in the break room, then.' }],
+  dex: () => [
+    { text: 'Please. No more meetings.', grant: 'lightning', target: 'inc', no: "Guess I'll join the 3pm sync." },
+    { text: 'Destroy the office. Gently. With a meteor.', grant: 'meteor', target: 'inc', no: 'Back to standup.' }],
+  lou: () => [
+    { text: 'Lord, send me a sign. Any sign.', grant: 'stranger', no: 'Silence again…' },
+    { text: 'Send a plague of frogs. Biblical style.', grant: 'frogs', no: 'Maybe next Sunday.' }],
+  mina: c => [
+    { text: `Expose ${c.enemy.name}. Everyone should know.`, grant: 'rumor', target: c.enemy.id, no: 'I have other ways.' },
+    { text: 'Make tonight a legendary party.', grant: 'party', no: 'Two-for-one drinks it is.' }],
 };
 
 const RECAP = {
@@ -38,6 +56,13 @@ const RECAP = {
   aliens: ['UFO SIGHTING CONFIRMED BY EVERYONE', 'Gus: "It was a weather balloon. With a face."'],
   stranger: ['WHO IS THE HOODED STRANGER?', 'He paid for pie in coins from 1802.'],
   glitch: ['SKY "FLICKERED", SAY WITNESSES', 'Dr. Ada: "Told you."'],
+  meteor: ['TOWN COUNTS ITS NEW CRATERS', 'Gus proposes a crater tax.'],
+  dinosaur: ['DINOSAUR SEEN LEAVING TOWN. WHERE DID IT GO?', 'Dr. Ada has questions. So many questions.'],
+  tornado: ['TORNADO SURVIVORS WAKE UP IN WRONG HOUSES', 'Most say it was "kind of fun".'],
+  frogs: ['FROG POPULATION NOW OUTNUMBERS CITIZENS', 'Rosa adds frog pie to the menu.'],
+  party: ['TOWN HUNGOVER AFTER GOD\'S PARTY', 'Father Lou: "Best service ever."'],
+  zombies: ['FORMER ZOMBIES FORM SUPPORT GROUP', 'Meetings at the bar. Brains optional.'],
+  crown: ['NEW MAYOR APPOINTED BY THE SKY', 'Nobody voted. Nobody minds.'],
 };
 
 const INSULTS = ['You burned my bread!', 'Thief!', 'Liar!', 'Everyone knows what you did.', 'Stay out of my diner!', 'Your pies are store-bought.'];
@@ -105,7 +130,7 @@ export function storyDay(world, rand = rng(world.day * 7919 + 13)) {
     } },
     { id: 'prayer', w: () => prayers < 2 && at - lastPrayer > .2 && at < .85 ? 3 + people.filter(c => c.mood < 40).length : 0, run() {
       const c = people.filter(c => PRAYERS[c.id]).sort((a, b) => a.mood - b.mood + (rand() - .5) * 40)[0];
-      const p = PRAYERS[c.id]({ ...c, enemy: enemyOf(c) });
+      const p = pick(PRAYERS[c.id]({ ...c, enemy: enemyOf(c) }));
       prayers++; lastPrayer = at;
       beat({ type: 'prayer', who: c.id, ...p });
     } },
@@ -148,13 +173,13 @@ export function storyDay(world, rand = rng(world.day * 7919 + 13)) {
       beat({ type: 'move', who: c.id, to: 'market' }, say(c, pick(['I CAN\'T TAKE THIS TOWN ANYMORE', 'Why does everything happen to ME?!', 'I am moving to the river.'])),
         { type: 'mood', who: c.id, delta: 15 }, head(`${c.name.toUpperCase()} HAS PUBLIC MELTDOWN`, 'Pip got photos. Of course.'));
     } },
-    { id: 'faithless', w: () => faith < 25 ? 4 : 0, run() {
+    { id: 'faithless', w: () => faith < 25 ? 30 : 0, run() {
       const lou = C('lou') || pick(people);
       beat(say(lou, faith < 10 ? 'I quit. The church is a bar now.' : 'Is anyone up there? Anyone?'),
         { type: 'mood', who: lou.id, delta: -10 },
         head(faith < 10 ? 'CHURCH CLOSES. PRIEST OPENS BAR' : 'POLL: MOST CITIZENS DOUBT GOD', 'Answer some prayers, maybe?'));
     } },
-    { id: 'devout', w: () => faith > 75 && !world.inventions.includes('god-statue') ? 5 : 0, run() {
+    { id: 'devout', w: () => faith > 75 && !world.inventions.includes('god-statue') ? 30 : 0, run() {
       const lou = C('lou') || pick(people);
       invented = true;
       beat(say(lou, 'We will build a statue. Of GOD.'), { type: 'invent', who: lou.id, id: 'god-statue', spec: 'A giant statue of the town\'s god in the park.' });

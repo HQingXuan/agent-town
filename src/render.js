@@ -181,6 +181,7 @@ function chooseDest(c) {
 const DAY = 90;
 let t = 0, speed = 1, paused = reduce, day = world.day;
 let godStatue = world.inventions.includes('god-statue');
+let meteors = [], dino = null, tornado = null, frogRain = 0, frogs = [], party = 0, outbreak = 0, shake = 0;
 let particles = [], flood = null, fire = null, bolt = null, flash = 0, glitch = 0, ufo = null, rumorS = null, build = null, statue = world.inventions.includes('statue');
 let selected = null, hover = null, prayerOn = null;
 const clouds = [{ x: 20, y: 40, r: 26 }, { x: 170, y: 120, r: 34 }, { x: 290, y: 20, r: 22 }];
@@ -225,7 +226,24 @@ function select(c) {
     <div class="k">Heading to</div><div>${esc(place)}</div>
     <div class="k">Secret · click to reveal</div><div class="secret" id="sec">${esc(c.secret[0].toUpperCase() + c.secret.slice(1))}</div>`;
   $('sec').onclick = e => e.target.classList.add('open');
+  $('detail').insertAdjacentHTML('beforeend', `<div class="k">Do something to them</div><div class="acts">
+    ${C[c.id] && world.citizens.includes(c) ? '<button data-a="crown">👑 Crown</button>' : ''}<button data-a="smite">⚡ Smite</button>
+    <button data-a="launch">🚀 Launch</button><button data-a="zombify">🧟 Zombify</button><button data-a="giant">🍄 Giant</button></div>`);
+  document.querySelectorAll('[data-a]').forEach(b => b.onclick = () => { ACT[b.dataset.a](c); select(c); });
 }
+// ---------- do things to one citizen ----------
+const ACT = {
+  crown: c => { world.pending.push({ power: 'crown', target: c.id }); play({ type: 'elect', who: c.id }); say(c, 'I… am the mayor now?'); news(`GOD CROWNS ${c.name.toUpperCase()} MAYOR`, 'No election. No recount. Just vibes.'); },
+  smite: c => {
+    flash = 1; shake = .4; bolt = { x: c.x, y: c.y - 10 - c.alt, t: .45, pts: Array.from({ length: 7 }, () => rand(-6, 6)) };
+    c.charred = 5; c.mood -= 20; say(c, pick(['OW!!', 'WHY ME?!', 'I can see sounds.']), 3);
+    burst(c.x, c.y - 6, 30, ['#fff7a8', '#ffd000', '#555'], 40, .8, 20);
+    news(`${c.name.toUpperCase()} STRUCK BY LIGHTNING. AGAIN.`, 'Doctors say their hair "will never be the same".');
+  },
+  launch: c => { if (!c.flying) { c.flying = { t: 0 }; say(c, pick(['AAAAAAAA', 'I CAN SEE MY HOUSE', 'Not again!']), 4); } },
+  zombify: c => { c.zombie = 25; outbreak = Math.max(outbreak, 35); say(c, 'Braaaains…'); news(`${c.name.toUpperCase()} IS A ZOMBIE`, 'Officials say stay calm and avoid being bitten.'); },
+  giant: c => { c.giant = 15; say(c, pick(['I FEEL TALL', 'Fee-fi-fo-PIE', 'Everyone is so small!']), 4); burst(c.x, c.y - 6, 30, ['#ff7675', '#fff'], 40, 1, 0); news(`${c.name.toUpperCase()} GROWS TO TEN TIMES NORMAL SIZE`, 'City Hall checks if this needs a permit.'); },
+};
 
 // ---------- god powers ----------
 const humans = () => cits.filter(c => c.id !== 'zorp' && c.id !== 'stranger');
@@ -272,16 +290,36 @@ const POW = {
     news('MYSTERIOUS STRANGER ARRIVES', 'Wears a hood. Pays in old coins. Asks about the mayor.');
   },
   glitch() { glitch = 1.3; },
+  meteor(tg) {
+    const x = tg ? (tg.x + (tg.w || 0) / 2) : rand(20, 300), y = tg ? (tg.y + (tg.h || 0) / 2) : rand(30, 170);
+    meteors.push({ x: x + 140, y: -30, tx: x, ty: y });
+    news('METEOR INBOUND!', 'Pip: "Finally, a story." Dr. Ada: "Called it."');
+  },
+  dinosaur() {
+    if (dino) return; dino = { x: -30, y: pick([72, 144]), roar: 1 };
+    news('DINOSAUR ON MAIN STREET', 'Gus: "Does it pay taxes?" Dr. Ada: "It is NOT extinct, then."');
+  },
+  tornado() {
+    if (tornado) return; tornado = { x: rand(40, 280), y: rand(60, 160), vx: rand(-30, 30), vy: rand(-20, 20), t: 12 };
+    news('TORNADO TOUCHES DOWN IN TOWN', 'Residents report "a lot of spinning".');
+  },
+  frogs() { frogRain = 7; news('IT IS RAINING FROGS', 'Father Lou: "This is very on-brand for us."'); },
+  party() {
+    if (party) return; party = 14;
+    humans().forEach(c => { if (!c.flying) { go(c, 'park'); c.wait = 12; } c.mood += 10; });
+    news('GOD THROWS A PARTY IN THE PARK', 'Everyone came. Even Gus danced. Badly.');
+  },
+  zombies(tg) { const c = (tg && tg.id && tg) || pick(humans()); ACT.zombify(c); },
 };
-// Miracles cost faith; answering prayers earns it back.
-const COST = { flood: 15, lightning: 10, rumor: 5, swap: 10, aliens: 20, stranger: 10 };
+// Powers are free. Every miracle makes the town believe a little more.
 document.querySelectorAll('[data-p]').forEach(btn => btn.onclick = () => {
-  const p = btn.dataset.p; if (world.faith < COST[p]) return;
-  world.pending.push({ power: p }); play({ type: 'faith', delta: -COST[p] }); POW[p]();
+  const p = btn.dataset.p;
+  world.pending.push({ power: p }); POW[p](); play({ type: 'faith', delta: 2 });
 });
+// Only powers that are still playing out wait; everything else can be spammed.
 function syncButtons() {
-  const busy = { flood: !!flood, aliens: !!(ufo || C.zorp), stranger: !!C.stranger, rumor: !!rumorS };
-  document.querySelectorAll('[data-p]').forEach(b => { b.disabled = busy[b.dataset.p] || world.faith < COST[b.dataset.p]; });
+  const busy = { flood: !!flood, aliens: !!(ufo || C.zorp), stranger: !!C.stranger, rumor: !!rumorS, dinosaur: !!dino, tornado: !!tornado, party: !!party };
+  document.querySelectorAll('[data-p]').forEach(b => { b.disabled = !!busy[b.dataset.p]; });
 }
 
 // ---------- prayers ----------
@@ -354,7 +392,7 @@ function play(e) {
 let evI = 0;
 function answered(c, granted) {
   world.pending.push({ prayer: true, who: c.id, granted });
-  play({ type: 'faith', delta: granted ? 10 : -6 }); play({ type: 'mood', who: c.id, delta: granted ? 15 : -10 });
+  if (granted) { play({ type: 'faith', delta: 5 }); play({ type: 'mood', who: c.id, delta: 15 }); }
 }
 // Tomorrow: the Director's day if the server has one, else the storyteller writes it from what happened today.
 function newDay() {
@@ -372,10 +410,22 @@ function update(dt) {
   while (evI < events.length && dayT >= events[evI].at * DAY) play(events[evI++]);
 
   for (const c of cits) {
+    if (c.charred && (c.charred -= dt) <= 0) c.charred = 0;
+    if (c.giant && (c.giant -= dt) <= 0) c.giant = 0;
+    if (c.zombie) {
+      if ((c.zombie -= dt) <= 0 || !outbreak) { c.zombie = 0; c.path = []; c.road = null; say(c, 'Wait, what happened?'); }
+      else {
+        const prey = cits.filter(o => !o.zombie && !o.flying && !o.caught && o !== c).sort((a, b) => Math.hypot(a.x - c.x, a.y - c.y) - Math.hypot(b.x - c.x, b.y - c.y))[0];
+        if (prey) { c.path = [{ x: prey.x, y: prey.y }]; c.road = null;
+          if (Math.hypot(prey.x - c.x, prey.y - c.y) < 5) { prey.zombie = 18; say(prey, 'Braaaains…'); burst(prey.x, prey.y - 6, 16, ['#8fbf5a', '#3d5a2a'], 25, .8, 20); }
+          else if (Math.hypot(prey.x - c.x, prey.y - c.y) < 30 && !prey.panic && !prey.locked) { prey.panic = true; say(prey, pick(['ZOMBIE!!', 'Not my brains!', 'RUN!']), 2); go(prey, pick(Object.keys(P))); prey.wait = 4; } }
+      }
+    }
     if (c.bubble && (c.bubble.t -= dt) <= 0) c.bubble = null;
+    if (c.caught) continue;
     if (c.flying) { fly(c, dt); continue; }
     if (c.path.length) {
-      const p = c.path[0], dx = p.x - c.x, dy = p.y - c.y, dist = Math.hypot(dx, dy), sp = (c.panic ? 44 : 22) * dt;
+      const p = c.path[0], dx = p.x - c.x, dy = p.y - c.y, dist = Math.hypot(dx, dy), sp = (c.zombie ? 13 : c.panic ? 44 : 22) * dt;
       if (dist <= sp) { c.x = p.x; c.y = p.y; c.path.shift(); } else { c.x += dx / dist * sp; c.y += dy / dist * sp; }
       c.moving = true; c.frame = Math.floor(t * 7) % 2;
     } else {
@@ -384,7 +434,8 @@ function update(dt) {
     }
   }
   // idle chatter
-  if (Math.random() < dt * .55) { const c = pick(cits.filter(x => !x.bubble)); if (c) say(c, pick(c.lines)); }
+  if (Math.random() < dt * .55) { const c = pick(cits.filter(x => !x.bubble)); if (c) say(c, c.zombie ? pick(['Braaaains…', 'Brains. Or pie.', 'Uuuurgh.']) : party ? pick(['WOOO!', 'This is my song!', 'Best. Party. Ever.']) : pick(c.lines)); }
+  updateChaos(dt);
 
   // flood
   if (flood) {
@@ -441,6 +492,66 @@ function update(dt) {
   particles = particles.filter(p => p.life > 0);
   for (const cl of clouds) { cl.x += 5 * dt; if (cl.x - cl.r > W) cl.x = -cl.r; }
 }
+function updateChaos(dt) {
+  shake = Math.max(0, shake - dt);
+  for (const m of meteors) {
+    const dx = m.tx - m.x, dy = m.ty - m.y, d = Math.hypot(dx, dy), sp = 170 * dt;
+    for (let i = 0; i < 3; i++) particles.push({ x: m.x + rand(-2, 2), y: m.y + rand(-2, 2), vx: rand(10, 30), vy: rand(-30, -10), life: rand(.3, .7), grav: 0, c: pick(['#ff5a1f', '#ffb01f', '#ffe066', '#777']), s: 2 });
+    if (d > sp) { m.x += dx / d * sp; m.y += dy / d * sp; continue; }
+    m.done = true; flash = .9; shake = .8;
+    burst(m.tx, m.ty, 90, ['#ff5a1f', '#ffb01f', '#ffe066', '#555', '#222'], 80, 1.3, 40, 2);
+    b.fillStyle = '#3b2f2a'; b.beginPath(); b.ellipse(m.tx, m.ty, 8, 5, 0, 0, 7); b.fill(); // the crater stays
+    b.fillStyle = '#5a4a40'; b.beginPath(); b.ellipse(m.tx, m.ty - 1, 6, 3, 0, 0, 7); b.fill();
+    const hit = B.find(d => m.tx >= d.x - 4 && m.tx <= d.x + d.w + 4 && m.ty >= d.y - 4 && m.ty <= d.y + d.h + 4);
+    if (hit) fire = { b: hit, t: 9 };
+    for (const c of cits) if (!c.flying && Math.hypot(c.x - m.tx, c.y - m.ty) < 40) { c.panic = true; c.mood -= 10; go(c, pick(Object.keys(P))); c.wait = 5; say(c, pick(['MY HOUSE!', 'THE SKY IS FALLING', 'Was that god?!']), 2.5); }
+  }
+  meteors = meteors.filter(m => !m.done);
+  if (dino) {
+    dino.x += 26 * dt; dino.roar -= dt;
+    if (Math.random() < dt * 6) particles.push({ x: dino.x + rand(-6, 6), y: dino.y + 1, vx: rand(-8, 8), vy: rand(-12, -4), life: .4, grav: 30, c: '#8b7355', s: 1 });
+    if (dino.roar <= 0) { dino.roar = 3; shake = .3; }
+    for (const c of cits) if (!c.panic && !c.flying && !c.caught && Math.hypot(c.x - dino.x, c.y - dino.y) < 30) { c.panic = true; c.mood -= 5; go(c, pick(Object.keys(P))); c.wait = 4; say(c, pick(['DINOSAUR!!!', 'It ate my pie!', 'Is it friendly?!', 'RUN!']), 2); }
+    if (dino.x > W + 40) { dino = null; syncButtons(); }
+  }
+  if (tornado) {
+    const tw = tornado; tw.t -= dt; tw.vx += rand(-60, 60) * dt; tw.vy += rand(-40, 40) * dt;
+    tw.x += tw.vx * dt; tw.y += tw.vy * dt;
+    if (tw.x < 20 || tw.x > 300) tw.vx *= -1; if (tw.y < 40 || tw.y > 175) tw.vy *= -1;
+    tw.x = Math.max(20, Math.min(300, tw.x)); tw.y = Math.max(40, Math.min(175, tw.y));
+    for (let i = 0; i < 2; i++) particles.push({ x: tw.x + rand(-10, 10), y: tw.y - rand(0, 26), vx: rand(-40, 40), vy: rand(-20, 5), life: .6, grav: 10, c: pick(['#8a8f99', '#b0b5be', '#6b4a2b']), s: 1 });
+    for (const c of cits) {
+      if (!c.caught && !c.flying && tw.t > 1 && Math.hypot(c.x - tw.x, c.y - tw.y) < 14) { c.caught = rand(1.5, 3); c.spin = rand(0, 6); say(c, pick(['WHEEEEE', 'HELP!!', 'I regret everything']), 2); }
+      if (c.caught) {
+        c.spin += dt * 9; c.x = tw.x + Math.cos(c.spin) * 7; c.y = tw.y + Math.sin(c.spin) * 3; c.alt = 14 + Math.sin(c.spin * 2) * 3;
+        if ((c.caught -= dt) <= 0 || tw.t <= 0) { c.caught = 0; const p = P[pick(Object.keys(P))]; Object.assign(c, { x: p.x, y: p.y, alt: 0, road: null, path: [], wait: 3 }); say(c, 'Where… am I?'); burst(c.x, c.y - 4, 12, ['#b0b5be', '#fff'], 20, .6, 10); }
+      }
+    }
+    if (tw.t <= 0) { tornado = null; syncButtons(); }
+  }
+  if (frogRain > 0) {
+    frogRain -= dt;
+    if (Math.random() < dt * 14) frogs.push({ x: rand(5, W - 5), y: -5, ty: rand(30, 182), vy: 0, life: rand(14, 24), hop: rand(0, 2) });
+  }
+  for (const f of frogs) {
+    if (f.y < f.ty) { f.vy += 120 * dt; f.y = Math.min(f.ty, f.y + f.vy * dt); if (f.y >= f.ty) burst(f.x, f.y, 4, ['#6ab04c'], 15, .3, 20); }
+    else if ((f.hop -= dt) <= 0) { f.hop = rand(.6, 2); f.x += rand(-8, 8); f.ty += rand(-4, 4); f.y = f.ty - 3; }
+    else f.y = Math.min(f.ty, f.y + 12 * dt);
+    f.life -= dt;
+  }
+  frogs = frogs.filter(f => f.life > 0);
+  if (frogRain > 0 && Math.random() < dt * 1.5) { const c = pick(cits); if (c) say(c, pick(['FROGS?!', 'One is in my hat!', 'Is this a sign?', 'Ribbit. Sorry. Ribbit.']), 2); }
+  if (party > 0) {
+    party -= dt;
+    if (Math.random() < dt * 3) burst(rand(180, 260), rand(10, 60), 40, ['#ff6b6b', '#feca57', '#48dbfb', '#ff9ff3', '#fff'], 45, 1.4, 25);
+    for (const c of cits) if (!c.moving && !c.flying && !c.caught && Math.random() < dt * 3) c.alt = c.alt ? 0 : 2; // dance
+    if (party <= 0) { party = 0; cits.forEach(c => { if (!c.flying && !c.caught) c.alt = 0; }); syncButtons(); }
+  }
+  if (outbreak > 0 && (outbreak -= dt) <= 0) {
+    outbreak = 0; burst(141, 120, 60, ['#7fe3c4', '#fff'], 60, 1.2, 0);
+    news('DR. ADA CURES ZOMBIES WITH PIE', 'Nobody knows how. Rosa wants credit.');
+  }
+}
 function fly(c, dt) {
   const f = c.flying; f.t += dt; c.moving = false;
   let tx, ty;
@@ -471,6 +582,16 @@ function person(c2, x, y, p, frame, moving) {
   if (p.acc === 'hood') { c2.fillStyle = p.body; c2.fillRect(x - 3, y - 14, 7, 3); c2.fillRect(x - 3, y - 12, 1, 4); c2.fillRect(x + 3, y - 12, 1, 4);
     c2.fillStyle = '#ff2e2e'; c2.fillRect(x - 1, y - 11, 1, 1); c2.fillRect(x + 1, y - 11, 1, 1); }
   if (p.acc === 'tophat') { c2.fillStyle = '#111'; c2.fillRect(x - 3, y - 14, 7, 1); c2.fillRect(x - 2, y - 18, 5, 4); c2.fillStyle = '#c0392b'; c2.fillRect(x - 2, y - 15, 5, 1); }
+}
+function drawDino(x, y) {
+  const step = Math.floor(t * 6) % 2;
+  g.fillStyle = '#3e8e41'; g.fillRect(x - 10, y - 12, 16, 8); g.fillRect(x - 16, y - 10, 6, 3); g.fillRect(x - 20, y - 9, 4, 2); // body + tail
+  g.fillRect(x + 4, y - 19, 9, 7); g.fillRect(x + 2, y - 14, 4, 4);                                             // head + neck
+  g.fillStyle = '#2e6b31'; g.fillRect(x - 8, y - 4, 3, 4 - step); g.fillRect(x + 1, y - 4, 3, 3 + step);              // legs
+  g.fillStyle = '#9ccc65'; g.fillRect(x - 8, y - 6, 12, 2);
+  g.fillStyle = '#fff'; g.fillRect(x + 8, y - 13, 1, 1); g.fillRect(x + 10, y - 13, 1, 1); g.fillRect(x + 12, y - 13, 1, 1); // teeth
+  g.fillStyle = '#111'; g.fillRect(x + 9, y - 17, 1, 1);
+  g.fillStyle = '#3e8e41'; g.fillRect(x + 5, y - 9, 2, 1);                                                        // tiny arm
 }
 function darkness() {
   const h = hour();
@@ -510,10 +631,17 @@ function render() {
     g.fillStyle = 'rgba(46,112,206,.72)'; g.fillRect(0, flood.level, W, H - flood.level);
     g.fillStyle = 'rgba(190,225,255,.8)'; for (let x = 0; x < W; x += 6) g.fillRect(x, flood.level + Math.round(Math.sin(x * .3 + t * 4) * 1.5), 3, 1);
   }
-  const order = [...cits].sort((a, c) => a.y - c.y);
+  const order = [...cits].sort((a, c) => a.y - c.y), giants = [];
   for (const c of order) {
     if (c.alt > 0) { g.fillStyle = 'rgba(0,0,0,.22)'; g.fillRect(Math.round(c.x) - 3, Math.round(c.y), 7, 1); }
-    person(g, c.x, c.y - c.alt, c, c.frame, c.moving);
+    if (c.giant) { giants.push(c); continue; }
+    person(g, c.x, c.y - c.alt, c.zombie ? { ...c, skin: '#8fbf5a', body: '#556b2f' } : c.charred ? { ...c, skin: '#333', hair: '#111' } : c, c.frame, c.moving);
+  }
+  for (const f of frogs) { g.fillStyle = '#4caf50'; g.fillRect(Math.round(f.x), Math.round(f.y) - 2, 3, 2); g.fillStyle = '#1b1b1b'; g.fillRect(Math.round(f.x), Math.round(f.y) - 3, 1, 1); g.fillRect(Math.round(f.x) + 2, Math.round(f.y) - 3, 1, 1); }
+  if (dino) drawDino(Math.round(dino.x), Math.round(dino.y));
+  if (tornado) for (let i = 0; i < 9; i++) {
+    const w = 3 + i * 1.6, y = tornado.y - i * 3.2, x = tornado.x + Math.sin(t * 7 + i * .8) * (1 + i * .5);
+    g.fillStyle = `rgba(${150 - i * 6},${155 - i * 6},${165 - i * 6},.8)`; g.beginPath(); g.ellipse(x, y, w, 1.6, 0, 0, 7); g.fill();
   }
   if (ufo) {
     if (ufo.phase === 'beam') { g.fillStyle = 'rgba(180,255,220,.28)'; g.beginPath(); g.moveTo(ufo.x - 4, ufo.y + 3); g.lineTo(ufo.x + 4, ufo.y + 3); g.lineTo(ufo.x + 14, 116); g.lineTo(ufo.x - 14, 116); g.fill(); }
@@ -530,7 +658,13 @@ function render() {
     if (Math.sin(t * 8) > -.6) { g.fillStyle = '#ff4fd8'; g.fillRect(232, 46, 24, 1); }
   }
   ctx.imageSmoothingEnabled = false;
+  ctx.save(); if (shake > 0) ctx.translate(rand(-6, 6) * shake, rand(-6, 6) * shake);
   ctx.drawImage(low, 0, 0, W * S, H * S);
+  ctx.restore();
+  // giants are drawn 3× on the big canvas, so they tower over the town
+  for (const c of giants) { const big = document.createElement('canvas'); big.width = 16; big.height = 20; person(big.getContext('2d'), 8, 18, c, c.frame, c.moving);
+    ctx.drawImage(big, (c.x - 24) * S, (c.y - c.alt - 54) * S, 48 * S, 60 * S); }
+  if (party > 0) { ctx.fillStyle = `hsla(${(t * 240) % 360},90%,60%,.13)`; ctx.fillRect(0, 0, cv.width, cv.height); }
 
   if (dk > 0) {
     ctx.globalCompositeOperation = 'lighter';
@@ -561,7 +695,7 @@ function render() {
   }
   // HUD
   const h = hour(), hh = Math.floor(h), mm = Math.floor((h - hh) * 60 / 10) * 10;
-  const hud = `DAY ${day}  ·  ${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}  ${dk > .3 ? '🌙' : '☀️'}  ·  🙏 FAITH ${world.faith | 0}${paused ? '  ·  PAUSED' : ''}`;
+  const hud = `DAY ${day}  ·  ${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}  ${dk > .3 ? '🌙' : '☀️'}  ·  🙏 ${world.faith | 0}${paused ? '  ·  PAUSED' : ''}`;
   ctx.font = '800 14px system-ui, sans-serif'; const hw = ctx.measureText(hud).width + 24;
   ctx.fillStyle = 'rgba(10,12,20,.72)'; rr(ctx, 12, 12, hw, 30, 15); ctx.fill(); ctx.fillStyle = '#fff'; ctx.fillText(hud, 24, 32);
 }

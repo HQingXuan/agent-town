@@ -1,6 +1,6 @@
 // Validates and applies town events. No DOM, so Node (Director) and the browser (renderer) share it.
 
-export const POWERS = ['flood', 'lightning', 'rumor', 'swap', 'aliens', 'stranger', 'glitch'];
+export const POWERS = ['flood', 'lightning', 'rumor', 'swap', 'aliens', 'stranger', 'glitch', 'meteor', 'dinosaur', 'tornado', 'frogs', 'party', 'zombies'];
 const MAX_TEXT = 140, MAX_EVENTS = 60;
 
 // Field kinds; a trailing '?' means optional.

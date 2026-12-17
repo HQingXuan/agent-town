@@ -11,6 +11,8 @@
 - **M1: added `elect` event and `glitch` power.** The election and Ada's glitch had no data form. Cost: two more things for the Director prompt to know.
 - **M1: looks, goals and secrets live in `world.json` for now.** `citizens/<id>.md` arrives with the Director in M2. *(Still true after M2: the Director reads them from `world.json`.)*
 - **M2: a built-in storyteller writes any day Claude didn't.** Storylets (scenes with a condition and weight) read moods, grudges, faith and yesterday's god moves. Days never run out, offline or rate-limited. Cost: storyteller days are less surprising than Claude's.
-- **M2: faith is the game.** Miracles cost faith, answered prayers earn it, ignored ones lose it. Low faith: the town turns on you. High faith: they build you a statue. Cost: you can't spam powers.
+- ~~M2: faith is the game (miracles cost faith).~~ Replaced: Alex wants no punishment for the player.
+- **God is never punished.** All powers are free and spammable (only one dinosaur/tornado/party at a time, so they read on screen). Faith only goes up from miracles and granted prayers; it drifts down only from story (Ada's science). Ignoring a prayer costs nothing.
+- **Chaos powers live in the renderer, not the engine.** Meteor, dinosaur, tornado, frogs, party and zombies are visual effects with local, temporary state (craters are painted onto the background). The engine only lists their names so the Director and prayers can use them. Cost: they don't persist across reloads, except what they caused through events.
 - **M2: the browser saves your town in localStorage** and only switches to the server's world when the server is further along. Cost: browser and server worlds can drift until M3 sends god moves to the server.
 - **M2: Director state is "world at the start of the day" + "that day's events".** A run applies today, then writes tomorrow. The browser can load both files and play from the morning.

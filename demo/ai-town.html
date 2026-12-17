@@ -25,7 +25,7 @@
   button:hover:not(:disabled) { background:linear-gradient(#36405c,#2a3045); transform: translateY(-1px); }
   button:disabled { opacity:.4; cursor:not-allowed; }
   button:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
-  button small { opacity:.7; font-size:11px; }
+  .acts { display:flex; flex-wrap:wrap; gap:6px; margin-top:6px; } .acts button { padding:5px 9px; font-size:13px; }
   button.god { border-color:#6b5a2a; background:linear-gradient(#3a3320,#29251a); }
   .ctl { margin-left:auto; display:flex; gap:8px; }
   .note { color:var(--muted); font-size:12.5px; margin-top:10px; }
@@ -97,15 +97,21 @@
     </div>
     <div class="powers">
       <span class="lbl">God powers</span>
-      <button class="god" data-p="flood">🌊 Flood <small>🙏15</small></button>
-      <button class="god" data-p="lightning">⚡ Lightning <small>🙏10</small></button>
-      <button class="god" data-p="rumor">🗣️ Start a rumor <small>🙏5</small></button>
-      <button class="god" data-p="swap">🔄 Swap two minds <small>🙏10</small></button>
-      <button class="god" data-p="aliens">🛸 Aliens <small>🙏20</small></button>
-      <button class="god" data-p="stranger">🧥 Send a stranger <small>🙏10</small></button>
+      <button class="god" data-p="flood">🌊 Flood</button>
+      <button class="god" data-p="lightning">⚡ Lightning</button>
+      <button class="god" data-p="rumor">🗣️ Start a rumor</button>
+      <button class="god" data-p="swap">🔄 Swap two minds</button>
+      <button class="god" data-p="aliens">🛸 Aliens</button>
+      <button class="god" data-p="stranger">🧥 Send a stranger</button>
+      <button class="god" data-p="meteor">☄️ Meteor</button>
+      <button class="god" data-p="dinosaur">🦖 Dinosaur</button>
+      <button class="god" data-p="tornado">🌪️ Tornado</button>
+      <button class="god" data-p="frogs">🐸 Rain frogs</button>
+      <button class="god" data-p="party">🪩 Party</button>
+      <button class="god" data-p="zombies">🧟 Zombies</button>
       <div class="ctl"><button id="reset" title="Start over from day 1">🔄 New town</button><button id="speed">⏩ 1×</button><button id="pause">⏸ Pause</button></div>
     </div>
-    <div class="note">Miracles cost 🙏 faith. Answer prayers to earn it back, or watch the town stop believing. Claude (or the built-in storyteller) writes every new day, and your town is saved in this browser. Click anyone to read their secret.</div>
+    <div class="note">You are god. Everything is free, nothing is off limits. Click a citizen to crown, smite, launch, zombify or supersize them. Claude (or the built-in storyteller) writes every new day, and your town is saved in this browser. Click anyone to read their secret.</div>
   </div>
 
   <aside>

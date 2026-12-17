@@ -16,11 +16,11 @@ const el = () => ({
   getBoundingClientRect: () => ({ left: 0, top: 0, width: 960, height: 600 }), offsetWidth: 1,
 });
 const els = {};
-const powers = ['flood', 'lightning', 'rumor', 'swap', 'aliens', 'stranger'].map(p => Object.assign(el(), { dataset: { p } }));
+const powers = ['flood', 'lightning', 'rumor', 'swap', 'aliens', 'stranger', 'meteor', 'dinosaur', 'tornado', 'frogs', 'party', 'zombies'].map(p => Object.assign(el(), { dataset: { p } }));
 global.document = {
   getElementById: id => els[id] || (els[id] = el()),
   createElement: el,
-  querySelectorAll: () => powers,
+  querySelectorAll: q => q.includes('data-p') ? powers : [],
   querySelector: q => powers.find(p => q.includes(p.dataset.p)) || el(),
 };
 global.matchMedia = () => ({ matches: false });

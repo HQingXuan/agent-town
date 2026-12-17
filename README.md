@@ -12,10 +12,11 @@ npm start   # python3 -m http.server 8000
 
 Open http://localhost:8000/demo/ai-town.html. (Opening the file directly won't work, because browsers block modules on `file://`.)
 
-**How to play.** The town lives on its own: feuds, rumors, inventions, elections every third day. You are its god.
-- Miracles (flood, lightning, rumor, swap minds, aliens, stranger) cost 🙏 faith.
-- Citizens pray to you. Grant a prayer for +10 faith, ignore it for -6, and they remember either way.
-- Low faith and the town turns on you (the priest opens a bar). High faith and they build you a statue.
+**How to play.** The town lives on its own: feuds, rumors, inventions, elections every third day. You are its god, and nothing is off limits.
+- 12 powers, all free: flood, lightning, rumor, swap minds, aliens, stranger, meteor (leaves craters), dinosaur, tornado, frog rain, party, zombie outbreak.
+- Click any citizen to crown them mayor, smite them, launch them into the sky, zombify them or make them a giant.
+- Citizens pray to you. Grant a prayer to unleash what they asked for. The town remembers what you did, and the next day reacts to it.
+- Every miracle raises 🙏 faith. Very devout towns build you a statue.
 - Your town is saved in the browser. 🔄 New town starts over.
 
 ## The Director (Claude writes each day)
