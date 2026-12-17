@@ -17,7 +17,7 @@ function save() {
   try { globalThis.localStorage.setItem(SAVE, JSON.stringify({ ...world, citizens })); } catch { /* private mode or Node: play without saving */ }
 }
 
-const W = 320, H = 200, S = 3;
+const W = 320, H = 200, S = 4; // game logic runs on a 320×200 grid; art is 2× that (640×400), screen 4×
 const $ = id => document.getElementById(id);
 const rand = (a, b) => a + Math.random() * (b - a);
 const pick = a => a[Math.floor(Math.random() * a.length)];
@@ -27,16 +27,38 @@ const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 const cv = $('town'); cv.width = W * S; cv.height = H * S;
 const ctx = cv.getContext('2d');
-const low = document.createElement('canvas'); low.width = W; low.height = H;
-const g = low.getContext('2d');
-const bgc = document.createElement('canvas'); bgc.width = W; bgc.height = H;
-const b = bgc.getContext('2d');
+// Drawing contexts use game units; the 2× transform lets 16×32 art sprites land on whole art pixels.
+const low = document.createElement('canvas'); low.width = W * 2; low.height = H * 2;
+const g = low.getContext('2d'); g.setTransform(2, 0, 0, 2, 0, 0); g.imageSmoothingEnabled = false;
+
+// ---------- art (assets/manifest.json) ----------
+const ART = new URL('../assets/', import.meta.url);
+const man = await fetch(new URL('manifest.json', ART), { cache: 'no-store' }).then(r => r.json()).catch(() => null);
+const img = f => new Promise(res => { if (!f) return res(null); const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = new URL(f, ART).href; });
+const strip = (f, w, h, n, fps) => img(f).then(i => i && { img: i, w, h, n, fps: fps || 8 });
+const A = { sheet: {}, zombie: {}, portrait: {}, fx: {} };
+if (man) await Promise.all([
+  img(man.map.day).then(i => { A.day = i; }), img(man.map.night).then(i => { A.night = i; }),
+  ...['river_day', 'river_night', 'glitch_sign'].map(k => { const a = man.animations[k]; return strip(a.file, a.frame[0], a.frame[1], a.frames, a.fps).then(sp => { A[k] = sp && { ...sp, x: a.x, y: a.y }; }); }),
+  ...Object.entries(man.characters).flatMap(([id, c]) => [img(c.sheet).then(i => { A.sheet[id] = i; }), img(c.zombie).then(i => { A.zombie[id] = i; }), img(c.portrait).then(i => { A.portrait[id] = i; })]),
+  ...Object.entries(man.fx).map(([k, f]) => strip(f.file, f.frame[0], f.frame[1], f.frames, f.fps).then(sp => { A.fx[k] = sp; })),
+  img(man.overlays.tophat).then(i => { A.tophat = i; }), img(man.overlays.jetpack).then(i => { A.jetpack = i; }),
+  img(man.objects.statue_mayor).then(i => { A.statueMayor = i; }), img(man.objects.statue_god).then(i => { A.statueGod = i; }),
+]);
+// Frame i of a sprite strip, bottom-center at game (x, y). One art pixel is half a game unit.
+function spr(sp, i, x, y, k = 1) {
+  if (!sp) return false;
+  const w = sp.w / 2 * k, h = sp.h / 2 * k;
+  g.drawImage(sp.img, (i % sp.n) * sp.w, 0, sp.w, sp.h, Math.round((x - w / 2) * 2) / 2, Math.round((y - h) * 2) / 2, w, h);
+  return true;
+}
+const frameOf = (sp, tt = t) => sp ? Math.floor(tt * sp.fps) % sp.n : 0;
+let shots = []; // one-shot animations: explosions, zaps, sparkles
+const shot = (name, x, y, k = 1) => { if (A.fx[name]) shots.push({ sp: A.fx[name], x, y, k, t: 0 }); };
+let craters = [];
 
 // ---------- map ----------
-const ROAD_X = [48, 160, 264], ROAD_Y = [64, 136];
 const WALK_X = [56, 168, 272];
-const inV = x => ROAD_X.some(r => x >= r - 1 && x < r + 17);
-const inH = y => ROAD_Y.some(r => y >= r - 1 && y < r + 17);
 
 const B = [
   { id:'diner',  name:"Rosa's Diner",  x:4,   y:30, w:40, h:33, wall:'#ecd2a8', roof:'#c0392b', door:24 },
@@ -55,94 +77,8 @@ const P = {
   apart:{x:24,y:142}, house:{x:300,y:142}, inc:{x:94,y:142}, lab:{x:141,y:142},
   park:{x:186,y:70,ix:186,iy:110}, market:{x:220,y:142,ix:220,iy:180},
 };
-const WIN = [];
 const LAMPS = [[45,62],[66,62],[158,62],[178,62],[262,62],[282,62],[45,134],[178,134],[262,134],[282,154],[66,154],[158,154]];
 
-function tree(x, y) {
-  b.fillStyle = '#6b4a2b'; b.fillRect(x - 1, y - 3, 2, 3);
-  b.fillStyle = '#2f7d3a'; b.fillRect(x - 4, y - 9, 9, 6); b.fillRect(x - 3, y - 11, 7, 9);
-  b.fillStyle = '#3f9b4a'; b.fillRect(x - 3, y - 10, 4, 3); b.fillRect(x - 2, y - 11, 3, 1);
-}
-function building(d) {
-  const { x, y, w, h } = d, rh = Math.min(12, (h * .33) | 0);
-  b.fillStyle = 'rgba(0,0,0,.25)'; b.fillRect(x + 2, y + h, w, 2);
-  b.fillStyle = d.wall; b.fillRect(x, y + rh, w, h - rh);
-  b.fillStyle = d.roof; b.fillRect(x - 2, y, w + 4, rh);
-  b.fillStyle = 'rgba(0,0,0,.14)'; for (let i = y + 3; i < y + rh - 1; i += 3) b.fillRect(x - 2, i, w + 4, 1);
-  b.fillStyle = 'rgba(0,0,0,.3)'; b.fillRect(x - 2, y + rh - 1, w + 4, 1);
-  if (d.hall) {
-    b.fillStyle = '#c4cbd8'; for (let cx = x + 4; cx < x + w - 3; cx += 9) b.fillRect(cx, y + rh + 2, 3, h - rh - 3);
-    b.fillStyle = '#9aa3b5'; b.fillRect(x, y + h - 2, w, 2);
-    b.fillStyle = '#333'; b.fillRect(x + w / 2, y - 12, 1, 12);
-    b.fillStyle = '#e74c3c'; b.fillRect(x + w / 2 + 1, y - 12, 7, 2); b.fillStyle = '#2e86de'; b.fillRect(x + w / 2 + 1, y - 10, 7, 2);
-  }
-  if (d.steeple) {
-    b.fillStyle = d.wall; b.fillRect(x + 12, y - 10, 8, 10);
-    b.fillStyle = d.roof; for (let i = 0; i < 5; i++) b.fillRect(x + 12 + i, y - 10 - i, 8 - i * 2, 1);
-    b.fillStyle = '#d4af37'; b.fillRect(x + 15, y - 21, 2, 7); b.fillRect(x + 13, y - 19, 6, 2);
-    b.fillStyle = '#e056fd'; b.fillRect(x + 14, y - 7, 4, 4); b.fillStyle = '#48dbfb'; b.fillRect(x + 15, y - 6, 2, 2);
-  }
-  if (d.inc) {
-    b.fillStyle = '#d97757'; b.fillRect(x + 6, y + rh + 3, w - 12, 3);
-    b.fillStyle = '#596075'; b.fillRect(x + 14, y + h - 14, 24, 14);
-    b.fillStyle = '#6c748b'; for (let i = y + h - 13; i < y + h; i += 3) b.fillRect(x + 14, i, 24, 1);
-  } else {
-    b.fillStyle = '#4a2f1d'; b.fillRect(d.door - 3, y + h - 9, 6, 9);
-    b.fillStyle = '#d4af37'; b.fillRect(d.door + 1, y + h - 5, 1, 1);
-  }
-  if (!d.hall) {
-    for (let wy = y + rh + 4; wy + 5 < y + h - (d.inc ? 15 : 10); wy += 9)
-      for (let wx = x + 4; wx + 5 < x + w - 2; wx += 9) {
-        if (!d.inc && Math.abs(wx + 2 - d.door) < 6 && wy > y + h - 16) continue;
-        b.fillStyle = '#2c3e50'; b.fillRect(wx - 1, wy - 1, 7, 7);
-        b.fillStyle = '#9cc7e6'; b.fillRect(wx, wy, 5, 5);
-        b.fillStyle = '#c9e2f3'; b.fillRect(wx, wy, 2, 2);
-        WIN.push({ x: wx, y: wy, s: Math.random(), inc: !!d.inc });
-      }
-  } else {
-    for (let wx = x + 8; wx < x + w - 6; wx += 9) { b.fillStyle = '#9cc7e6'; b.fillRect(wx, y + rh + 5, 3, 6); WIN.push({ x: wx, y: y + rh + 5, s: Math.random(), w: 3, h: 6 }); }
-  }
-}
-function drawBG() {
-  b.fillStyle = '#6db35a'; b.fillRect(0, 0, W, H);
-  for (let i = 0; i < 1600; i++) { b.fillStyle = Math.random() < .5 ? '#62a851' : '#7cc266'; b.fillRect(rand(0, W) | 0, rand(0, H) | 0, 1, 1); }
-  // park
-  b.fillStyle = '#5ea54d'; b.fillRect(177, 81, 86, 54);
-  for (let dy = -10; dy <= 10; dy++) for (let dx = -22; dx <= 22; dx++) {
-    const e = (dx / 22) ** 2 + (dy / 10) ** 2;
-    if (e <= 1) { b.fillStyle = e > .8 ? '#7fb8e8' : '#3f86d3'; b.fillRect(220 + dx, 108 + dy, 1, 1); }
-  }
-  b.fillStyle = '#4caf50'; b.fillRect(212, 104, 3, 2); b.fillRect(228, 111, 3, 2);
-  b.fillStyle = '#d9c18f'; b.fillRect(185, 81, 3, 48); b.fillRect(185, 126, 30, 3);
-  b.fillStyle = '#8b5a2b'; b.fillRect(192, 88, 8, 2); b.fillRect(193, 90, 1, 2); b.fillRect(198, 90, 1, 2);
-  // fields + market + river
-  b.fillStyle = '#7a5230'; for (const [x0, x1] of [[2, 46], [66, 158]]) for (let y = 158; y < 182; y += 4) b.fillRect(x0, y, x1 - x0, 2);
-  b.fillStyle = '#9ccc65'; for (let i = 0; i < 160; i++) { const x = pick([rand(3, 45), rand(67, 157)]) | 0; b.fillRect(x, (158 + 4 * ((rand(0, 6)) | 0)), 1, 1); }
-  const aw = ['#e74c3c', '#f1c40f', '#3498db'];
-  [184, 206, 228].forEach((x, i) => { b.fillStyle = '#8b6b4a'; b.fillRect(x, 166, 18, 10); b.fillStyle = aw[i]; b.fillRect(x - 1, 160, 20, 6);
-    b.fillStyle = '#fff'; for (let k = 0; k < 20; k += 4) b.fillRect(x - 1 + k, 160, 2, 6); b.fillStyle = pick(['#ff7675', '#fdcb6e', '#55efc4']); b.fillRect(x + 3, 168, 12, 2); });
-  b.fillStyle = '#d8c58e'; b.fillRect(0, 184, W, 2);
-  b.fillStyle = '#3d7fd1'; b.fillRect(0, 186, W, 14);
-  b.fillStyle = '#6aa7ec'; for (let x = 0; x < W; x += 7) { b.fillRect(x, 190, 3, 1); b.fillRect(x + 3, 195, 3, 1); }
-  // roads
-  const road = '#575e6c';
-  b.fillStyle = road; for (const ry of ROAD_Y) b.fillRect(0, ry, W, 16); for (const rx of ROAD_X) b.fillRect(rx, 0, 16, 184);
-  b.fillStyle = '#9aa0ab'; for (const ry of ROAD_Y) { b.fillRect(0, ry - 1, W, 1); b.fillRect(0, ry + 16, W, 1); }
-  for (const rx of ROAD_X) { b.fillRect(rx - 1, 0, 1, 184); b.fillRect(rx + 16, 0, 1, 184); }
-  b.fillStyle = road; for (const rx of ROAD_X) for (const ry of ROAD_Y) b.fillRect(rx - 1, ry - 1, 18, 18);
-  b.fillStyle = '#e8d36a';
-  for (let x = 0; x < W; x += 8) if (!inV(x) && !inV(x + 4)) for (const ry of ROAD_Y) b.fillRect(x, ry + 7, 4, 1);
-  for (const rx of ROAD_X) for (let y = 0; y < 184; y += 8) if (!inH(y) && !inH(y + 4)) b.fillRect(rx + 7, y, 1, 4);
-  for (const rx of ROAD_X) { b.fillStyle = '#8b6b4a'; b.fillRect(rx, 184, 16, 16); b.fillStyle = '#6e5238'; for (let y = 185; y < 200; y += 3) b.fillRect(rx, y, 16, 1);
-    b.fillStyle = '#4e3a28'; b.fillRect(rx - 1, 184, 1, 16); b.fillRect(rx + 16, 184, 1, 16); }
-  // trees
-  [[12,22],[36,20],[154,58],[192,22],[256,28],[300,92],[252,96],[258,130],[205,132],[240,132],[30,84],[150,90],[275,180],[300,180],[310,160]].forEach(([x, y]) => tree(x, y));
-  // decorative house bottom-right
-  building({ x:284, y:156, w:22, h:22, wall:'#e0c3a0', roof:'#8e5b3a', door:295 });
-  B.forEach(building);
-  for (const [x, y] of LAMPS) { b.fillStyle = '#2d2d33'; b.fillRect(x, y - 7, 1, 7); b.fillRect(x - 1, y - 8, 3, 1); }
-}
-drawBG();
 
 // ---------- citizens ----------
 const cits = [];
@@ -204,8 +140,10 @@ function renderPeople() {
   const box = $('people'); box.innerHTML = '';
   cits.forEach(c => {
     const d = document.createElement('div'); d.className = 'pc' + (selected === c ? ' sel' : ''); d.tabIndex = 0;
-    const pc = document.createElement('canvas'); pc.width = 16; pc.height = 20; const x2 = pc.getContext('2d');
-    person(x2, 8, 18, c, 0, false);
+    const pc = document.createElement('canvas'); pc.width = 64; pc.height = 64; const x2 = pc.getContext('2d'); x2.imageSmoothingEnabled = false;
+    const pt = !c.zombie && A.portrait[c.id];
+    if (pt) x2.drawImage(pt, (c.mood > 60 ? 1 : c.mood < 30 ? 2 : 0) * 64, 0, 64, 64, 0, 0, 64, 64);
+    else { x2.scale(2, 2); drawCitizen(x2, { ...c, moving: false, dir: 0 }, 16, 32, 2); }
     d.appendChild(pc);
     d.insertAdjacentHTML('beforeend', `<div class="n">${esc(c.name)}</div><div class="mood"><i id="m-${esc(c.id)}"></i></div>`);
     d.onclick = d.onkeydown = e => { if (e.type === 'keydown' && e.key !== 'Enter') return; select(c); };
@@ -227,8 +165,8 @@ function select(c) {
     <div class="k">Secret · click to reveal</div><div class="secret" id="sec">${esc(c.secret[0].toUpperCase() + c.secret.slice(1))}</div>`;
   $('sec').onclick = e => e.target.classList.add('open');
   $('detail').insertAdjacentHTML('beforeend', `<div class="k">Do something to them</div><div class="acts">
-    ${C[c.id] && world.citizens.includes(c) ? '<button data-a="crown">👑 Crown</button>' : ''}<button data-a="smite">⚡ Smite</button>
-    <button data-a="launch">🚀 Launch</button><button data-a="zombify">🧟 Zombify</button><button data-a="giant">🍄 Giant</button></div>`);
+    ${world.citizens.includes(c) ? '<button data-a="crown"><i class="ico act" style="background-position:-0px 0"></i>Crown</button>' : ''}<button data-a="smite"><i class="ico act" style="background-position:-24px 0"></i>Smite</button>
+    <button data-a="launch"><i class="ico act" style="background-position:-48px 0"></i>Launch</button><button data-a="zombify"><i class="ico act" style="background-position:-72px 0"></i>Zombify</button><button data-a="giant"><i class="ico act" style="background-position:-96px 0"></i>Giant</button></div>`);
   document.querySelectorAll('[data-a]').forEach(b => b.onclick = () => { ACT[b.dataset.a](c); select(c); });
 }
 // ---------- do things to one citizen ----------
@@ -236,13 +174,13 @@ const ACT = {
   crown: c => { world.pending.push({ power: 'crown', target: c.id }); play({ type: 'elect', who: c.id }); say(c, 'I… am the mayor now?'); news(`GOD CROWNS ${c.name.toUpperCase()} MAYOR`, 'No election. No recount. Just vibes.'); },
   smite: c => {
     flash = 1; shake = .4; bolt = { x: c.x, y: c.y - 10 - c.alt, t: .45, pts: Array.from({ length: 7 }, () => rand(-6, 6)) };
-    c.charred = 5; c.mood -= 20; say(c, pick(['OW!!', 'WHY ME?!', 'I can see sounds.']), 3);
+    c.charred = 5; c.mood -= 20; shot('smite', c.x, c.y - c.alt); say(c, pick(['OW!!', 'WHY ME?!', 'I can see sounds.']), 3);
     burst(c.x, c.y - 6, 30, ['#fff7a8', '#ffd000', '#555'], 40, .8, 20);
     news(`${c.name.toUpperCase()} STRUCK BY LIGHTNING. AGAIN.`, 'Doctors say their hair "will never be the same".');
   },
   launch: c => { if (!c.flying) { c.flying = { t: 0 }; say(c, pick(['AAAAAAAA', 'I CAN SEE MY HOUSE', 'Not again!']), 4); } },
   zombify: c => { c.zombie = 25; outbreak = Math.max(outbreak, 35); say(c, 'Braaaains…'); news(`${c.name.toUpperCase()} IS A ZOMBIE`, 'Officials say stay calm and avoid being bitten.'); },
-  giant: c => { c.giant = 15; say(c, pick(['I FEEL TALL', 'Fee-fi-fo-PIE', 'Everyone is so small!']), 4); burst(c.x, c.y - 6, 30, ['#ff7675', '#fff'], 40, 1, 0); news(`${c.name.toUpperCase()} GROWS TO TEN TIMES NORMAL SIZE`, 'City Hall checks if this needs a permit.'); },
+  giant: c => { c.giant = 15; shot('giant_sparkle', c.x, c.y, 2); say(c, pick(['I FEEL TALL', 'Fee-fi-fo-PIE', 'Everyone is so small!']), 4); burst(c.x, c.y - 6, 30, ['#ff7675', '#fff'], 40, 1, 0); news(`${c.name.toUpperCase()} GROWS TO TEN TIMES NORMAL SIZE`, 'City Hall checks if this needs a permit.'); },
 };
 
 // ---------- god powers ----------
@@ -354,7 +292,7 @@ const BUILT = {
     cits.slice(0, 4).forEach(x => say(x, pick(['PIE!!', 'My hair!', 'Delicious violence.'])));
   },
   teleporter: c => {
-    burst(c.x, c.y - 6, 30, ['#a29bfe', '#fff'], 40, 1, 0);
+    burst(c.x, c.y - 6, 30, ['#a29bfe', '#fff'], 40, 1, 0); shot('teleport', c.x, c.y);
     const p = P[pick(Object.keys(P))]; Object.assign(c, { x: p.x, y: p.y, road: null, path: [], wait: 3 });
     burst(c.x, c.y - 6, 30, ['#a29bfe', '#fff'], 40, 1, 0); say(c, 'Wrong place. Science!');
   },
@@ -417,7 +355,7 @@ function update(dt) {
       else {
         const prey = cits.filter(o => !o.zombie && !o.flying && !o.caught && o !== c).sort((a, b) => Math.hypot(a.x - c.x, a.y - c.y) - Math.hypot(b.x - c.x, b.y - c.y))[0];
         if (prey) { c.path = [{ x: prey.x, y: prey.y }]; c.road = null;
-          if (Math.hypot(prey.x - c.x, prey.y - c.y) < 5) { prey.zombie = 18; say(prey, 'Braaaains…'); burst(prey.x, prey.y - 6, 16, ['#8fbf5a', '#3d5a2a'], 25, .8, 20); }
+          if (Math.hypot(prey.x - c.x, prey.y - c.y) < 5) { prey.zombie = 18; say(prey, 'Braaaains…'); shot('zombie_bite', prey.x, prey.y - 4); burst(prey.x, prey.y - 6, 16, ['#8fbf5a', '#3d5a2a'], 25, .8, 20); }
           else if (Math.hypot(prey.x - c.x, prey.y - c.y) < 30 && !prey.panic && !prey.locked) { prey.panic = true; say(prey, pick(['ZOMBIE!!', 'Not my brains!', 'RUN!']), 2); go(prey, pick(Object.keys(P))); prey.wait = 4; } }
       }
     }
@@ -426,6 +364,7 @@ function update(dt) {
     if (c.flying) { fly(c, dt); continue; }
     if (c.path.length) {
       const p = c.path[0], dx = p.x - c.x, dy = p.y - c.y, dist = Math.hypot(dx, dy), sp = (c.zombie ? 13 : c.panic ? 44 : 22) * dt;
+      if (dist > .01) c.dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 2 : 1) : (dy > 0 ? 0 : 3); // sheet rows: down, left, right, up
       if (dist <= sp) { c.x = p.x; c.y = p.y; c.path.shift(); } else { c.x += dx / dist * sp; c.y += dy / dist * sp; }
       c.moving = true; c.frame = Math.floor(t * 7) % 2;
     } else {
@@ -494,14 +433,15 @@ function update(dt) {
 }
 function updateChaos(dt) {
   shake = Math.max(0, shake - dt);
+  for (const s of shots) s.t += dt;
+  shots = shots.filter(s => s.t * s.sp.fps < s.sp.n);
   for (const m of meteors) {
     const dx = m.tx - m.x, dy = m.ty - m.y, d = Math.hypot(dx, dy), sp = 170 * dt;
     for (let i = 0; i < 3; i++) particles.push({ x: m.x + rand(-2, 2), y: m.y + rand(-2, 2), vx: rand(10, 30), vy: rand(-30, -10), life: rand(.3, .7), grav: 0, c: pick(['#ff5a1f', '#ffb01f', '#ffe066', '#777']), s: 2 });
     if (d > sp) { m.x += dx / d * sp; m.y += dy / d * sp; continue; }
     m.done = true; flash = .9; shake = .8;
     burst(m.tx, m.ty, 90, ['#ff5a1f', '#ffb01f', '#ffe066', '#555', '#222'], 80, 1.3, 40, 2);
-    b.fillStyle = '#3b2f2a'; b.beginPath(); b.ellipse(m.tx, m.ty, 8, 5, 0, 0, 7); b.fill(); // the crater stays
-    b.fillStyle = '#5a4a40'; b.beginPath(); b.ellipse(m.tx, m.ty - 1, 6, 3, 0, 0, 7); b.fill();
+    craters.push({ x: m.tx, y: m.ty }); shot('explosion', m.tx, m.ty + 8, 1.4); // the crater stays
     const hit = B.find(d => m.tx >= d.x - 4 && m.tx <= d.x + d.w + 4 && m.ty >= d.y - 4 && m.ty <= d.y + d.h + 4);
     if (hit) fire = { b: hit, t: 9 };
     for (const c of cits) if (!c.flying && Math.hypot(c.x - m.tx, c.y - m.ty) < 40) { c.panic = true; c.mood -= 10; go(c, pick(Object.keys(P))); c.wait = 5; say(c, pick(['MY HOUSE!', 'THE SKY IS FALLING', 'Was that god?!']), 2.5); }
@@ -563,6 +503,18 @@ function fly(c, dt) {
 }
 
 // ---------- drawing ----------
+// A citizen from their sprite sheet (16×32 art: rows down/left/right/up, col 0 idle, 1–3 walking).
+function drawCitizen(c2, c, x, y, k = 1) {
+  const sheet = (c.zombie && A.zombie[c.id]) || A.sheet[c.id];
+  if (!sheet) return person(c2, x, y, c.zombie ? { ...c, skin: '#8fbf5a', body: '#556b2f' } : c, c.frame, c.moving);
+  const col = c.moving ? 1 + Math.floor(t * 8) % 3 : 0, row = c.dir || 0, w = 8 * k, h = 16 * k;
+  const dx = Math.round((x - w / 2) * 2) / 2, dy = Math.round((y - h) * 2) / 2;
+  if (c.flying && A.jetpack) c2.drawImage(A.jetpack, (Math.floor(t * 12) % 3) * 16, 0, 16, 32, dx, dy + 2 * k, w, h);
+  if (c.charred) c2.filter = 'brightness(.3)';
+  c2.drawImage(sheet, col * 16, row * 32, 16, 32, dx, dy, w, h);
+  c2.filter = 'none';
+  if (c.acc === 'tophat' && A.tophat) c2.drawImage(A.tophat, row * 16, 0, 16, 32, dx, dy, w, h);
+}
 function person(c2, x, y, p, frame, moving) {
   x = Math.round(x); y = Math.round(y);
   const l = moving && frame ? 2 : 3, r = moving && !frame ? 2 : 3;
@@ -607,83 +559,80 @@ function wrap(text, max) {
   if (line) out.push(line); return out;
 }
 function bubble(c) {
-  ctx.font = '600 13px system-ui, -apple-system, sans-serif';
-  const lines = wrap(c.bubble.text, 170);
-  const w = Math.max(...lines.map(l => ctx.measureText(l).width), ctx.measureText(c.name).width * .85) + 18, h = lines.length * 16 + 24;
-  const ax = c.x * S, ay = (c.y - 17 - c.alt - (c.acc === 'tophat' ? 4 : 0)) * S;
+  ctx.font = '600 17px system-ui, -apple-system, sans-serif';
+  const lines = wrap(c.bubble.text, 226);
+  const w = Math.max(...lines.map(l => ctx.measureText(l).width), ctx.measureText(c.name).width * .85) + 24, h = lines.length * 21 + 32;
+  const ax = c.x * S, ay = (c.y - 17 - c.alt - (c.giant ? 40 : 0)) * S;
   let x = Math.max(4, Math.min(cv.width - w - 4, ax - w / 2)), y = Math.max(4, ay - h - 8);
   ctx.fillStyle = 'rgba(0,0,0,.35)'; rr(ctx, x + 2, y + 3, w, h, 10); ctx.fill();
   ctx.fillStyle = '#fffdf6'; rr(ctx, x, y, w, h, 10); ctx.fill();
   ctx.beginPath(); ctx.moveTo(Math.max(x + 10, Math.min(x + w - 10, ax)) - 6, y + h - 1); ctx.lineTo(ax, y + h + 8); ctx.lineTo(Math.max(x + 10, Math.min(x + w - 10, ax)) + 6, y + h - 1); ctx.fill();
-  ctx.fillStyle = c.tag || c.body; ctx.font = '800 11px system-ui, sans-serif'; ctx.fillText(c.name.toUpperCase(), x + 9, y + 15);
-  ctx.fillStyle = '#1d1d24'; ctx.font = '600 13px system-ui, -apple-system, sans-serif';
-  lines.forEach((l, i) => ctx.fillText(l, x + 9, y + 31 + i * 16));
+  ctx.fillStyle = c.tag || c.body; ctx.font = '800 14px system-ui, sans-serif'; ctx.fillText(c.name.toUpperCase(), x + 12, y + 19);
+  ctx.fillStyle = '#1d1d24'; ctx.font = '600 17px system-ui, -apple-system, sans-serif';
+  lines.forEach((l, i) => ctx.fillText(l, x + 12, y + 40 + i * 21));
 }
 function render() {
-  g.drawImage(bgc, 0, 0);
-  if (godStatue) { g.fillStyle = '#8d8d8d'; g.fillRect(244, 124, 13, 4); g.fillStyle = 'rgba(255,240,150,.5)'; g.fillRect(246, 100, 9, 2);
-    person(g, 250, 124, { body:'#fff4c2', skin:'#ffe7a0', hair:'#fff4c2', acc:'tophat' }, 0, false); }
-  if (statue) { g.fillStyle = '#8d8d8d'; g.fillRect(66, 57, 8, 4); person(g, 70, 57, { body:'#e1b12c', skin:'#fbc531', hair:'#e1b12c', acc:'tophat' }, 0, false); }
-  if (fire) { const f = fire.b; g.fillStyle = 'rgba(255,90,0,.25)'; g.fillRect(f.x - 2, f.y, f.w + 4, f.h); }
-  if (C.clawd && WIN.length) for (const w of WIN) if (w.inc && Math.sin(t * 6 + w.s * 20) > .3) { g.fillStyle = '#7fe3c4'; g.fillRect(w.x + 1, w.y + 3, 1, 1); g.fillRect(w.x + 3, w.y + 1, 1, 1); }
+  const dk = darkness();
+  if (A.day) g.drawImage(A.day, 0, 0, W, H); else { g.fillStyle = '#6db35a'; g.fillRect(0, 0, W, H); }
+  if (dk > 0 && A.night) { g.globalAlpha = Math.min(1, dk / .6); g.drawImage(A.night, 0, 0, W, H); g.globalAlpha = 1; }
+  const river = dk > .3 ? A.river_night : A.river_day;
+  if (river) g.drawImage(river.img, frameOf(river) * river.w, 0, river.w, river.h, river.x / 2, river.y / 2, river.w / 2, river.h / 2);
+  if (A.glitch_sign) { const s = A.glitch_sign; g.drawImage(s.img, frameOf(s) * s.w, 0, s.w, s.h, s.x / 2, s.y / 2, s.w / 2, s.h / 2); }
+  for (const cr of craters) spr(A.fx.crater, 0, cr.x, cr.y + 5);
+  if (godStatue && A.statueGod) g.drawImage(A.statueGod, 240, 92, 20, 32);
+  if (statue && A.statueMayor) g.drawImage(A.statueMayor, 64, 37, 12, 20);
+  if (fire) { const f = fire.b; for (let k = 0; k * 8 < f.w; k++) spr(A.fx.fire, frameOf(A.fx.fire) + k, f.x + 4 + k * 8, f.y + 12 + (k % 2) * 4); }
   if (darkness() === 0) for (const cl of clouds) { g.fillStyle = 'rgba(20,30,40,.08)'; g.beginPath(); g.ellipse(cl.x, cl.y, cl.r, cl.r * .5, 0, 0, 7); g.fill(); }
   if (flood) {
-    g.fillStyle = 'rgba(46,112,206,.72)'; g.fillRect(0, flood.level, W, H - flood.level);
+    const fw = A.fx.flood_water;
+    if (fw) { g.globalAlpha = .85; for (let y = flood.level; y < H; y += 8) for (let x = 0; x < W; x += 8) g.drawImage(fw.img, frameOf(fw) * 16, 0, 16, 16, x, Math.floor(y), 8, 8); g.globalAlpha = 1; }
+    else { g.fillStyle = 'rgba(46,112,206,.72)'; g.fillRect(0, flood.level, W, H - flood.level); }
     g.fillStyle = 'rgba(190,225,255,.8)'; for (let x = 0; x < W; x += 6) g.fillRect(x, flood.level + Math.round(Math.sin(x * .3 + t * 4) * 1.5), 3, 1);
   }
   const order = [...cits].sort((a, c) => a.y - c.y), giants = [];
   for (const c of order) {
     if (c.alt > 0) { g.fillStyle = 'rgba(0,0,0,.22)'; g.fillRect(Math.round(c.x) - 3, Math.round(c.y), 7, 1); }
     if (c.giant) { giants.push(c); continue; }
-    person(g, c.x, c.y - c.alt, c.zombie ? { ...c, skin: '#8fbf5a', body: '#556b2f' } : c.charred ? { ...c, skin: '#333', hair: '#111' } : c, c.frame, c.moving);
+    drawCitizen(g, c, c.x, c.y - c.alt);
   }
-  for (const f of frogs) { g.fillStyle = '#4caf50'; g.fillRect(Math.round(f.x), Math.round(f.y) - 2, 3, 2); g.fillStyle = '#1b1b1b'; g.fillRect(Math.round(f.x), Math.round(f.y) - 3, 1, 1); g.fillRect(Math.round(f.x) + 2, Math.round(f.y) - 3, 1, 1); }
-  if (dino) drawDino(Math.round(dino.x), Math.round(dino.y));
-  if (tornado) for (let i = 0; i < 9; i++) {
-    const w = 3 + i * 1.6, y = tornado.y - i * 3.2, x = tornado.x + Math.sin(t * 7 + i * .8) * (1 + i * .5);
-    g.fillStyle = `rgba(${150 - i * 6},${155 - i * 6},${165 - i * 6},.8)`; g.beginPath(); g.ellipse(x, y, w, 1.6, 0, 0, 7); g.fill();
-  }
+  for (const f of frogs) if (!spr(A.fx.frog, f.y < f.ty - 4 ? 3 : f.hop < .25 ? 2 : 0, f.x, f.y)) { g.fillStyle = '#4caf50'; g.fillRect(Math.round(f.x), Math.round(f.y) - 2, 3, 2); }
+  if (dino && !spr(A.fx.dinosaur, dino.roar > 2.3 ? 4 + Math.floor(t * 6) % 2 : Math.floor(t * 8) % 4, dino.x, dino.y + 2)) drawDino(Math.round(dino.x), Math.round(dino.y));
+  if (tornado) spr(A.fx.tornado, frameOf(A.fx.tornado), tornado.x, tornado.y + 4, 1.2);
+  if (party > 0) spr(A.fx.party, frameOf(A.fx.party), 220, 98, 1.5);
+  if (rumorS) spr(A.fx.rumor, frameOf(A.fx.rumor), rumorS.x, rumorS.y + 3, 1.5);
+  for (const m of meteors) spr(A.fx.meteor, frameOf(A.fx.meteor), m.x, m.y + 6, 1.4);
   if (ufo) {
-    if (ufo.phase === 'beam') { g.fillStyle = 'rgba(180,255,220,.28)'; g.beginPath(); g.moveTo(ufo.x - 4, ufo.y + 3); g.lineTo(ufo.x + 4, ufo.y + 3); g.lineTo(ufo.x + 14, 116); g.lineTo(ufo.x - 14, 116); g.fill(); }
-    g.fillStyle = '#a4b0be'; g.fillRect(ufo.x - 10, ufo.y, 21, 3); g.fillStyle = '#747d8c'; g.fillRect(ufo.x - 7, ufo.y + 3, 15, 2);
-    g.fillStyle = '#7bed9f'; g.fillRect(ufo.x - 4, ufo.y - 4, 9, 4);
-    for (let i = 0; i < 4; i++) { g.fillStyle = Math.sin(t * 10 + i) > 0 ? '#feca57' : '#ff6b6b'; g.fillRect(ufo.x - 8 + i * 5, ufo.y + 1, 1, 1); }
+    if (ufo.phase === 'beam') { g.globalAlpha = .7; spr(A.fx.ufo_beam, 0, ufo.x, 116); g.globalAlpha = 1; }
+    spr(A.fx.ufo, frameOf(A.fx.ufo), ufo.x, ufo.y + 7);
   }
+  for (const s of shots) spr(s.sp, Math.floor(s.t * s.sp.fps), s.x, s.y, s.k);
   for (const p of particles) { g.fillStyle = p.c; g.fillRect(Math.round(p.x), Math.round(p.y), p.s, p.s); }
-  const dk = darkness();
-  if (dk > 0) {
-    g.fillStyle = `rgba(12,16,52,${dk})`; g.fillRect(0, 0, W, H);
-    for (const w of WIN) if (w.s > .25) { g.fillStyle = w.s > .85 && Math.sin(t * 3 + w.s * 9) > .7 ? '#ffd27a' : '#ffe08a'; g.fillRect(w.x, w.y, w.w || 5, w.h || 5); }
-    for (const [x, y] of LAMPS) { g.fillStyle = '#fff2b0'; g.fillRect(x - 1, y - 8, 3, 1); }
-    if (Math.sin(t * 8) > -.6) { g.fillStyle = '#ff4fd8'; g.fillRect(232, 46, 24, 1); }
-  }
+  if (dk > 0) { g.fillStyle = `rgba(12,16,52,${dk * .35})`; g.fillRect(0, 0, W, H); } // the night map is already dark; this dims the people
   ctx.imageSmoothingEnabled = false;
   ctx.save(); if (shake > 0) ctx.translate(rand(-6, 6) * shake, rand(-6, 6) * shake);
   ctx.drawImage(low, 0, 0, W * S, H * S);
   ctx.restore();
   // giants are drawn 3× on the big canvas, so they tower over the town
-  for (const c of giants) { const big = document.createElement('canvas'); big.width = 16; big.height = 20; person(big.getContext('2d'), 8, 18, c, c.frame, c.moving);
-    ctx.drawImage(big, (c.x - 24) * S, (c.y - c.alt - 54) * S, 48 * S, 60 * S); }
+  for (const c of giants) { ctx.save(); ctx.scale(S, S); drawCitizen(ctx, c, c.x, c.y - c.alt, 3.5); ctx.restore(); }
   if (party > 0) { ctx.fillStyle = `hsla(${(t * 240) % 360},90%,60%,.13)`; ctx.fillRect(0, 0, cv.width, cv.height); }
 
   if (dk > 0) {
     ctx.globalCompositeOperation = 'lighter';
-    for (const [x, y] of LAMPS) { const gr = ctx.createRadialGradient(x * S, (y - 8) * S, 2, x * S, (y - 8) * S, 46);
-      gr.addColorStop(0, `rgba(255,220,140,${dk * .55})`); gr.addColorStop(1, 'rgba(255,220,140,0)'); ctx.fillStyle = gr; ctx.fillRect(x * S - 46, (y - 8) * S - 46, 92, 92); }
+    for (const [x, y] of LAMPS) { const gr = ctx.createRadialGradient(x * S, (y - 8) * S, 2, x * S, (y - 8) * S, 61);
+      gr.addColorStop(0, `rgba(255,220,140,${dk * .55})`); gr.addColorStop(1, 'rgba(255,220,140,0)'); ctx.fillStyle = gr; ctx.fillRect(x * S - 61, (y - 8) * S - 61, 122, 122); }
     if (fire) { const f = fire.b, cx = (f.x + f.w / 2) * S, cy = (f.y + 8) * S; const gr = ctx.createRadialGradient(cx, cy, 4, cx, cy, 120);
       gr.addColorStop(0, 'rgba(255,120,30,.5)'); gr.addColorStop(1, 'rgba(255,120,30,0)'); ctx.fillStyle = gr; ctx.fillRect(cx - 120, cy - 120, 240, 240); }
     ctx.globalCompositeOperation = 'source-over';
   }
   // building labels
-  ctx.font = '800 11px system-ui, sans-serif'; ctx.textAlign = 'center';
-  for (const d of B) { const x = (d.x + d.w / 2) * S, y = (d.y + 8) * S; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,.7)'; ctx.strokeText(d.name.toUpperCase(), x, y); ctx.fillStyle = '#fff'; ctx.fillText(d.name.toUpperCase(), x, y); }
+  ctx.font = '800 13px system-ui, sans-serif'; ctx.textAlign = 'center';
+  for (const d of B) { const x = (d.x + d.w / 2) * S, y = (d.y - 2) * S; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,.7)'; ctx.strokeText(d.name.toUpperCase(), x, y); ctx.fillStyle = '#fff'; ctx.fillText(d.name.toUpperCase(), x, y); }
   // name tags
-  ctx.font = '700 10px system-ui, sans-serif';
-  for (const c of order) if (!c.bubble) { const x = c.x * S, y = (c.y + 5) * S; ctx.strokeStyle = 'rgba(0,0,0,.75)'; ctx.lineWidth = 3; ctx.strokeText(c.name, x, y); ctx.fillStyle = '#fff'; ctx.fillText(c.name, x, y); }
+  ctx.font = '700 13px system-ui, sans-serif';
+  for (const c of order) if (!c.bubble) { const x = c.x * S, y = (c.y + 6) * S; ctx.strokeStyle = 'rgba(0,0,0,.75)'; ctx.lineWidth = 3; ctx.strokeText(c.name, x, y); ctx.fillStyle = '#fff'; ctx.fillText(c.name, x, y); }
   ctx.textAlign = 'left';
   // selection
-  for (const c of [hover, selected]) if (c) { ctx.strokeStyle = c === selected ? '#ffcc4d' : 'rgba(255,255,255,.6)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(c.x * S, (c.y + 1) * S, 16, 6, 0, 0, 7); ctx.stroke(); }
-  if (rumorS) { const gr = ctx.createRadialGradient(rumorS.x * S, rumorS.y * S, 1, rumorS.x * S, rumorS.y * S, 18); gr.addColorStop(0, 'rgba(230,160,255,.95)'); gr.addColorStop(1, 'rgba(197,108,240,0)'); ctx.fillStyle = gr; ctx.fillRect(rumorS.x * S - 18, rumorS.y * S - 18, 36, 36); }
+  for (const c of [hover, selected]) if (c) { ctx.strokeStyle = c === selected ? '#ffcc4d' : 'rgba(255,255,255,.6)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(c.x * S, (c.y + .5) * S, 20, 7, 0, 0, 7); ctx.stroke(); }
   for (const c of order) if (c.bubble) bubble(c);
   if (bolt) { ctx.strokeStyle = '#fffbe0'; ctx.lineWidth = 4; ctx.shadowColor = '#b3e5ff'; ctx.shadowBlur = 20; ctx.beginPath(); ctx.moveTo(bolt.x * S, 0);
     bolt.pts.forEach((o, i) => ctx.lineTo((bolt.x + o) * S, (bolt.y * (i + 1) / 8) * S)); ctx.lineTo(bolt.x * S, bolt.y * S); ctx.stroke(); ctx.shadowBlur = 0; }
@@ -696,8 +645,8 @@ function render() {
   // HUD
   const h = hour(), hh = Math.floor(h), mm = Math.floor((h - hh) * 60 / 10) * 10;
   const hud = `DAY ${day}  ·  ${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}  ${dk > .3 ? '🌙' : '☀️'}  ·  🙏 ${world.faith | 0}${paused ? '  ·  PAUSED' : ''}`;
-  ctx.font = '800 14px system-ui, sans-serif'; const hw = ctx.measureText(hud).width + 24;
-  ctx.fillStyle = 'rgba(10,12,20,.72)'; rr(ctx, 12, 12, hw, 30, 15); ctx.fill(); ctx.fillStyle = '#fff'; ctx.fillText(hud, 24, 32);
+  ctx.font = '800 18px system-ui, sans-serif'; const hw = ctx.measureText(hud).width + 32;
+  ctx.fillStyle = 'rgba(10,12,20,.72)'; rr(ctx, 16, 16, hw, 40, 20); ctx.fill(); ctx.fillStyle = '#fff'; ctx.fillText(hud, 32, 43);
 }
 
 // ---------- input + loop ----------

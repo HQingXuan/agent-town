@@ -29,6 +29,7 @@ const timers = [];
 global.requestAnimationFrame = f => { frame = f; };
 global.setTimeout = f => timers.push(f);
 global.performance = { now: () => now };
+global.Image = class { set src(v) { this.width = 16; this.height = 32; queueMicrotask(() => this.onload()); } };
 global.fetch = async url => ({ json: async () => JSON.parse(readFileSync(url)) });
 
 await import('../src/render.js');

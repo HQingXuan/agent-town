@@ -50,6 +50,7 @@ The browser picks up the Director's day at the next day change.
 | `docs/low-level-design.html` | Data, prompts, events, commands |
 | `docs/decisions.md` | Decision log |
 | `docs/art-brief.md` | Art brief for the pixel-art redesign |
+| `assets/` | Pixel art (map, citizens, portraits, effects, UI) + `manifest.json`, see `docs/art-brief.md` |
 | `tests/` | Engine tests, plus a headless smoke run of 400 simulated seconds |
 
 ## Test
