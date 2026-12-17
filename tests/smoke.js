@@ -1,5 +1,6 @@
-// Runs the renderer headless with stubbed DOM and canvas, playing state/events.json; fails on any runtime error.
+// Runs the Car Town renderer headless with a stubbed DOM and canvas, plays three days and pokes the UI; fails on any runtime error.
 import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
 
 const noop = () => {};
@@ -10,41 +11,50 @@ const ctx = () => new Proxy({}, {
     : noop,
   set: (o, k, v) => { o[k] = v; return true; },
 });
-const el = () => ({
-  style: {}, classList: { add: noop, remove: noop }, dataset: {}, textContent: '', innerHTML: '',
-  appendChild: noop, insertAdjacentHTML: noop, addEventListener: noop, getContext: ctx,
-  getBoundingClientRect: () => ({ left: 0, top: 0, width: 960, height: 600 }), offsetWidth: 1,
-});
-const els = {};
-const powers = ['flood', 'lightning', 'rumor', 'swap', 'aliens', 'stranger', 'meteor', 'dinosaur', 'tornado', 'frogs', 'party', 'zombies'].map(p => Object.assign(el(), { dataset: { p } }));
-global.document = {
-  getElementById: id => els[id] || (els[id] = el()),
-  createElement: el,
-  querySelectorAll: q => q.includes('data-p') ? powers : [],
-  querySelector: q => powers.find(p => q.includes(p.dataset.p)) || el(),
+const made = [];
+const el = () => {
+  const e = { style: {}, classList: { add: noop, remove: noop }, dataset: {}, textContent: '', disabled: false, listeners: {},
+    appendChild: noop, append: noop, addEventListener: (k, f) => { e.listeners[k] = f; }, getContext: ctx,
+    getBoundingClientRect: () => ({ left: 0, top: 0, width: 320, height: 200 }), offsetWidth: 1 };
+  made.push(e); return e;
 };
+const els = {};
+global.document = { getElementById: id => els[id] || (els[id] = el()), createElement: el };
 global.matchMedia = () => ({ matches: false });
+global.addEventListener = noop;
+const store = {};
+global.localStorage = { getItem: k => store[k] ?? null, setItem: (k, v) => { store[k] = v; }, removeItem: k => { delete store[k]; } };
 let frame = null, now = 0;
 const timers = [];
 global.requestAnimationFrame = f => { frame = f; };
 global.setTimeout = f => timers.push(f);
 global.performance = { now: () => now };
-global.Image = class { set src(v) { this.width = 16; this.height = 32; queueMicrotask(() => this.onload()); } };
-global.fetch = async url => ({ json: async () => JSON.parse(readFileSync(url)) });
+global.Image = class { set src(v) { queueMicrotask(() => this.onerror()); } };
+global.fetch = async url => ({ json: async () => JSON.parse(readFileSync(fileURLToPath(url))) });
 
 await import('../src/render.js');
 
+const $ = id => document.getElementById(id);
+const click = (x, y) => $('town').listeners.click({ clientX: x, clientY: y });
 const headlines = new Set();
-for (let i = 0; i < 60 * 400; i++) {
+const save = () => JSON.parse(store['car-town-save-v1']).world;
+for (let i = 0; i < 60 * 370; i++) {
   now += 1000 / 60;
   frame(now);
-  if (i === 60 * 20 || i === 60 * 120) powers.forEach(p => p.onclick());
-  if (i === 60 * 33) document.getElementById("prYes").onclick();
+  if (i % 60 === 0 && $('cYes').onclick) $('cYes').onclick();                       // accept every card
+  if (i === 60 * 10) { click(300, 40); assert.equal(save().garage.length, 3, 'the junkyard rescue added a car'); }
+  if (i === 60 * 30) { // repair + upgrade
+    const before = save().player.coins;
+    made.filter(b => /^(🔧|⚙|🛞|🪶)/.test(b.textContent) && !b.disabled).reverse().forEach(b => b.onclick());
+    assert(save().player.coins < before && save().garage.some(c => c.cond === 100 || Object.values(c.up).some(v => v > 0)), 'repair or upgrade went through');
+  }
+  if (i === 60 * 40) { made.find(b => b.textContent === '💼 Job' && !b.disabled).onclick(); click(24, 50); } // send a car to the diner
+  if ($('raceClose').onclick && !$('raceClose').disabled && i % 120 === 0) $('raceClose').onclick();
   if (i % 600 === 0) while (timers.length) timers.shift()();
-  headlines.add(document.getElementById("pHead").textContent);
+  headlines.add($('pHead').textContent);
 }
-assert(headlines.size >= 8, `expected the story to move, saw ${headlines.size} headlines`);
-for (const h of ['BARTENDER LISA RUNS FOR MAYOR', 'ENGINEER FLIES OVER TOWN', 'LISA WINS! GEORGE DEMANDS RECOUNT', 'MAYOR UNVEILS STATUE OF SELF'])
+for (const h of ['JAKE VS GEORGE AT THE STRIP', "METEOR HITS BIG GEORGE'S LIMO", 'WHO IS THE GHOST RACER?'])
   assert(headlines.has(h), `missing headline from events.json: ${h}`);
-assert.equal(document.getElementById('pDay').textContent, 'Day 5', 'new days keep coming after events.json ends');
-console.log(`ok: 400s simulated, ${headlines.size} headlines`);
+assert(headlines.size >= 12, `expected the story to move, saw ${headlines.size} headlines`);
+assert.equal(save().day, 4, 'new days keep coming after events.json ends');
+console.log(`ok: 370s simulated, ${headlines.size} headlines, ${save().garage.length} cars, ${save().player.coins} coins`);

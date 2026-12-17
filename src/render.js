@@ -1,689 +1,571 @@
-import { validate, apply } from './engine.js';
-import { storyDay } from './storyteller.js';
+// Car Town in the browser: draws the town, drives the cars, plays the day's events and runs the player's garage.
+// Rules and money live in engine.js (act, race, apply); this file only animates what the engine decides.
+import { CARS } from './data/cars.js';
+import { ECO } from './data/economy.js';
+import { validate, apply, act, race, grandPrix, stats } from './engine.js';
+import { storyDay, rng } from './storyteller.js';
+import { carTop, carSide, SIDE_L, GLASS, loadArt } from './sprites.js';
 
-const load = f => fetch(new URL(`../state/${f}`, import.meta.url), { cache: 'no-store' }).then(r => r.json());
-const SAVE = 'agent-town-save-v2'; // v2: new names, so old saves start fresh
-const saved = (() => { try { return JSON.parse(globalThis.localStorage.getItem(SAVE)); } catch { return null; } })();
-const [fileWorld, today] = await Promise.all([load('world.json'), load('events.json')]);
-// Keep playing your own town, unless the server (Director) is further along.
-const world = saved && saved.day >= fileWorld.day ? saved : fileWorld;
-world.faith = world.faith ?? 50; world.pending = world.pending || [];
-const firstDay = world.day;
-let events = today.day === world.day ? validate(today.events, world) : storyDay(world);
-if (today.day === world.day && events.length < today.events.length) console.warn(`engine dropped ${today.events.length - events.length} invalid events`);
-const KEEP = ['id', 'name', 'role', 'mood', 'location', 'rel', 'body', 'hair', 'skin', 'acc', 'tag', 'work', 'home', 'goal', 'secret', 'lines'];
-function save() {
-  const citizens = world.citizens.map(c => Object.fromEntries(KEEP.filter(k => k in c).map(k => [k, c[k]])));
-  try { globalThis.localStorage.setItem(SAVE, JSON.stringify({ ...world, citizens })); } catch { /* private mode or Node: play without saving */ }
-}
-
-const W = 320, H = 200, S = 4; // game logic runs on a 320×200 grid; art is 2× that (640×400), screen 4×
 const $ = id => document.getElementById(id);
 const rand = (a, b) => a + Math.random() * (b - a);
 const pick = a => a[Math.floor(Math.random() * a.length)];
-// Town text will come from an AI later, so never insert it as raw HTML.
-const esc = s => String(s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-const cv = $('town'); cv.width = W * S; cv.height = H * S;
-const ctx = cv.getContext('2d');
-// Drawing contexts use game units; the 2× transform lets 16×32 art sprites land on whole art pixels.
-const low = document.createElement('canvas'); low.width = W * 2; low.height = H * 2;
-const g = low.getContext('2d'); g.setTransform(2, 0, 0, 2, 0, 0); g.imageSmoothingEnabled = false;
-
-// ---------- art (assets/manifest.json) ----------
-const ART = new URL('../assets/', import.meta.url);
-const man = await fetch(new URL('manifest.json', ART), { cache: 'no-store' }).then(r => r.json()).catch(() => null);
-const img = f => new Promise(res => { if (!f) return res(null); const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = new URL(f, ART).href; });
-const strip = (f, w, h, n, fps) => img(f).then(i => i && { img: i, w, h, n, fps: fps || 8 });
-const A = { sheet: {}, zombie: {}, portrait: {}, fx: {} };
-if (man) await Promise.all([
-  img(man.map.day).then(i => { A.day = i; }), img(man.map.night).then(i => { A.night = i; }),
-  ...['river_day', 'river_night', 'glitch_sign'].map(k => { const a = man.animations[k]; return strip(a.file, a.frame[0], a.frame[1], a.frames, a.fps).then(sp => { A[k] = sp && { ...sp, x: a.x, y: a.y }; }); }),
-  ...Object.entries(man.characters).flatMap(([id, c]) => [img(c.sheet).then(i => { A.sheet[id] = i; }), img(c.zombie).then(i => { A.zombie[id] = i; }), img(c.portrait).then(i => { A.portrait[id] = i; })]),
-  ...Object.entries(man.fx).map(([k, f]) => strip(f.file, f.frame[0], f.frame[1], f.frames, f.fps).then(sp => { A.fx[k] = sp; })),
-  img(man.overlays.tophat).then(i => { A.tophat = i; }), img(man.overlays.jetpack).then(i => { A.jetpack = i; }),
-  img(man.objects.statue_mayor).then(i => { A.statueMayor = i; }), img(man.objects.statue_god).then(i => { A.statueGod = i; }),
-]);
-// Frame i of a sprite strip, bottom-center at game (x, y). One art pixel is half a game unit.
-function spr(sp, i, x, y, k = 1) {
-  if (!sp) return false;
-  const w = sp.w / 2 * k, h = sp.h / 2 * k;
-  g.drawImage(sp.img, (i % sp.n) * sp.w, 0, sp.w, sp.h, Math.round((x - w / 2) * 2) / 2, Math.round((y - h) * 2) / 2, w, h);
-  return true;
-}
-const frameOf = (sp, tt = t) => sp ? Math.floor(tt * sp.fps) % sp.n : 0;
-let shots = []; // one-shot animations: explosions, zaps, sparkles
-const shot = (name, x, y, k = 1) => { if (A.fx[name]) shots.push({ sp: A.fx[name], x, y, k, t: 0 }); };
-let craters = [];
-
-// ---------- map ----------
-const WALK_X = [56, 168, 272];
-
-const B = [
-  { id:'diner',  name:"Rose's Diner",  x:4,   y:30, w:40, h:33, wall:'#ecd2a8', roof:'#c0392b', door:24 },
-  { id:'hall',   name:'City Hall',     x:78,  y:14, w:70, h:49, wall:'#e3e7ee', roof:'#55678f', door:112, hall:true },
-  { id:'news',   name:'Daily Byte',    x:180, y:26, w:44, h:37, wall:'#f4e7c5', roof:'#3f3f46', door:202 },
-  { id:'bar',    name:'The Glitch',    x:228, y:34, w:32, h:29, wall:'#5a3f6b', roof:'#2d1f38', door:244 },
-  { id:'church', name:'Church',        x:284, y:22, w:32, h:41, wall:'#f0ede4', roof:'#7a5c3e', door:300, steeple:true },
-  { id:'apart',  name:'Apartments',    x:4,   y:88, w:40, h:46, wall:'#b9775a', roof:'#6b3e2e', door:24 },
-  { id:'inc',    name:'Agents Inc.',   x:68,  y:90, w:52, h:45, wall:'#2b3040', roof:'#d97757', door:94, inc:true },
-  { id:'lab',    name:"Emily's Lab",     x:124, y:98, w:34, h:37, wall:'#cfe9e4', roof:'#2a7f75', door:141 },
-  { id:'house',  name:'House',         x:284, y:96, w:32, h:38, wall:'#a8c3e0', roof:'#3d5a80', door:300 },
-];
-const BB = Object.fromEntries(B.map(x => [x.id, x]));
-const P = {
-  diner:{x:24,y:70}, hall:{x:112,y:70}, news:{x:202,y:70}, bar:{x:244,y:70}, church:{x:300,y:70},
-  apart:{x:24,y:142}, house:{x:300,y:142}, inc:{x:94,y:142}, lab:{x:141,y:142},
-  park:{x:186,y:70,ix:186,iy:110}, market:{x:220,y:142,ix:220,iy:180},
-};
-const LAMPS = [[45,62],[66,62],[158,62],[178,62],[262,62],[282,62],[45,134],[178,134],[262,134],[282,154],[66,154],[158,154]];
-
-
-// ---------- citizens ----------
-const cits = [];
-const C = {};
-function addCitizen(p, x, y) {
-  // Mutates p so the engine's world.citizens and the sprites stay one object.
-  const c = Object.assign(p, { x, y, path: [], wait: rand(.5, 3), road: null, bubble: null, frame: 0, moving: false, alt: 0, locked: false });
-  if (c.mood == null) c.mood = 70;
-  cits.push(c); C[c.id] = c; renderPeople(); return c;
-}
-function nearestX(x) { return WALK_X.reduce((a, v) => Math.abs(v - x) < Math.abs(a - x) ? v : a); }
-function pathTo(c, d) {
-  const p = []; let cx = c.x, cy = c.y;
-  if (c.road) { p.push({ x: c.road.x, y: c.road.y }); cx = c.road.x; cy = c.road.y; }
-  if (cy !== d.y) { const vx = nearestX(cx); p.push({ x: vx, y: cy }, { x: vx, y: d.y }); }
-  const tx = (d.jx != null ? d.x : d.x + rand(-6, 6)) | 0;
-  p.push({ x: tx, y: d.y }); c.road = { x: tx, y: d.y };
-  if (d.ix != null) p.push({ x: d.ix + rand(-6, 6), y: d.iy + rand(-4, 4) });
-  else p.push({ x: tx, y: d.y + (d.dy != null ? d.dy : rand(-4, 5)) });
-  return p;
-}
-function go(c, place) { c.path = pathTo(c, typeof place === 'string' ? P[place] : place); c.dest = place; }
-function say(c, text, dur = 3.6) { if (c) c.bubble = { text, t: dur }; }
-function hour() { return (7 + (t / DAY) * 24) % 24; }
-function chooseDest(c) {
-  const h = hour(); let o;
-  if (h >= 23 || h < 6) o = [c.home, c.home, 'bar'];
-  else if (h < 11) o = [c.work, c.work, 'diner', 'park'];
-  else if (h < 14) o = ['diner', 'diner', c.work, 'park', 'market'];
-  else if (h < 18) o = [c.work, 'park', 'market', 'hall', 'news'];
-  else o = ['bar', 'bar', 'diner', 'park', c.home, 'church'];
-  go(c, pick(o)); c.wait = rand(3, 7);
-}
+const SAVE = 'car-town-save-v1';
+const RUNTIME = new Set(['x', 'y', 'dir', 'path', 'st', 'wait', 'bubble', 'task', 'brokenT', 'goneT', 'prev']);
+const PAINTS = ['#e74c3c', '#3498db', '#f1c40f', '#1abc9c', '#9b59b6', '#e67e22', '#ecf0f1', '#2d3436'];
 
 // ---------- state ----------
-const DAY = 90;
-let t = 0, speed = 1, paused = reduce, day = world.day;
-let godStatue = world.inventions.includes('god-statue');
-let meteors = [], dino = null, tornado = null, frogRain = 0, frogs = [], party = 0, outbreak = 0, shake = 0;
-let particles = [], flood = null, fire = null, bolt = null, flash = 0, glitch = 0, ufo = null, rumorS = null, build = null, statue = world.inventions.includes('statue');
-let selected = null, hover = null, prayerOn = null;
-const clouds = [{ x: 20, y: 40, r: 26 }, { x: 170, y: 120, r: 34 }, { x: 290, y: 20, r: 22 }];
-
-function burst(x, y, n, colors, sp = 40, life = 1, grav = 30, size = 1) {
-  for (let i = 0; i < n; i++) { const a = rand(0, Math.PI * 2), v = rand(sp * .3, sp);
-    particles.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: rand(life * .6, life), grav, c: pick(colors), s: size }); }
+const base = new URL('../', import.meta.url).href;
+const load = f => fetch(base + f).then(r => r.json());
+let world, today;
+{
+  const saved = (() => { try { return JSON.parse(localStorage.getItem(SAVE)); } catch { return null; } })();
+  const [w, ev, manifest] = await Promise.all([load('state/world.json'), load('state/events.json'), load('assets/manifest.json').catch(() => ({}))]);
+  await loadArt(base + 'assets/', manifest);
+  world = saved && saved.world && saved.world.residents ? saved.world : w;
+  today = saved ? storyDay(world) : validate(ev.events, world);
 }
+const P = world.player;
+const R = () => world.residents;
+const C = id => R().find(c => c.id === id);
+const mine = () => world.garage;
+const save = () => { try { localStorage.setItem(SAVE, JSON.stringify({ world }, (k, v) => RUNTIME.has(k) ? undefined : v)); } catch { /* private mode */ } };
+let seedN = 0;
+const seed = () => world.day * 1000 + 500 + (++seedN);
+// Town traffic: cars with no story, so every kind of vehicle is on the road.
+const traffic = ['maple-sedan', 'boulder-suv', 'canyon-hauler', 'stallion-v8', 'bento-box', 'crusher-4x4']
+  .map((model, i) => ({ id: 't' + i, model, paint: PAINTS[i + 1], cond: 90, up: {}, traffic: true }));
+const townCars = () => [...R(), ...traffic];
 
-// ---------- newspaper + people panel ----------
+// ---------- canvas ----------
+const W = 320, H = 200, S = 4, K = 2; // logic grid, screen scale, art detail
+const cv = $('town'); cv.width = W * S; cv.height = H * S; const ctx = cv.getContext('2d');
+const mkCanvas = (w, h) => { const c = document.createElement('canvas'); c.width = w * K; c.height = h * K; const x = c.getContext('2d'); x.scale(K, K); x.imageSmoothingEnabled = false; return [c, x]; };
+const [low, g] = mkCanvas(W, H), [bgc, b] = mkCanvas(W, H);
+
+// ---------- map + road graph ----------
+const RV = [48, 160, 264], RH = [64, 136], CX = RV.map(x => x + 8), CY = RH.map(y => y + 8);
+const B = [
+  { id: 'diner', name: "Rose's Diner", x: 4, y: 30, w: 40, h: 33, wall: '#ecd2a8', roof: '#c0392b', door: 24, biz: 1 },
+  { id: 'hall', name: 'City Hall', x: 78, y: 14, w: 70, h: 49, wall: '#e3e7ee', roof: '#55678f', door: 112 },
+  { id: 'news', name: 'Pit Stop Press', x: 180, y: 26, w: 44, h: 37, wall: '#f4e7c5', roof: '#3f3f46', door: 202, biz: 2 },
+  { id: 'gas', name: 'Gas', x: 228, y: 34, w: 32, h: 29, wall: '#f5f6fa', roof: '#e1b12c', door: 244 },
+  { id: 'junkyard', name: 'Junkyard', x: 284, y: 22, w: 32, h: 41, door: 300 },
+  { id: 'garage', name: 'Your Garage', x: 4, y: 88, w: 40, h: 46, wall: '#8e98ab', roof: '#2f3640', door: 24 },
+  { id: 'showroom', name: 'Showroom', x: 68, y: 90, w: 52, h: 45, wall: '#dfe6ee', roof: '#2e86de', door: 94 },
+  { id: 'parts', name: 'Parts', x: 124, y: 98, w: 34, h: 37, wall: '#f0c27b', roof: '#6d4c41', door: 141 },
+  { id: 'pizza', name: 'Pizza Palace', x: 284, y: 96, w: 32, h: 38, wall: '#ffe0b2', roof: '#2e7d32', door: 300, biz: 3 },
+];
+const BB = Object.fromEntries(B.map(x => [x.id, x]));
+B.forEach(x => { x.dy = x.y + x.h <= 64 ? CY[0] : CY[1]; if (x.biz) x.job = { st: 'ready', t: 0 }; });
+const nodes = [], adj = [];
+const node = (x, y) => { let i = nodes.findIndex(n => n.x === x && n.y === y); if (i < 0) { i = nodes.length; nodes.push({ x, y }); adj.push([]); } return i; };
+const link = (a, c) => { const d = Math.hypot(nodes[a].x - nodes[c].x, nodes[a].y - nodes[c].y); adj[a].push([c, d]); adj[c].push([a, d]); };
+for (const y of CY) { const xs = [...new Set([4, 316, ...CX, ...B.filter(x => x.dy === y).map(x => x.door)])].sort((p, q) => p - q); for (let i = 1; i < xs.length; i++) link(node(xs[i - 1], y), node(xs[i], y)); }
+for (const x of CX) { const ys = [4, ...CY]; for (let i = 1; i < ys.length; i++) link(node(x, ys[i - 1]), node(x, ys[i])); }
+const doorNode = bd => node(bd.door, bd.dy);
+// Places that aren't buildings: the drag strip and the park.
+const placeNode = id => BB[id] ? doorNode(BB[id]) : id === 'track' ? node(4, CY[1]) : node(CX[1], CY[1]);
+function route(from, to) {
+  const dist = nodes.map(() => Infinity), prev = nodes.map(() => -1), done = new Set(); dist[from] = 0;
+  while (done.size < nodes.length) {
+    let u = -1; for (let i = 0; i < nodes.length; i++) if (!done.has(i) && (u < 0 || dist[i] < dist[u])) u = i;
+    if (u < 0 || dist[u] === Infinity) break; done.add(u); if (u === to) break;
+    for (const [v, d] of adj[u]) if (dist[u] + d < dist[v]) { dist[v] = dist[u] + d; prev[v] = u; }
+  }
+  const p = []; for (let u = to; u >= 0; u = prev[u]) { p.unshift({ ...nodes[u], n: u }); if (u === from) break; }
+  return p;
+}
+const nearest = (x, y) => nodes.reduce((best, n, i) => Math.hypot(n.x - x, n.y - y) < Math.hypot(nodes[best].x - x, nodes[best].y - y) ? i : best, 0);
+const busy = c => ['race', 'gone', 'broken'].includes(c.st);
+function goTo(c, n) { if (busy(c)) return; c.path = route(nearest(c.x, c.y), n).slice(1); c.st = 'drive'; }
+
+// ---------- background ----------
+function tree(x, y) { b.fillStyle = '#6b4a2b'; b.fillRect(x - 1, y - 3, 2, 3); b.fillStyle = '#2f7d3a'; b.fillRect(x - 4, y - 9, 9, 6); b.fillRect(x - 3, y - 11, 7, 9); b.fillStyle = '#3f9b4a'; b.fillRect(x - 3, y - 10, 4, 3); }
+function wall(d) {
+  const { x, y, w, h } = d, rh = Math.min(10, (h * .3) | 0);
+  b.fillStyle = 'rgba(0,0,0,.25)'; b.fillRect(x + 2, y + h, w, 2);
+  b.fillStyle = d.wall; b.fillRect(x, y + rh, w, h - rh);
+  b.fillStyle = d.roof; b.fillRect(x - 2, y, w + 4, rh); b.fillStyle = 'rgba(0,0,0,.15)'; for (let i = y + 3; i < y + rh - 1; i += 3) b.fillRect(x - 2, i, w + 4, 1);
+  b.fillStyle = 'rgba(0,0,0,.3)'; b.fillRect(x - 2, y + rh - 1, w + 4, 1);
+  return rh;
+}
+function win(x, y, w = 5, h = 5) { b.fillStyle = '#2c3e50'; b.fillRect(x - 1, y - 1, w + 2, h + 2); b.fillStyle = GLASS; b.fillRect(x, y, w, h); b.fillStyle = '#d4ecf7'; b.fillRect(x, y, 2, 2); }
+function drawBG() {
+  const r = rng(42);
+  b.fillStyle = '#6db35a'; b.fillRect(0, 0, W, H);
+  for (let i = 0; i < 1500; i++) { b.fillStyle = r() < .5 ? '#62a851' : '#7cc266'; b.fillRect(r() * W | 0, r() * H | 0, 1, 1); }
+  b.fillStyle = '#5ea54d'; b.fillRect(177, 81, 86, 54);
+  for (let dy = -10; dy <= 10; dy++) for (let dx = -22; dx <= 22; dx++) { const e = (dx / 22) ** 2 + (dy / 10) ** 2; if (e <= 1) { b.fillStyle = e > .8 ? '#7fb8e8' : '#3f86d3'; b.fillRect(220 + dx, 108 + dy, 1, 1); } }
+  b.fillStyle = '#575e6c'; for (const ry of RH) b.fillRect(0, ry, W, 16); for (const rx of RV) b.fillRect(rx, 0, 16, 152);
+  b.fillStyle = '#9aa0ab'; for (const ry of RH) { b.fillRect(0, ry - 1, W, 1); b.fillRect(0, ry + 16, W, 1); } for (const rx of RV) { b.fillRect(rx - 1, 0, 1, 152); b.fillRect(rx + 16, 0, 1, 152); }
+  b.fillStyle = '#575e6c'; for (const rx of RV) for (const ry of RH) b.fillRect(rx - 1, ry - 1, 18, 18);
+  const inV = x => RV.some(q => x >= q - 1 && x < q + 17), inH = y => RH.some(q => y >= q - 1 && y < q + 17);
+  b.fillStyle = '#e8d36a';
+  for (let x = 0; x < W; x += 8) if (!inV(x) && !inV(x + 4)) for (const ry of RH) b.fillRect(x, ry + 7, 4, 1);
+  for (const rx of RV) for (let y = 0; y < 152; y += 8) if (!inH(y) && !inH(y + 4)) b.fillRect(rx + 7, y, 1, 4);
+  // drag strip, fence, river
+  b.fillStyle = '#4a4f5c'; b.fillRect(0, 158, W, 26); b.fillStyle = '#fff'; for (let x = 0; x < W; x += 10) b.fillRect(x, 170, 6, 1);
+  b.fillStyle = '#e9e9e9'; b.fillRect(0, 158, W, 1); b.fillRect(0, 183, W, 1);
+  for (let i = 0; i < 13; i++) { b.fillStyle = (i % 2) ? '#111' : '#fff'; b.fillRect(306, 159 + i * 2, 2, 2); b.fillStyle = (i % 2) ? '#fff' : '#111'; b.fillRect(308, 159 + i * 2, 2, 2); }
+  b.fillStyle = '#fff'; b.fillRect(14, 159, 1, 24);
+  b.fillStyle = '#8b6b4a'; for (let x = 0; x < W; x += 6) b.fillRect(x, 154, 1, 4); b.fillRect(0, 155, W, 1);
+  b.fillStyle = '#d8c58e'; b.fillRect(0, 184, W, 2); b.fillStyle = '#3d7fd1'; b.fillRect(0, 186, W, 14);
+  b.fillStyle = '#6aa7ec'; for (let x = 0; x < W; x += 7) { b.fillRect(x, 190, 3, 1); b.fillRect(x + 3, 195, 3, 1); }
+  b.fillStyle = '#2d2d33'; b.fillRect(6, 150, 1, 8); b.fillRect(5, 150, 3, 6);
+  [[12, 22], [36, 20], [154, 58], [192, 22], [262, 28], [252, 96], [258, 130], [205, 132], [240, 132], [30, 84], [150, 90]].forEach(([x, y]) => tree(x, y));
+  for (const d of B) {
+    if (d.id === 'junkyard') {
+      b.fillStyle = '#a58c6a'; b.fillRect(d.x, d.y + 6, d.w, d.h - 6); b.fillStyle = '#6e5a42'; for (let x = d.x; x < d.x + d.w; x += 3) b.fillRect(x, d.y + d.h - 3, 1, 3);
+      b.fillRect(d.x, d.y + 6, d.w, 1); b.fillRect(d.x, d.y + 6, 1, d.h - 6); b.fillRect(d.x + d.w - 1, d.y + 6, 1, d.h - 6);
+      const wr = ['#7f8c8d', '#8a5a2b', '#5d6d7e', '#a04000', '#6c5b7b'];
+      for (let i = 0; i < 9; i++) { const wx = d.x + 3 + (i % 3) * 9, wy = d.y + 26 - Math.floor(i / 3) * 5; b.fillStyle = wr[i % 5]; b.fillRect(wx, wy, 8, 4); b.fillStyle = '#2b2b2b'; b.fillRect(wx + 1, wy + 4, 2, 1); b.fillRect(wx + 5, wy + 4, 2, 1); }
+      b.fillStyle = '#e1b12c'; b.fillRect(d.x + 25, d.y + 2, 2, 34); b.fillRect(d.x + 8, d.y + 2, 19, 2);
+      continue;
+    }
+    const rh = wall(d), by = d.y + d.h;
+    if (d.id === 'garage') { b.fillStyle = '#5d6577'; b.fillRect(d.x + 1, d.y + rh + 1, d.w - 2, 4); b.fillStyle = '#ffc83d'; b.fillRect(d.x + 8, d.y + rh + 2, 24, 2); }
+    else if (d.id === 'showroom') { b.fillStyle = '#9fd3f0'; b.fillRect(d.x + 3, d.y + rh + 3, d.w - 6, d.h - rh - 6); b.fillStyle = '#d4ecf7'; for (let i = 0; i < 4; i++) b.fillRect(d.x + 8 + i * 11, d.y + rh + 4, 2, d.h - rh - 9); b.fillStyle = '#c8ced8'; b.fillRect(d.x + 14, by - 12, 24, 6); }
+    else if (d.id === 'gas') { b.fillStyle = '#d63031'; b.fillRect(d.x + 6, by - 9, 4, 7); b.fillRect(d.x + 20, by - 9, 4, 7); b.fillStyle = '#fff'; b.fillRect(d.x + 7, by - 8, 2, 2); b.fillRect(d.x + 21, by - 8, 2, 2); b.fillStyle = '#2d3436'; b.fillRect(d.x + 12, d.y + rh + 2, 8, 5); }
+    else if (d.id === 'parts') { win(d.x + 4, d.y + rh + 4, 8, 6); win(d.x + 21, d.y + rh + 4, 8, 6); b.fillStyle = '#2d3436'; b.fillRect(d.x + 2, by - 6, 4, 6); b.fillRect(d.x + 28, by - 9, 4, 9); b.fillStyle = '#636e72'; b.fillRect(d.x + 3, by - 5, 2, 1); b.fillRect(d.x + 29, by - 8, 2, 1); b.fillStyle = '#4a2f1d'; b.fillRect(d.door - 3, by - 9, 6, 9); }
+    else if (d.id === 'hall') { b.fillStyle = '#c4cbd8'; for (let cx2 = d.x + 4; cx2 < d.x + d.w - 3; cx2 += 9) b.fillRect(cx2, d.y + rh + 2, 3, d.h - rh - 3); b.fillStyle = '#d63031'; b.fillRect(d.x + 10, d.y + rh + 8, d.w - 20, 7); b.fillStyle = '#fff'; for (let i = 0; i < 9; i++) b.fillRect(d.x + 13 + i * 5, d.y + rh + 10, 3, 3); }
+    else {
+      for (let wy = d.y + rh + 4; wy + 5 < by - 10; wy += 9) for (let wx = d.x + 4; wx + 5 < d.x + d.w - 2; wx += 9) win(wx, wy);
+      b.fillStyle = '#4a2f1d'; b.fillRect(d.door - 3, by - 9, 6, 9);
+      if (d.id === 'diner') { for (let i = 0; i < d.w; i += 4) { b.fillStyle = i % 8 ? '#fff' : '#c0392b'; b.fillRect(d.x + i, d.y + rh, 4, 3); } }
+      if (d.id === 'pizza') { b.fillStyle = '#f39c12'; b.fillRect(d.x + 12, d.y - 6, 9, 6); b.fillStyle = '#c0392b'; b.fillRect(d.x + 14, d.y - 5, 2, 2); b.fillRect(d.x + 17, d.y - 3, 2, 2); }
+      if (d.id === 'news') { b.fillStyle = '#fff'; b.fillRect(d.x + 30, by - 8, 8, 6); b.fillStyle = '#555'; for (let i = 0; i < 3; i++) b.fillRect(d.x + 31, by - 7 + i * 2, 6, 1); }
+    }
+  }
+}
+drawBG();
+const BAYS = [9, 19, 29, 39].map(x => ({ x, y: 122 }));
+
+// ---------- ui: hud, paper, toast, card, build ----------
 const old = [];
 function news(head, sub) {
-  const ph = $('pHead');
-  if (ph.textContent) { old.unshift(ph.textContent); if (old.length > 5) old.pop(); }
+  const ph = $('pHead'); if (ph.textContent === head) return; if (ph.textContent) old.unshift(ph.textContent); if (old.length > 5) old.pop();
   ph.textContent = head; $('pSub').textContent = sub || '';
   ph.classList.remove('flash'); void ph.offsetWidth; ph.classList.add('flash');
-  $('pOld').innerHTML = old.map(h => `<li>${esc(h)}</li>`).join('');
+  const ul = $('pOld'); ul.textContent = ''; old.forEach(h => { const li = document.createElement('li'); li.textContent = h; ul.appendChild(li); });
 }
-function renderPeople() {
-  const box = $('people'); box.innerHTML = '';
-  cits.forEach(c => {
-    const d = document.createElement('div'); d.className = 'pc' + (selected === c ? ' sel' : ''); d.tabIndex = 0;
-    const pc = document.createElement('canvas'); pc.width = 64; pc.height = 64; const x2 = pc.getContext('2d'); x2.imageSmoothingEnabled = false;
-    const pt = !c.zombie && A.portrait[c.id];
-    if (pt) x2.drawImage(pt, (c.mood > 60 ? 1 : c.mood < 30 ? 2 : 0) * 64, 0, 64, 64, 0, 0, 64, 64);
-    else { x2.scale(2, 2); drawCitizen(x2, { ...c, moving: false, dir: 0 }, 16, 32, 2); }
-    d.appendChild(pc);
-    d.insertAdjacentHTML('beforeend', `<div class="n">${esc(c.name)}</div><div class="mood"><i id="m-${esc(c.id)}"></i></div>`);
-    d.onclick = d.onkeydown = e => { if (e.type === 'keydown' && e.key !== 'Enter') return; select(c); };
-    box.appendChild(d);
-  });
-  updateMoods();
+let toastT = 0;
+function toast(t) { $('toast').textContent = t; $('toast').classList.add('show'); toastT = 2.6; }
+let card = null;
+const cards = [];
+function showCard(from, text, yes, onYes, onNo = () => {}) {
+  if (card) { if (cards.length < 3) cards.push([from, text, yes, onYes, onNo]); return; }
+  card = { onYes, onNo, t: 18 }; $('cFrom').textContent = from; $('cTxt').textContent = text; $('cYes').textContent = yes || 'Accept';
+  $('card').classList.add('show');
 }
-function updateMoods() {
-  cits.forEach(c => { const el = $('m-' + c.id); if (!el) return; c.mood = Math.max(0, Math.min(100, c.mood));
-    el.style.width = c.mood + '%'; el.style.background = c.mood > 60 ? '#3ecf8e' : c.mood > 30 ? '#f5a524' : '#e5484d'; });
+function endCard(ok) {
+  if (!card) return; const c = card; card = null; $('card').classList.remove('show'); (ok ? c.onYes : c.onNo)(); hud(); renderGarage(); save();
+  if (cards.length) setTimeout(() => showCard(...cards.shift()), 600);
 }
-function select(c) {
-  selected = c; renderPeople();
-  const place = c.dest ? (typeof c.dest === 'string' ? (BB[c.dest] ? BB[c.dest].name : c.dest) : 'somewhere') : 'nowhere';
-  $('detail').innerHTML = `<h3>${esc(c.name)}</h3><div class="r">${esc(c.role)}</div>
-    <div class="k">Goal</div><div>${esc(c.goal)}</div>
-    <div class="k">Mood</div><div>${c.mood > 60 ? '😊 Happy' : c.mood > 30 ? '😐 Uneasy' : '😡 Furious'} (${c.mood | 0}/100)</div>
-    <div class="k">Heading to</div><div>${esc(place)}</div>
-    <div class="k">Love life</div><div>${(() => { const k = loveOf(c), o = k && C[k[0] === c.id ? k[1] : k[0]];
-      return o ? `${k[2] === 'married' ? '💍 Married to' : '❤️ Dating'} ${esc(o.name)}` : c.crush && C[c.crush] ? `💘 Secretly into ${esc(C[c.crush].name)}` : '🥀 Single'; })()}</div>
-    <div class="k">Secret · click to reveal</div><div class="secret" id="sec">${esc(c.secret[0].toUpperCase() + c.secret.slice(1))}</div>`;
-  $('sec').onclick = e => e.target.classList.add('open');
-  $('detail').insertAdjacentHTML('beforeend', `<div class="k">Do something to them</div><div class="acts">
-    ${world.citizens.includes(c) ? '<button data-a="crown"><i class="ico act" style="background-position:-0px 0"></i>Crown</button>' : ''}<button data-a="smite"><i class="ico act" style="background-position:-24px 0"></i>Smite</button>
-    <button data-a="launch"><i class="ico act" style="background-position:-48px 0"></i>Launch</button><button data-a="zombify"><i class="ico act" style="background-position:-72px 0"></i>Zombify</button><button data-a="giant"><i class="ico act" style="background-position:-96px 0"></i>Giant</button></div>`);
-  document.querySelectorAll('[data-a]').forEach(b => b.onclick = () => { ACT[b.dataset.a](c); select(c); });
+$('cYes').onclick = () => endCard(true); $('cNo').onclick = () => endCard(false);
+let build = null;
+function startBuild(file, code, done) { build = { code, done, p: 0, shown: 0 }; $('bTitle').textContent = '⚙ Codex is building ' + file; $('bCode').textContent = ''; $('build').classList.add('show'); }
+let frogs = 0;
+function hud() {
+  $('hCoins').textContent = Math.floor(P.coins).toLocaleString(); $('hFuelN').textContent = P.fuel;
+  $('hFuel').style.width = P.fuel / ECO.fuelMax * 100 + '%';
+  $('hFuelT').textContent = P.fuel < ECO.fuelMax ? ` +1 in ${Math.ceil(ECO.refillSec - fuelT)}s` : '';
+  $('hLvl').textContent = P.level; $('hXp').style.width = Math.min(100, P.xp / ECO.xpNeed(P.level) * 100) + '%';
+  $('hTro').textContent = P.trophies; $('hRep').textContent = P.rep;
+  const bf = []; if (frogs > 0) bf.push(`🐸 Jobs ×2 (${Math.ceil(frogs)}s)`); if (P.sponsor) bf.push(`🤝 Sponsor +${P.sponsor}/win`);
+  $('hBuff').hidden = !bf.length; $('hBuff').textContent = bf.join(' · ');
 }
-// ---------- do things to one citizen ----------
-const ACT = {
-  crown: c => { world.pending.push({ power: 'crown', target: c.id }); play({ type: 'elect', who: c.id }); say(c, 'I… am the mayor now?'); news(`GOD CROWNS ${c.name.toUpperCase()} MAYOR`, 'No election. No recount. Just vibes.'); },
-  smite: c => {
-    flash = 1; shake = .4; bolt = { x: c.x, y: c.y - 10 - c.alt, t: .45, pts: Array.from({ length: 7 }, () => rand(-6, 6)) };
-    c.charred = 5; c.mood -= 20; shot('smite', c.x, c.y - c.alt); say(c, pick(['OW!!', 'WHY ME?!', 'I can see sounds.']), 3);
-    burst(c.x, c.y - 6, 30, ['#fff7a8', '#ffd000', '#555'], 40, .8, 20);
-    news(`${c.name.toUpperCase()} STRUCK BY LIGHTNING. AGAIN.`, 'Doctors say their hair "will never be the same".');
-  },
-  launch: c => { if (!c.flying) { c.flying = { t: 0 }; say(c, pick(['AAAAAAAA', 'I CAN SEE MY HOUSE', 'Not again!']), 4); } },
-  zombify: c => { c.zombie = 25; outbreak = Math.max(outbreak, 35); say(c, 'Braaaains…'); news(`${c.name.toUpperCase()} IS A ZOMBIE`, 'Officials say stay calm and avoid being bitten.'); },
-  giant: c => { c.giant = 15; shot('giant_sparkle', c.x, c.y, 2); say(c, pick(['I FEEL TALL', 'Fee-fi-fo-PIE', 'Everyone is so small!']), 4); burst(c.x, c.y - 6, 30, ['#ff7675', '#fff'], 40, 1, 0); news(`${c.name.toUpperCase()} GROWS TO TEN TIMES NORMAL SIZE`, 'City Hall checks if this needs a permit.'); },
-};
-
-// ---------- god powers ----------
-const humans = () => cits.filter(c => c.id !== 'zorp' && c.id !== 'stranger');
-const POW = {
-  flood() {
-    if (flood) return; flood = { level: H, phase: 'rise', t: 0 };
-    news('FLASH FLOOD SWALLOWS SOUTH SIDE', 'Residents flee to the church. Father Tom: "I asked for more people, not this."');
-    say(C.lou, 'Everyone inside! Free pie!');
-  },
-  lightning(target) {
-    const tg = target || pick(B.filter(x => x.id !== 'church'));
-    flash = 1; fire = { b: tg, t: 9 };
-    bolt = { x: tg.x + tg.w / 2, y: tg.y + 4, t: .45, pts: Array.from({ length: 7 }, (_, i) => rand(-10, 10)) };
-    const owner = cits.find(c => c.work === tg.id);
-    if (owner) { owner.mood -= 30; say(owner, `My ${tg.name}!!`); }
-    cits.filter(c => c !== owner && !c.locked).slice(0, 3).forEach(c => { go(c, tg.id); say(c, pick(['FIRE!!', 'Call someone!', 'Not again!'])); });
-    news(`LIGHTNING STRIKES ${tg.name.toUpperCase()}`, 'Sarah, at the scene: "Finally, a story."');
-  },
-  rumor(subject, chain) {
-    if (rumorS) return;
-    const s = subject || pick(humans());
-    chain = chain || humans().filter(c => c !== s).sort(() => Math.random() - .5).slice(0, 4);
-    rumorS = { s, chain, i: 0, x: chain[0].x, y: chain[0].y - 8 };
-    say(chain[0], `Psst… ${s.name} ${s.secret}!`);
-  },
-  swap() {
-    const [a, c] = humans().sort(() => Math.random() - .5);
-    for (const k of ['name', 'role', 'goal', 'secret', 'lines', 'work', 'tag']) [a[k], c[k]] = [c[k], a[k]];
-    burst(a.x, a.y - 8, 24, ['#f7d6ff', '#c56cf0', '#fff'], 30, 1.2, 0); burst(c.x, c.y - 8, 24, ['#f7d6ff', '#c56cf0', '#fff'], 30, 1.2, 0);
-    say(a, 'Why am I in THIS body?!'); say(c, 'These are not my hands.');
-    news(`${a.name.toUpperCase()} AND ${c.name.toUpperCase()} SWAP MINDS`, 'Both deny it. Both are lying. Both are confused.');
-    renderPeople(); if (selected) select(selected);
-  },
-  aliens() {
-    if (ufo || C.zorp) return; ufo = { x: -24, y: 30, phase: 'in', t: 0 };
-    news('UFO SPOTTED OVER AI TOWN', 'Dr. Emily: "I told you so." George: "Can it vote?"');
-    say(C.ada, 'I KNEW IT!');
-  },
-  stranger() {
-    if (C.stranger) return;
-    const s = addCitizen({ id:'stranger', name:'???', role:'Unknown', body:'#1b1b24', hair:'#1b1b24', skin:'#6b6b78', acc:'hood', work:'bar', home:'bar', tag:'#555',
-      goal:'Unknown', secret:'was sent here by you', lines:['I\'ve seen how this ends.', 'Don\'t trust the mayor.', 'Who sent me? You did.'] }, -6, 142);
-    go(s, 'bar'); say(s, '…');
-    news('MYSTERIOUS STRANGER ARRIVES', 'Wears a hood. Pays in old coins. Asks about the mayor.');
-  },
-  glitch() { glitch = 1.3; },
-  meteor(tg) {
-    const x = tg ? (tg.x + (tg.w || 0) / 2) : rand(20, 300), y = tg ? (tg.y + (tg.h || 0) / 2) : rand(30, 170);
-    meteors.push({ x: x + 140, y: -30, tx: x, ty: y });
-    news('METEOR INBOUND!', 'Sarah: "Finally, a story." Dr. Emily: "Called it."');
-  },
-  dinosaur() {
-    if (dino) return; dino = { x: -30, y: pick([72, 144]), roar: 1 };
-    news('DINOSAUR ON MAIN STREET', 'George: "Does it pay taxes?" Dr. Emily: "It is NOT extinct, then."');
-  },
-  tornado() {
-    if (tornado) return; tornado = { x: rand(40, 280), y: rand(60, 160), vx: rand(-30, 30), vy: rand(-20, 20), t: 12 };
-    news('TORNADO TOUCHES DOWN IN TOWN', 'Residents report "a lot of spinning".');
-  },
-  frogs() { frogRain = 7; news('IT IS RAINING FROGS', 'Father Tom: "This is very on-brand for us."'); },
-  party() {
-    if (party) return; party = 14;
-    humans().forEach(c => { if (!c.flying) { go(c, 'park'); c.wait = 12; } c.mood += 10; });
-    news('GOD THROWS A PARTY IN THE PARK', 'Everyone came. Even George danced. Badly.');
-  },
-  zombies(tg) { const c = (tg && tg.id && tg) || pick(humans()); ACT.zombify(c); },
-};
-// Powers are free. Every miracle makes the town believe a little more.
-document.querySelectorAll('[data-p]').forEach(btn => btn.onclick = () => {
-  const p = btn.dataset.p;
-  world.pending.push({ power: p }); POW[p](); play({ type: 'faith', delta: 2 });
-});
-// Only powers that are still playing out wait; everything else can be spammed.
-function syncButtons() {
-  const busy = { flood: !!flood, aliens: !!(ufo || C.zorp), stranger: !!C.stranger, rumor: !!rumorS, dinosaur: !!dino, tornado: !!tornado, party: !!party };
-  document.querySelectorAll('[data-p]').forEach(b => { b.disabled = !!busy[b.dataset.p]; });
+// Runs a player action through the engine and reports it.
+function doAct(a, ok) {
+  const r = act(world, a, seed());
+  if (!r.ok) { toast(r.reason[0].toUpperCase() + r.reason.slice(1)); return null; }
+  for (const lvl of (r.result && r.result.levels) || []) { const un = Object.values(CARS).find(m => m.unlock === lvl); toast(`⭐ Level ${lvl}!` + (un ? ` ${un.name} unlocked` : '')); }
+  if (ok) ok(r.result || {});
+  hud(); renderGarage(); save(); return r;
 }
 
-// ---------- prayers ----------
-function prayer(c, text, yes, no) {
-  if (prayerOn || !c) return;
-  prayerOn = { yes, no, t: 14 };
-  $('prFrom').textContent = `🙏 ${c.name} prays to you`; $('prTxt').textContent = `"${text}"`;
-  $('prayer').classList.add('show'); say(c, '🙏 …', 3);
+// ---------- garage panel ----------
+function miniCar(c, w = 24, h = 12) {
+  const [m, mc] = mkCanvas(w, h); carTop(mc, w / 2, h / 2, 'E', CARS[c.model].shape, c.paint, c.cond ?? 100); return m;
 }
-function endPrayer(granted) {
-  if (!prayerOn) return; const p = prayerOn; prayerOn = null; $('prayer').classList.remove('show');
-  (granted ? p.yes : p.no)(); syncButtons();
+const STATUS = { drive: 'Driving', job: 'Working a job', race: 'Racing', back: 'Heading home', broken: 'Broken down, towing' };
+function bar(label, v, max, col, txt) {
+  const r = document.createElement('div'); r.className = 'stat';
+  const l = document.createElement('span'); l.textContent = label; const bb = document.createElement('span'); bb.className = 'bar';
+  const i = document.createElement('i'); i.style.width = Math.min(100, v / max * 100) + '%'; i.style.background = col; bb.appendChild(i);
+  const t = document.createElement('span'); t.textContent = txt; r.append(l, bb, t); return r;
 }
-$('prYes').onclick = () => endPrayer(true); $('prNo').onclick = () => endPrayer(false);
+function btn(text, on, dis, title) { const x = document.createElement('button'); x.textContent = text; x.disabled = !!dis; x.onclick = on; if (title) x.title = title; return x; }
+const home = c => !c.st || c.st === 'home';
+const bay = c => BAYS[mine().indexOf(c)] || BAYS[0];
+function renderGarage() {
+  const box = $('cards'); box.textContent = '';
+  $('slots').textContent = `${mine().length}/${P.slots} bays`;
+  const sc = ECO.slotCost(P.slots); $('slotBtn').textContent = `+ Bay 🪙${sc}`; $('slotBtn').disabled = P.slots >= ECO.maxSlots || P.coins < sc;
+  for (const c of mine()) {
+    const m = CARS[c.model], s = stats(c), h = home(c);
+    const el = document.createElement('div'); el.className = 'car';
+    el.appendChild(miniCar(c));
+    const r = document.createElement('div');
+    const n = document.createElement('div'); n.className = 'n'; n.textContent = m.name; const sm = document.createElement('small'); sm.textContent = `Class ${m.class} · ${m.shape}`; n.appendChild(sm);
+    const st = document.createElement('div'); st.className = 'st'; st.textContent = h ? 'In the garage' : STATUS[c.st] || c.st;
+    r.append(n, st, bar('Power', s.power, 700, '#ff9f43', Math.round(s.power)), bar('Grip', s.grip, 14, '#48dbfb', s.grip),
+      bar('Condition', c.cond, 100, c.cond > 60 ? '#3ecf8e' : c.cond > 30 ? '#f5a524' : '#ff6b6b', c.cond + '%'));
+    const a = document.createElement('div'); a.className = 'acts';
+    const rc = ECO.repair(c), up = (part, icon) => { const lv = c.up[part] || 0, cost = ECO.upCost(part, lv);
+      return btn(`${icon} ${lv >= ECO.upMax ? 'MAX' : '🪙' + cost}`, () => doAct({ type: 'upgrade', car: c.id, part }, () => { sparks(bay(c)); toast(`${part[0].toUpperCase() + part.slice(1)} level ${lv + 1}`); }), !h || lv >= ECO.upMax || P.coins < cost, `Upgrade ${part}`); };
+    a.append(
+      btn('💼 Job', () => { picking = c; $('hint').textContent = `Pick a shop with a $ sign for your ${m.name}. (Esc cancels)`; }, !h || P.fuel < 1),
+      btn('🏁 Race', () => startRace(c, bestRival(c)), !h || P.fuel < 1),
+      btn(`🔧 🪙${rc}`, () => doAct({ type: 'repair', car: c.id }, () => { sparks(bay(c)); toast(`${m.name} fixed!`); }), !h || c.cond >= 100 || P.coins < rc, 'Repair'),
+      up('engine', '⚙'), up('turbo', '💨'), up('tires', '🛞'), up('weight', '🪶'),
+      btn('💰 Sell', () => doAct({ type: 'sell', car: c.id }, r2 => toast(`Sold for ${r2.coins} coins`)), !h || mine().length <= 1, `Sell for ${ECO.sell(c) || 50}`));
+    r.appendChild(a); el.appendChild(r); box.appendChild(el);
+  }
+}
+$('slotBtn').onclick = () => doAct({ type: 'slot' }, () => toast('New garage bay built!'));
 
-// ---------- Codex build overlay ----------
-// shortcut: known inventions get canned code and an effect; real modules arrive in M4.
-const CODE = {
-  jetpack: ['function ignite(dex) {', '  dex.fuel = 100;', '  thrust(dex, UP * 9.8);', '}', 'if (!mayor.permit) warn("lol");', 'tests: 12 passed ✓'],
-  'pie-cannon': ['class PieCannon {', '  fire(target) { aim(target, "face"); }', '}', 'cannon.load(rosa.pies);', 'tests: 7 passed ✓'],
-  teleporter: ['function teleport(who, to) {', '  who.atoms.scatter();', '  who.atoms.gather(to); // usually', '}', 'tests: 3 passed, 1 "fine" ✓'],
-  'weather-machine': ['weather.set("rain", 0.2);', 'weather.set("rain", 1.0); // oops', 'button.rain.stuck = true;', 'tests: skipped (raining)'],
-  'truth-serum': ['const serum = mix(honesty, pie);', 'clawd.drink(serum);', 'clawd.say(clawd.secret);', 'tests: 1 passed, 1 regret'],
-  'god-statue': ['const god = imagine();', 'god.hat = "top";', 'statue.of(god).place(park);', 'tests: faith passed ✓'],
-  statue: ['const statue = new Statue(mayor);', 'statue.size = "HUGE";', 'statue.material = "gold-ish";', 'place(statue, cityHall.lawn);', 'tests: 4 passed ✓'],
-};
-const BUILT = {
-  jetpack: c => { c.flying = { t: 0 }; say(c, 'WHEEEEE!', 4); },
-  statue: () => { statue = true; burst(70, 50, 30, ['#ffd54f', '#fff'], 30, 1, 10); },
-  'pie-cannon': () => {
-    for (let i = 0; i < 8; i++) setTimeout(() => burst(rand(20, 300), rand(20, 130), 25, ['#f6c177', '#e8a85d', '#fff3d6', '#c0392b'], 50, 1.4, 60, 2), i * 250);
-    cits.slice(0, 4).forEach(x => say(x, pick(['PIE!!', 'My hair!', 'Delicious violence.'])));
-  },
-  teleporter: c => {
-    burst(c.x, c.y - 6, 30, ['#a29bfe', '#fff'], 40, 1, 0); shot('teleport', c.x, c.y);
-    const p = P[pick(Object.keys(P))]; Object.assign(c, { x: p.x, y: p.y, road: null, path: [], wait: 3 });
-    burst(c.x, c.y - 6, 30, ['#a29bfe', '#fff'], 40, 1, 0); say(c, 'Wrong place. Science!');
-  },
-  'weather-machine': () => POW.flood(),
-  'truth-serum': c => { say(c, 'I have to say something…'); POW.rumor(c); },
-  'god-statue': () => { godStatue = true; burst(250, 116, 40, ['#ffd54f', '#fff'], 40, 1.2, 10); },
-};
-function startBuild(e) {
-  const c = C[e.who];
-  build = { code: CODE[e.id] || [`// ${e.spec}`, 'tests: passed ✓'], done: () => BUILT[e.id] && BUILT[e.id](c), p: 0, shown: 0 };
-  $('bdTitle').textContent = `⚙ Codex is building ${e.id}.js`; $('bdCode').textContent = ''; $('build').classList.add('show');
+// ---------- actions ----------
+let picking = null;
+function leaveGarage(c) { const by = bay(c), dn = doorNode(BB.garage); c.x = by.x; c.y = by.y; c.dir = 'S'; c.path = [{ x: by.x, y: nodes[dn].y, n: -1 }]; }
+function dispatch(c, bd) {
+  if (!doAct({ type: 'dispatch', car: c.id })) return;
+  leaveGarage(c); c.path.push(...route(doorNode(BB.garage), doorNode(bd)).slice(1)); c.st = 'drive'; c.task = { kind: 'job', bd };
+  bd.job = { st: 'busy', t: 0, dur: ECO.jobSec(bd.biz), car: c }; picking = null; $('hint').textContent = `${CARS[c.model].name} is on its way to ${bd.name}.`;
+  renderGarage();
+}
+function sendHome(c) { c.path = route(nearest(c.x, c.y), doorNode(BB.garage)).slice(1); c.st = 'back'; c.task = { kind: 'home' }; }
+function arrive(c) {
+  if (!mine().includes(c)) { c.st = 'idle'; c.wait = rand(1, 4); return; }
+  if (c.task && c.task.kind === 'job') { c.st = 'job'; return; }
+  c.st = 'home'; c.task = null; renderGarage();
+}
+function collect(bd) {
+  const j = bd.job; if (!j || j.st !== 'done') return;
+  doAct({ type: 'job', car: j.car.id, tier: bd.biz, double: j.double }, r => { coinBurst(bd.door, bd.y + bd.h - 10); toast(`+${r.coins} coins from ${bd.name}`); });
+  bd.job = { st: 'cool', t: 4 };
+}
+function reveal(c, title) {
+  const rv = $('revCv'), rc = rv.getContext('2d'); rc.setTransform(1, 0, 0, 1, 0, 0); rc.clearRect(0, 0, rv.width, rv.height);
+  const m = CARS[c.model]; rc.fillStyle = { common: '#2a3147', rare: '#1f3b63', legendary: '#5a3f0a' }[m.rarity]; rc.fillRect(0, 0, rv.width, rv.height);
+  rc.imageSmoothingEnabled = false; rc.drawImage(miniCar(c, 24, 15), 0, 0, rv.width, rv.height);
+  $('revH').textContent = title; $('revR').textContent = m.rarity; $('revR').style.color = { common: '#c8d0e0', rare: '#5dade2', legendary: '#ffc83d' }[m.rarity];
+  $('revT').textContent = `${m.name} · Class ${m.class} · condition ${c.cond}%`; $('revM').classList.add('show');
+}
+function rescue(free) {
+  const r = doAct({ type: 'rescue', free, paint: pick(['#7f8c8d', '#c46b2d', '#2980b9', '#16a085', '#d35400', '#f1c40f']) });
+  if (!r) return; crane = 2.2; const c = r.result.car; c.st = 'home';
+  setTimeout(() => reveal(c, free ? 'The tornado dropped off a car!' : 'Junkyard rescue'), reduce ? 0 : 1800);
+}
+$('revClose').onclick = () => $('revM').classList.remove('show');
+function openShop() {
+  const box = $('shop'); box.textContent = '';
+  for (const [id, m] of Object.entries(CARS)) {
+    if (!m.price) continue;
+    const it = document.createElement('div'); it.className = 'item';
+    it.appendChild(miniCar({ model: id, paint: '#e74c3c', cond: 100 }));
+    const n = document.createElement('div'); n.style.fontWeight = '800'; n.textContent = m.name;
+    const s = document.createElement('small'); s.textContent = `Class ${m.class} · ${m.shape} · ${m.power} hp · ${m.weight} kg`;
+    const p = document.createElement('div'); p.className = 'p'; p.textContent = `🪙 ${m.price.toLocaleString()}`;
+    const lock = id === 'thunder-x' && !(world.inventions || []).includes(id) ? 'Not invented yet' : P.level < m.unlock ? `🔒 Level ${m.unlock}` : null;
+    const bt = btn(lock || 'Buy', () => doAct({ type: 'buy', model: id, paint: pick(PAINTS) }, () => { toast(`You bought a ${m.name}!`); openShop(); }),
+      !!lock || P.coins < m.price || mine().length >= P.slots);
+    it.append(n, s, p, bt); box.appendChild(it);
+  }
+  $('shopM').classList.add('show');
+}
+$('shopClose').onclick = () => $('shopM').classList.remove('show');
+
+// ---------- player race (big screen) ----------
+const rcv = $('raceCv'); rcv.width = 1280; rcv.height = 440; const rx = rcv.getContext('2d');
+const [rlow, rg] = mkCanvas(320, 110);
+let RC = null;
+function bestRival(c) {
+  const mineT = race({ ...c, skill: .5 }, { ...c, skill: .5 }, 1).a.time;
+  return R().filter(x => !busy(x)).sort((p, q) => Math.abs(race(p, p, 1).a.time - mineT) - Math.abs(race(q, q, 1).a.time - mineT))[0];
+}
+function startRace(c, rv, stake) {
+  if (!c) return toast('No car free in the garage');
+  if (!rv || busy(rv)) return toast('No rival free right now');
+  const r = doAct({ type: 'race', car: c.id, rival: rv.id, stake });
+  if (!r) return;
+  c.st = 'race'; rv.prev = rv.st; rv.st = 'race';
+  RC = { c, rv, res: r.result, t: 0, done: false, crowd: Array.from({ length: 70 }, () => [rand(0, 320) | 0, rand(31, 50) | 0, pick(['#ff6b6b', '#feca57', '#48dbfb', '#ff9ff3', '#fff', '#1dd1a1'])]) };
+  $('rres').textContent = `Your ${CARS[c.model].name} vs ${rv.name} the ${CARS[rv.model].name}`; $('raceClose').disabled = true;
+  $('race').classList.add('show'); renderGarage();
+  if (reduce) RC.t = 99;
+}
+function finishRace() {
+  const { c, rv, res } = RC; RC.done = true;
+  if (res.won) {
+    $('rres').textContent = `🏆 You win! +${res.coins} coins · ${res.me.time.toFixed(2)}s vs ${res.them.time.toFixed(2)}s`; say(rv, pick(['Rematch. Tomorrow.', 'My engine was… tired.', 'Lucky.']));
+    news(`${rv.name.toUpperCase()} LOSES TO THE NEW GARAGE`, `Your ${CARS[c.model].name} ran ${res.me.time.toFixed(2)} seconds. ${rv.name} demands a rematch.`);
+    world.pending.push({ raced: rv.id, won: true });
+  } else {
+    $('rres').textContent = `${rv.name} wins · ${res.them.time.toFixed(2)}s vs ${res.me.time.toFixed(2)}s · +${res.coins} coins for trying`; say(rv, pick(rv.lines));
+    news(`${rv.name.toUpperCase()} SMOKES THE NEW KID`, 'Tip from the pits: upgrade the engine, and fix that car.');
+    world.pending.push({ raced: rv.id, won: false });
+  }
+  $('raceClose').disabled = false; hud(); save();
+}
+$('raceClose').onclick = () => { if (!RC) return; $('race').classList.remove('show'); RC.c.st = 'home'; RC.rv.st = 'idle'; RC.rv.wait = 1; RC = null; renderGarage(); hud(); };
+function drawRace(dt) {
+  const r = RC; r.t += dt;
+  rg.fillStyle = '#7ec8f2'; rg.fillRect(0, 0, 320, 30); rg.fillStyle = '#a8dcf5'; rg.fillRect(0, 18, 320, 12);
+  rg.fillStyle = '#6e8fa8'; for (let x = 0; x < 320; x += 40) { rg.fillRect(x, 22, 30, 8); rg.fillRect(x + 8, 18, 14, 4); }
+  rg.fillStyle = '#5d6577'; rg.fillRect(0, 30, 320, 22); rg.fillStyle = '#4b5263'; for (let y = 33; y < 52; y += 4) rg.fillRect(0, y, 320, 1);
+  for (const [x, y, col] of r.crowd) { rg.fillStyle = col; rg.fillRect(x, y - (Math.sin(r.t * 9 + x) > .6 && r.t > 2.4 ? 1 : 0), 2, 2); }
+  rg.fillStyle = '#3f9b4a'; rg.fillRect(0, 52, 320, 4); rg.fillStyle = '#4a4f5c'; rg.fillRect(0, 56, 320, 50); rg.fillStyle = '#3f9b4a'; rg.fillRect(0, 106, 320, 4);
+  rg.fillStyle = '#fff'; for (let x = 0; x < 320; x += 14) rg.fillRect(x, 81, 8, 1); rg.fillRect(20, 56, 1, 50);
+  for (let i = 0; i < 25; i++) { rg.fillStyle = (i % 2) ? '#111' : '#fff'; rg.fillRect(300, 56 + i * 2, 2, 2); rg.fillStyle = (i % 2) ? '#fff' : '#111'; rg.fillRect(302, 56 + i * 2, 2, 2); }
+  rg.fillStyle = '#2d3436'; rg.fillRect(6, 34, 6, 22); const lit = Math.floor(r.t / .6);
+  for (let i = 0; i < 3; i++) { rg.fillStyle = r.t < 2.4 && lit > i ? '#ffb300' : '#4a3a00'; rg.fillRect(7, 35 + i * 5, 4, 4); }
+  rg.fillStyle = r.t >= 2.4 ? '#2ecc71' : '#0d3b20'; rg.fillRect(7, 50, 4, 4);
+  const tau = (r.t - 2.4) * 2.6;
+  const pos = run => tau <= run.reaction ? 0 : Math.min(400, .5 * run.accel * (tau - run.reaction) ** 2);
+  for (const [car, run, gy] of [[r.rv, r.res.them, 80], [r.c, r.res.me, 102]]) {
+    const L = SIDE_L[CARS[car.model].shape], front = 21 + L + pos(run) / 400 * (281 - L);
+    if (pos(run) > 0 && pos(run) < 400) { rg.fillStyle = 'rgba(255,255,255,.5)'; for (let i = 0; i < 4; i++) rg.fillRect(front - L - 8 - i * 9 - (r.t * 80 % 9), gy - 6 - i * 2, 6, 1); }
+    carSide(rg, Math.min(front, 318), gy, CARS[car.model].shape, car.paint, tau * 6);
+  }
+  rx.imageSmoothingEnabled = false; rx.drawImage(rlow, 0, 0, rcv.width, rcv.height);
+  rx.font = '800 20px system-ui, sans-serif'; rx.fillStyle = '#fff'; rx.strokeStyle = 'rgba(0,0,0,.7)'; rx.lineWidth = 5;
+  const label = (t, x, y) => { rx.strokeText(t, x, y); rx.fillText(t, x, y); };
+  rx.textAlign = 'left'; label(`${r.rv.name} · ${CARS[r.rv.model].name}`, 90, 248); label(`You · ${CARS[r.c.model].name}`, 90, 336);
+  if (r.t >= 2.4 && r.t < 3.2) { rx.font = '900 84px system-ui, sans-serif'; rx.fillStyle = '#2ecc71'; rx.textAlign = 'center'; label('GO!', 640, 190); }
+  if (!r.done && tau >= Math.max(r.res.me.time, r.res.them.time) + .2) finishRace();
 }
 
-// ---------- event player ----------
-function elected(w) {
-  for (let i = 0; i < 6; i++) setTimeout(() => burst(rand(80, 150), rand(4, 30), 40, ['#ff6b6b', '#feca57', '#48dbfb', '#ff9ff3', '#fff'], 45, 1.4, 25), i * 350);
-  cits.forEach(c => { if (c.acc === 'tophat') c.acc = ''; }); w.acc = 'tophat';
+// ---------- town fx + NPC strip races ----------
+let particles = [], craters = [], meteor = null, tornado = null, dino = null, ufo = null, flood = 0, crane = 0, strip = null, frogsArr = [], party = 0;
+const burst = (x, y, n, cols, sp, life, grav, sz) => { for (let i = 0; i < n; i++) { const a = rand(0, 6.28), v = rand(sp * .3, sp); particles.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: rand(life * .6, life), grav, c: pick(cols), s: sz || 1 }); } };
+const coinBurst = (x, y) => burst(x, y, 18, ['#ffd54f', '#ffb300', '#fff3b0'], 40, .9, 60);
+const sparks = by => by && burst(by.x, by.y, 22, ['#ffe066', '#fff', '#ff9f43'], 35, .6, 40);
+const hearts = c => c && burst(c.x, c.y - 6, 14, ['#ff6b9d', '#ff4d6d', '#ffc2d1'], 18, 1.4, -12, 2);
+function say(c, text, d = 3.6) { if (c && c.st !== 'gone') c.bubble = { text, t: d }; }
+// NPC race: the engine already picked the winner (same seed as apply), the strip just shows it.
+function stripRace(a, c2, res) {
+  if (strip || busy(a) || busy(c2)) return false;
+  strip = { a, b: c2, ra: res.a, rb: res.b, t: 0 }; a.st = c2.st = 'race';
+  return true;
 }
-const target = e => C[e.target] || BB[e.target];
-const HEARTS = ['#ff6b9d', '#ff8fb1', '#ffd1dc', '#e84a7f'];
-function romance(a, b, stage) {
-  if (!a || !b) return;
-  if (stage === 'date' || stage === 'crush') [a, b].forEach(c => burst(c.x, c.y - 12, stage === 'date' ? 14 : 6, HEARTS, 14, 1.4, -8));
-  if (stage === 'couple') { [a, b].forEach(c => burst(c.x, c.y - 12, 40, HEARTS, 30, 1.8, -10)); flash = .25; }
-  if (stage === 'breakup') { [a, b].forEach(c => burst(c.x, c.y - 12, 20, ['#555', '#8a8a8a', '#e84a7f'], 25, 1, 40)); shake = .3; }
-  if (stage === 'wedding') for (let i = 0; i < 8; i++) setTimeout(() => burst(rand(270, 315), rand(10, 50), 40, [...HEARTS, '#fff', '#feca57'], 45, 1.6, 25), i * 300);
+function endStrip() {
+  const { a, b: c2, ra, rb } = strip, [w, l] = ra.time <= rb.time ? [a, c2] : [c2, a];
+  say(w, 'TOO EASY!', 4); say(l, 'Rigged!', 4);
+  news(`${w.name.toUpperCase()} BEATS ${l.name.toUpperCase()} BY ${Math.abs(ra.time - rb.time).toFixed(2)}s`, `${l.name} blames the tires. And the weather. And you.`);
+  for (const c of [a, c2]) { const n = nearest(rand(40, 280), 144); c.x = nodes[n].x; c.y = nodes[n].y; c.path = []; c.st = 'idle'; c.wait = rand(1, 3); }
+  strip = null;
 }
-const loveOf = c => (world.couples || []).find(([x, y]) => x === c.id || y === c.id);
+
+// ---------- the day's events ----------
+const DAY = 120;
+let t = 0, speed = 1, paused = false, hover = null, hudT = 0, fuelT = 0, evI = 0, saveT = 0;
+const who = id => C(id);
 function play(e) {
-  apply(world, e);
-  const c = C[e.who];
+  const c = e.who && who(e.who);
   switch (e.type) {
     case 'say': say(c, e.text); break;
-    case 'move': if (!c.flying) { go(c, e.to); c.wait = 10; } break; // linger so crowds hold together
-    case 'rumor': POW.rumor(C[e.about], e.chain.map(id => C[id])); break;
-    case 'power': POW[e.name](target(e)); break;
-    case 'prayer': prayer(c, e.text, () => { answered(c, true); POW[e.grant](target(e)); }, () => { answered(c, false); if (e.no) say(c, e.no); }); break;
-    case 'invent': startBuild(e); break;
+    case 'drive': goTo(c, placeNode(e.to)); break;
     case 'headline': news(e.head, e.sub); break;
-    case 'elect': elected(c); break;
-    case 'romance': romance(C[e.a], C[e.b], e.stage); break;
+    case 'rumor': say(who(e.chain[0]), `Did you hear about ${who(e.about).name}?`); break;
+    case 'race': { const a = who(e.a), b2 = who(e.b), res = race(a, b2, world.day * 1000 + Math.round(e.at * 999)); if (!dinoDay) stripRace(a, b2, res); break; }
+    case 'challenge': if (!dinoDay) showCard(`🏁 ${c.name} challenges you`, e.text.includes(String(e.stake)) ? e.text : `${e.text} Stake: ${e.stake} coins.`, 'Race',
+      () => startRace(mine().filter(home).sort((p, q) => stats(q).power - stats(p).power)[0], c, e.stake), () => { say(c, 'Chicken. 🐔'); world.pending.push({ declined: 'challenge', who: c.id }); }); break;
+    case 'offer': { const car = mine().filter(home).sort((p, q) => CARS[q.model].price - CARS[p.model].price)[0];
+      if (car && mine().length > 1) showCard(`💰 ${c.name} makes an offer`, `${e.text} ${e.price} coins for your ${CARS[car.model].name}.`, 'Sell it',
+        () => doAct({ type: 'sell', car: car.id, price: e.price }, () => { toast(`Sold for ${e.price} coins`); news(`${c.name.toUpperCase()} BUYS A CAR FROM THE NEW GARAGE`, `"It was a steal," says ${c.name}. Nobody agrees who stole from whom.`); })); break; }
+    case 'sponsor': showCard(`🤝 ${c.name} wants to sponsor you`, e.text, 'Deal', () => { P.sponsor = e.coins; say(c, 'Make me proud!'); }, () => say(c, 'Your loss. Literally.')); break;
+    case 'breakdown': if (c) { burst(c.x, c.y - 2, 20, ['#555', '#777', '#999'], 14, 1.5, -10, 2); c.path = []; c.st = 'idle'; c.wait = 6; } break;
+    case 'junk': toast(`New wreck at the Junkyard: ${CARS[e.model].name}`); crane = 2.2; break;
+    case 'chaos': chaos(e); break;
+    case 'grandprix': {
+      const field = e.entrants.map(who), gp = grandPrix(field, world.day * 7), champ = who(gp.champion);
+      news(`${champ.name.toUpperCase()} WINS THE GRAND PRIX!`, `${champ.name} the ${CARS[champ.model].name} runs Car Town now. Founding rule.`);
+      say(champ, 'I RUN THIS TOWN NOW!', 5); party = 6; burst(160, 170, 60, ['#ff6b6b', '#feca57', '#48dbfb', '#ff9ff3', '#1dd1a1'], 60, 2, 30, 2); break;
+    }
+    case 'invent': startBuild(`${e.id}.js`, [`// ${e.spec.slice(0, 60)}`, `export const ${e.id.replace(/-./g, m => m[1].toUpperCase())} = {`, `  by: '${e.who}',`, '  balance: price/hp ok ✓', '};', 'tests: passed ✓'],
+      () => { toast(e.id === 'thunder-x' ? 'New car in the Showroom: Thunder X' : `Invented: ${e.id}`); }); break;
+    case 'romance': hearts(who(e.a)); hearts(who(e.b)); break;
   }
-  if (e.type !== 'say' && e.type !== 'headline') { renderPeople(); syncButtons(); if (selected) select(selected); }
+  apply(world, e);
+  if (['race', 'breakdown', 'chaos', 'grandprix'].includes(e.type)) renderGarage();
 }
-let evI = 0;
-function answered(c, granted) {
-  world.pending.push({ prayer: true, who: c.id, granted });
-  if (granted) { play({ type: 'faith', delta: 5 }); play({ type: 'mood', who: c.id, delta: 15 }); }
+let dinoDay = false;
+function chaos(e) {
+  const target = e.target ? who(e.target) : pick(R().filter(x => !busy(x)));
+  switch (e.name) {
+    case 'meteor': if (target) meteor = { x: target.x + 60, y: -10, tx: target.x, ty: target.y, t: 0, car: target }; break;
+    case 'dinosaur': dino = { x: -30, t: 0 }; dinoDay = true; break;
+    case 'tornado': tornado = { x: 300, y: 50, t: 0 }; break;
+    case 'frogs': frogs = 30; break;
+    case 'flood': flood = 20; break;
+    case 'ufo': if (target) ufo = { car: target, t: 0 }; break;
+    case 'party': party = 8; break;
+  }
 }
-// Tomorrow: the Director's day if the server has one, else the storyteller writes it from what happened today.
 function newDay() {
-  world.day++; evI = 0;
-  events = storyDay(world); world.pending = []; save();
-  load('events.json').then(d => { if (d.day === world.day && evI === 0) events = validate(d.events, world); }).catch(() => {});
+  world.day++; P.sponsor = 0; dinoDay = false; evI = 0; seedN = 0;
+  today = storyDay(world); world.pending = [];
+  $('pDay').textContent = `Day ${world.day} · 1 coin`; save();
 }
 
 // ---------- update ----------
+function moveCar(c, dt) {
+  const sp = (26 + stats(c).power / 14) * (c.cond < 20 ? .6 : 1) * (flood > 0 && c.y > 130 ? .5 : 1) * dt;
+  const p = c.path[0]; if (!p) return true;
+  const dx = p.x - c.x, dy = p.y - c.y, d = Math.hypot(dx, dy);
+  if (Math.abs(dx) > Math.abs(dy)) c.dir = dx > 0 ? 'E' : 'W'; else if (d > 0) c.dir = dy > 0 ? 'S' : 'N';
+  if (d <= sp) { c.x = p.x; c.y = p.y; c.path.shift(); } else { c.x += dx / d * sp; c.y += dy / d * sp; }
+  if (Math.random() < dt * 8) particles.push({ x: c.x - (c.dir === 'E' ? 6 : c.dir === 'W' ? -6 : 0), y: c.y - (c.dir === 'S' ? 6 : c.dir === 'N' ? -6 : 0), vx: rand(-4, 4), vy: rand(-8, -3), life: .6, grav: 0, c: 'rgba(200,200,210,.7)', s: 1 });
+  return c.path.length === 0;
+}
 function update(dt) {
   t += dt;
-  if (t >= (world.day - firstDay + 1) * DAY) newDay();
-  if (world.day !== day) { day = world.day; $('pDay').textContent = 'Day ' + day; }
-  const dayT = t - (world.day - firstDay) * DAY;
-  while (evI < events.length && dayT >= events[evI].at * DAY) play(events[evI++]);
-
-  for (const c of cits) {
-    if (c.charred && (c.charred -= dt) <= 0) c.charred = 0;
-    if (c.giant && (c.giant -= dt) <= 0) c.giant = 0;
-    if (c.zombie) {
-      if ((c.zombie -= dt) <= 0 || !outbreak) { c.zombie = 0; c.path = []; c.road = null; say(c, 'Wait, what happened?'); }
-      else {
-        const prey = cits.filter(o => !o.zombie && !o.flying && !o.caught && o !== c).sort((a, b) => Math.hypot(a.x - c.x, a.y - c.y) - Math.hypot(b.x - c.x, b.y - c.y))[0];
-        if (prey) { c.path = [{ x: prey.x, y: prey.y }]; c.road = null;
-          if (Math.hypot(prey.x - c.x, prey.y - c.y) < 5) { prey.zombie = 18; say(prey, 'Braaaains…'); shot('zombie_bite', prey.x, prey.y - 4); burst(prey.x, prey.y - 6, 16, ['#8fbf5a', '#3d5a2a'], 25, .8, 20); }
-          else if (Math.hypot(prey.x - c.x, prey.y - c.y) < 30 && !prey.panic && !prey.locked) { prey.panic = true; say(prey, pick(['ZOMBIE!!', 'Not my brains!', 'RUN!']), 2); go(prey, pick(Object.keys(P))); prey.wait = 4; } }
-      }
-    }
+  const lt = t - (world.day - 1) * DAY;
+  while (evI < today.length && today[evI].at * DAY <= lt) play(today[evI++]);
+  if (lt >= DAY) newDay();
+  fuelT += dt; if (P.fuel >= ECO.fuelMax) fuelT = 0; else if (fuelT >= ECO.refillSec) { fuelT = 0; P.fuel++; renderGarage(); }
+  if (frogs > 0) { frogs -= dt; if (Math.random() < dt * 25) frogsArr.push({ x: rand(0, W), y: -4, vy: rand(50, 80), life: 3 }); }
+  for (const c of [...townCars(), ...mine()]) {
     if (c.bubble && (c.bubble.t -= dt) <= 0) c.bubble = null;
-    if (c.caught) continue;
-    if (c.flying) { fly(c, dt); continue; }
-    if (c.path.length) {
-      const p = c.path[0], dx = p.x - c.x, dy = p.y - c.y, dist = Math.hypot(dx, dy), sp = (c.zombie ? 13 : c.panic ? 44 : 22) * dt;
-      if (dist > .01) c.dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 2 : 1) : (dy > 0 ? 0 : 3); // sheet rows: down, left, right, up
-      if (dist <= sp) { c.x = p.x; c.y = p.y; c.path.shift(); } else { c.x += dx / dist * sp; c.y += dy / dist * sp; }
-      c.moving = true; c.frame = Math.floor(t * 7) % 2;
-    } else {
-      c.moving = false;
-      if (!c.locked && (c.wait -= dt) <= 0) { c.panic = false; chooseDest(c); }
-    }
-  }
-  // couples who are close leak little hearts
-  for (const [x, y] of world.couples || []) { const a = C[x], o = C[y];
-    if (a && o && Math.hypot(a.x - o.x, a.y - o.y) < 24 && Math.random() < dt * 1.2) particles.push({ x: (a.x + o.x) / 2 + rand(-3, 3), y: Math.min(a.y, o.y) - 16, vx: rand(-3, 3), vy: -8, life: 1.2, grav: -2, c: pick(HEARTS), s: 1 }); }
-  // idle chatter
-  if (Math.random() < dt * .55) { const c = pick(cits.filter(x => !x.bubble)); if (c) say(c, c.zombie ? pick(['Braaaains…', 'Brains. Or pie.', 'Uuuurgh.']) : party ? pick(['WOOO!', 'This is my song!', 'Best. Party. Ever.']) : pick(c.lines)); }
-  updateChaos(dt);
-
-  // flood
-  if (flood) {
-    flood.t += dt;
-    if (flood.phase === 'rise') { flood.level -= 14 * dt; if (flood.level <= 126) { flood.phase = 'hold'; flood.t = 0; } }
-    else if (flood.phase === 'hold') { if (flood.t > 7) flood.phase = 'fall'; }
-    else { flood.level += 16 * dt; if (flood.level >= H) { flood = null; syncButtons(); } }
-    if (flood) for (const c of cits) if (!c.panic && !c.flying && c.y > flood.level - 6) {
-      c.panic = true; c.mood -= 15; say(c, pick(['HELP!', 'My shoes!!', 'Not the pies!', 'SWIM!']), 2.5); go(c, 'church'); c.wait = 6;
-    }
-  }
-  if (fire) { fire.t -= dt; const f = fire.b;
-    for (let i = 0; i < 3; i++) particles.push({ x: rand(f.x, f.x + f.w), y: f.y + rand(0, 8), vx: rand(-4, 4), vy: rand(-30, -14), life: rand(.4, .9), grav: 0, c: pick(['#ff5a1f', '#ffb01f', '#ffe066']), s: 2 });
-    if (Math.random() < .3) particles.push({ x: rand(f.x, f.x + f.w), y: f.y, vx: rand(-3, 3), vy: -12, life: 2, grav: 0, c: 'rgba(70,70,70,.5)', s: 3 });
-    if (fire.t <= 0) fire = null; }
-  if (bolt && (bolt.t -= dt) <= 0) bolt = null;
-  flash = Math.max(0, flash - dt * 2.5); glitch = Math.max(0, glitch - dt);
-
-  if (ufo) {
-    ufo.t += dt;
-    if (ufo.phase === 'in') { ufo.x += (190 - ufo.x) * dt * 1.3; ufo.y = 30 + Math.sin(t * 3) * 2 + (ufo.x / 190) * 20; if (Math.abs(ufo.x - 190) < 1) { ufo.phase = 'beam'; ufo.t = 0; } }
-    else if (ufo.phase === 'beam') {
-      if (ufo.t > 2.2 && !C.zorp) {
-        const z = addCitizen({ id:'zorp', name:'Gary', role:'Visitor', body:'#6ab04c', hair:'#6ab04c', skin:'#badc58', acc:'antenna', work:'park', home:'park', tag:'#4a8a2c',
-          goal:'Find "the manager"', secret:'is here to buy the town', lines:['Take me to your prompt.', 'Your planet has 8 people?', 'I come in peace. And for pie.'] }, 190, 110);
-        z.road = { x: 186, y: 70 }; burst(190, 104, 30, ['#c7ecee', '#7bed9f', '#fff'], 30, 1, 0);
-        say(z, 'Take me to your manager.'); news('ALIEN LANDS IN PARK', 'Says its name is Gary. Asks for "the manager". George volunteers.');
-        say(C.gus, 'I\'m the manager!');
+    if (c.st === 'drive' || c.st === 'back') {
+      if (mine().includes(c) && c.cond < 20 && Math.random() < dt * .05) {
+        c.st = 'broken'; c.brokenT = 3; P.coins = Math.max(0, P.coins - ECO.tow); toast(`Your ${CARS[c.model].name} broke down! Tow: ${ECO.tow} coins`);
+        if (c.task && c.task.bd) c.task.bd.job = { st: 'ready', t: 0 }; renderGarage(); continue;
       }
-      if (ufo.t > 3.6) ufo.phase = 'out';
-    } else { ufo.x += 90 * dt; ufo.y -= 30 * dt; if (ufo.x > W + 30) { ufo = null; syncButtons(); } }
+      if (moveCar(c, dt)) arrive(c);
+    } else if (c.st === 'broken') { burst(c.x, c.y - 2, 1, ['#555', '#777'], 8, 1, -10, 2); if ((c.brokenT -= dt) <= 0) { c.st = 'home'; c.task = null; renderGarage(); } }
+    else if (c.st === 'idle') { if ((c.wait -= dt) <= 0) goTo(c, pick([...B.map(doorNode), nearest(rand(0, W), pick(CY))])); }
+    else if (c.st === 'gone') { if ((c.goneT -= dt) <= 0) { c.st = 'idle'; c.wait = 1; say(c, 'I have seen things. Beautiful, beautiful things.', 4); } }
+    if (!mine().includes(c) && c.cond < 40 && c.st !== 'gone' && Math.random() < dt * 2) burst(c.x, c.y - 2, 1, ['#666', '#888'], 6, 1, -8, 1);
   }
-  if (rumorS) {
-    const r = rumorS, tgt = r.chain[r.i];
-    const tx = tgt.x, ty = tgt.y - 8 - tgt.alt, dx = tx - r.x, dy = ty - r.y, dist = Math.hypot(dx, dy);
-    if (dist < 3) {
-      r.s.mood -= 12;
-      if (++r.i >= r.chain.length) { say(r.s, 'WHO TOLD?!', 4); r.s.mood -= 10;
-        news(`RUMOR: ${r.s.name.toUpperCase()} ${r.s.secret.toUpperCase()}`, 'Everyone heard it from "a friend". Nobody will say who.'); rumorS = null; syncButtons(); }
-      else say(r.chain[r.i], pick([`Did you hear? ${r.s.name} ${r.s.secret}!`, `Don't tell anyone, but ${r.s.name} ${r.s.secret}.`, `${r.s.name}?! No way!`]));
-    } else { const sp = 70 * dt; r.x += dx / dist * Math.min(sp, dist); r.y += dy / dist * Math.min(sp, dist); }
-    if (rumorS) particles.push({ x: r.x, y: r.y, vx: rand(-6, 6), vy: rand(-6, 6), life: .5, grav: 0, c: pick(['#c56cf0', '#e0a3ff']), s: 1 });
+  for (const bd of B) if (bd.job) {
+    const j = bd.job;
+    if (j.st === 'busy' && j.car.st === 'job') { j.t += dt; if (j.t >= j.dur) { j.st = 'done'; j.auto = 8; j.double = frogs > 0; j.pay = ECO.jobPay(bd.biz) * (j.double ? 2 : 1); sendHome(j.car); renderGarage(); } }
+    else if (j.st === 'busy' && !mine().includes(j.car)) bd.job = { st: 'ready', t: 0 };
+    else if (j.st === 'done' && (j.auto -= dt) <= 0) collect(bd);
+    else if (j.st === 'cool' && (j.t -= dt) <= 0) bd.job = { st: 'ready', t: 0 };
   }
-  if (build) {
-    build.p += dt / 6;
-    const want = Math.floor(build.p * build.code.length);
-    if (want > build.shown && build.shown < build.code.length) { build.shown++; $('bdCode').textContent = build.code.slice(Math.max(0, build.shown - 5), build.shown).join('\n'); }
-    $('bdBar').style.width = Math.min(100, build.p * 100) + '%'; $('bdPct').textContent = Math.min(100, build.p * 100 | 0) + '%';
-    if (Math.random() < .5) particles.push({ x: 94 + rand(-12, 12), y: 120, vx: rand(-20, 20), vy: rand(-30, -10), life: .5, grav: 40, c: pick(['#7fe3c4', '#10a37f', '#fff']), s: 1 });
-    if (build.p >= 1) { const done = build.done; build = null; setTimeout(() => $('build').classList.remove('show'), 700); done(); }
-  }
-  if (prayerOn && (prayerOn.t -= dt) <= 0) endPrayer(false);
-  for (const p of particles) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += p.grav * dt; p.life -= dt; }
-  particles = particles.filter(p => p.life > 0);
-  for (const cl of clouds) { cl.x += 5 * dt; if (cl.x - cl.r > W) cl.x = -cl.r; }
+  if (Math.random() < dt * .25) { const c = pick(R()); if (c && !c.bubble && !busy(c)) say(c, pick(c.lines)); }
+  if (strip) { strip.t += dt; const tau = (strip.t - 1.2) * 2.6; if (tau > Math.max(strip.ra.time, strip.rb.time) + 2) endStrip(); }
+  if (meteor) { meteor.t += dt; if (meteor.t >= 1) { const m = meteor; meteor = null; burst(m.tx, m.ty, 40, ['#ff5a1f', '#ffb01f', '#fff3b0', '#555'], 50, 1, 20, 2); craters.push({ x: m.tx, y: m.ty }); say(m.car, 'MY PAINT JOB!!'); flash = 1; } }
+  if (tornado) { tornado.t += dt; const k = Math.min(1, tornado.t / 4); tornado.x = 300 - 276 * k; tornado.y = 50 + 70 * k + Math.sin(tornado.t * 3) * 6;
+    if (tornado.t >= 4) { tornado = null; if (mine().length < P.slots) rescue(true); } }
+  if (dino) { dino.t += dt; dino.x += dt * 30; if (dino.x > W + 30) dino = null; }
+  if (ufo) { ufo.t += dt; if (ufo.t > 2 && ufo.car.st !== 'gone') { ufo.car.st = 'gone'; ufo.car.goneT = 15; ufo.car.path = []; } if (ufo.t > 4) ufo = null; }
+  if (flood > 0) flood -= dt;
+  if (party > 0) { party -= dt; if (Math.random() < dt * 20) burst(rand(0, W), rand(0, 150), 6, ['#ff6b6b', '#feca57', '#48dbfb', '#ff9ff3', '#1dd1a1'], 20, 1.2, 20, 1); }
+  if (crane > 0) crane -= dt;
+  if (card && (card.t -= dt) <= 0) endCard(false);
+  if (build) { build.p += dt / 6; const want = Math.floor(build.p * build.code.length);
+    if (want > build.shown && build.shown < build.code.length) { build.shown++; $('bCode').textContent = build.code.slice(Math.max(0, build.shown - 5), build.shown).join('\n'); }
+    $('bBar').style.width = Math.min(100, build.p * 100) + '%'; $('bPct').textContent = Math.min(100, build.p * 100 | 0) + '%';
+    if (build.p >= 1) { const done = build.done; build = null; setTimeout(() => $('build').classList.remove('show'), 700); done(); } }
+  if (toastT > 0 && (toastT -= dt) <= 0) $('toast').classList.remove('show');
+  for (const p of particles) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += p.grav * dt; p.life -= dt; } particles = particles.filter(p => p.life > 0);
+  for (const f of frogsArr) { f.y += f.vy * dt; f.life -= dt; if (f.y > 150) { f.vy = -f.vy * .4; f.y = 150; } } frogsArr = frogsArr.filter(f => f.life > 0);
+  flash = Math.max(0, flash - dt * 2.5);
+  if ((hudT += dt) > .5) { hudT = 0; hud(); }
+  if ((saveT += dt) > 10) { saveT = 0; save(); }
 }
-function updateChaos(dt) {
-  shake = Math.max(0, shake - dt);
-  for (const s of shots) s.t += dt;
-  shots = shots.filter(s => s.t * s.sp.fps < s.sp.n);
-  for (const m of meteors) {
-    const dx = m.tx - m.x, dy = m.ty - m.y, d = Math.hypot(dx, dy), sp = 170 * dt;
-    for (let i = 0; i < 3; i++) particles.push({ x: m.x + rand(-2, 2), y: m.y + rand(-2, 2), vx: rand(10, 30), vy: rand(-30, -10), life: rand(.3, .7), grav: 0, c: pick(['#ff5a1f', '#ffb01f', '#ffe066', '#777']), s: 2 });
-    if (d > sp) { m.x += dx / d * sp; m.y += dy / d * sp; continue; }
-    m.done = true; flash = .9; shake = .8;
-    burst(m.tx, m.ty, 90, ['#ff5a1f', '#ffb01f', '#ffe066', '#555', '#222'], 80, 1.3, 40, 2);
-    craters.push({ x: m.tx, y: m.ty }); shot('explosion', m.tx, m.ty + 8, 1.4); // the crater stays
-    const hit = B.find(d => m.tx >= d.x - 4 && m.tx <= d.x + d.w + 4 && m.ty >= d.y - 4 && m.ty <= d.y + d.h + 4);
-    if (hit) fire = { b: hit, t: 9 };
-    for (const c of cits) if (!c.flying && Math.hypot(c.x - m.tx, c.y - m.ty) < 40) { c.panic = true; c.mood -= 10; go(c, pick(Object.keys(P))); c.wait = 5; say(c, pick(['MY HOUSE!', 'THE SKY IS FALLING', 'Was that god?!']), 2.5); }
-  }
-  meteors = meteors.filter(m => !m.done);
-  if (dino) {
-    dino.x += 26 * dt; dino.roar -= dt;
-    if (Math.random() < dt * 6) particles.push({ x: dino.x + rand(-6, 6), y: dino.y + 1, vx: rand(-8, 8), vy: rand(-12, -4), life: .4, grav: 30, c: '#8b7355', s: 1 });
-    if (dino.roar <= 0) { dino.roar = 3; shake = .3; }
-    for (const c of cits) if (!c.panic && !c.flying && !c.caught && Math.hypot(c.x - dino.x, c.y - dino.y) < 30) { c.panic = true; c.mood -= 5; go(c, pick(Object.keys(P))); c.wait = 4; say(c, pick(['DINOSAUR!!!', 'It ate my pie!', 'Is it friendly?!', 'RUN!']), 2); }
-    if (dino.x > W + 40) { dino = null; syncButtons(); }
-  }
-  if (tornado) {
-    const tw = tornado; tw.t -= dt; tw.vx += rand(-60, 60) * dt; tw.vy += rand(-40, 40) * dt;
-    tw.x += tw.vx * dt; tw.y += tw.vy * dt;
-    if (tw.x < 20 || tw.x > 300) tw.vx *= -1; if (tw.y < 40 || tw.y > 175) tw.vy *= -1;
-    tw.x = Math.max(20, Math.min(300, tw.x)); tw.y = Math.max(40, Math.min(175, tw.y));
-    for (let i = 0; i < 2; i++) particles.push({ x: tw.x + rand(-10, 10), y: tw.y - rand(0, 26), vx: rand(-40, 40), vy: rand(-20, 5), life: .6, grav: 10, c: pick(['#8a8f99', '#b0b5be', '#6b4a2b']), s: 1 });
-    for (const c of cits) {
-      if (!c.caught && !c.flying && tw.t > 1 && Math.hypot(c.x - tw.x, c.y - tw.y) < 14) { c.caught = rand(1.5, 3); c.spin = rand(0, 6); say(c, pick(['WHEEEEE', 'HELP!!', 'I regret everything']), 2); }
-      if (c.caught) {
-        c.spin += dt * 9; c.x = tw.x + Math.cos(c.spin) * 7; c.y = tw.y + Math.sin(c.spin) * 3; c.alt = 14 + Math.sin(c.spin * 2) * 3;
-        if ((c.caught -= dt) <= 0 || tw.t <= 0) { c.caught = 0; const p = P[pick(Object.keys(P))]; Object.assign(c, { x: p.x, y: p.y, alt: 0, road: null, path: [], wait: 3 }); say(c, 'Where… am I?'); burst(c.x, c.y - 4, 12, ['#b0b5be', '#fff'], 20, .6, 10); }
-      }
-    }
-    if (tw.t <= 0) { tornado = null; syncButtons(); }
-  }
-  if (frogRain > 0) {
-    frogRain -= dt;
-    if (Math.random() < dt * 14) frogs.push({ x: rand(5, W - 5), y: -5, ty: rand(30, 182), vy: 0, life: rand(14, 24), hop: rand(0, 2) });
-  }
-  for (const f of frogs) {
-    if (f.y < f.ty) { f.vy += 120 * dt; f.y = Math.min(f.ty, f.y + f.vy * dt); if (f.y >= f.ty) burst(f.x, f.y, 4, ['#6ab04c'], 15, .3, 20); }
-    else if ((f.hop -= dt) <= 0) { f.hop = rand(.6, 2); f.x += rand(-8, 8); f.ty += rand(-4, 4); f.y = f.ty - 3; }
-    else f.y = Math.min(f.ty, f.y + 12 * dt);
-    f.life -= dt;
-  }
-  frogs = frogs.filter(f => f.life > 0);
-  if (frogRain > 0 && Math.random() < dt * 1.5) { const c = pick(cits); if (c) say(c, pick(['FROGS?!', 'One is in my hat!', 'Is this a sign?', 'Ribbit. Sorry. Ribbit.']), 2); }
-  if (party > 0) {
-    party -= dt;
-    if (Math.random() < dt * 3) burst(rand(180, 260), rand(10, 60), 40, ['#ff6b6b', '#feca57', '#48dbfb', '#ff9ff3', '#fff'], 45, 1.4, 25);
-    for (const c of cits) if (!c.moving && !c.flying && !c.caught && Math.random() < dt * 3) c.alt = c.alt ? 0 : 2; // dance
-    if (party <= 0) { party = 0; cits.forEach(c => { if (!c.flying && !c.caught) c.alt = 0; }); syncButtons(); }
-  }
-  if (outbreak > 0 && (outbreak -= dt) <= 0) {
-    outbreak = 0; burst(141, 120, 60, ['#7fe3c4', '#fff'], 60, 1.2, 0);
-    news('DR. EMILY CURES ZOMBIES WITH PIE', 'Nobody knows how. Rose wants credit.');
-  }
-}
-function fly(c, dt) {
-  const f = c.flying; f.t += dt; c.moving = false;
-  let tx, ty;
-  if (f.t < 12) { tx = 160 + 120 * Math.sin(f.t * .55); ty = 105 + 45 * Math.sin(f.t * 1.1); c.alt = Math.min(16, c.alt + dt * 20); }
-  else { tx = 94; ty = 142; c.alt = Math.max(0, c.alt - dt * 10); }
-  c.x += (tx - c.x) * Math.min(1, dt * 2.2); c.y += (ty - c.y) * Math.min(1, dt * 2.2);
-  particles.push({ x: c.x + rand(-1, 1), y: c.y - c.alt - 2, vx: rand(-5, 5), vy: rand(15, 30), life: .35, grav: 0, c: pick(['#ff7b00', '#ffd000', '#ff3d00']), s: 1 });
-  if (f.t >= 12 && c.alt <= 0) { c.flying = null; c.x = 94; c.y = 142; c.road = null; c.path = []; c.wait = 2; say(c, 'Nailed the landing.'); }
-}
+let flash = 0;
 
-// ---------- drawing ----------
-// A citizen from their sprite sheet (16×32 art: rows down/left/right/up, col 0 idle, 1–3 walking).
-function drawCitizen(c2, c, x, y, k = 1) {
-  const sheet = (c.zombie && A.zombie[c.id]) || A.sheet[c.id];
-  if (!sheet) return person(c2, x, y, c.zombie ? { ...c, skin: '#8fbf5a', body: '#556b2f' } : c, c.frame, c.moving);
-  const col = c.moving ? 1 + Math.floor(t * 8) % 3 : 0, row = c.dir || 0, w = 8 * k, h = 16 * k;
-  const dx = Math.round((x - w / 2) * 2) / 2, dy = Math.round((y - h) * 2) / 2;
-  if (c.flying && A.jetpack) c2.drawImage(A.jetpack, (Math.floor(t * 12) % 3) * 16, 0, 16, 32, dx, dy + 2 * k, w, h);
-  if (c.charred) c2.filter = 'brightness(.3)';
-  c2.drawImage(sheet, col * 16, row * 32, 16, 32, dx, dy, w, h);
-  c2.filter = 'none';
-  if (c.acc === 'tophat' && A.tophat) c2.drawImage(A.tophat, row * 16, 0, 16, 32, dx, dy, w, h);
-}
-function person(c2, x, y, p, frame, moving) {
-  x = Math.round(x); y = Math.round(y);
-  const l = moving && frame ? 2 : 3, r = moving && !frame ? 2 : 3;
-  c2.fillStyle = '#2f3542'; c2.fillRect(x - 2, y - l, 2, l); c2.fillRect(x + 1, y - r, 2, r);
-  c2.fillStyle = p.body; if (p.acc === 'hood') c2.fillRect(x - 3, y - 10, 7, 8); else c2.fillRect(x - 3, y - 8, 7, 5);
-  c2.fillStyle = p.skin; c2.fillRect(x - 4, y - 8 + (moving && frame ? 1 : 0), 1, 3); c2.fillRect(x + 4, y - 8 + (moving && !frame ? 1 : 0), 1, 3);
-  if (p.acc === 'apron') { c2.fillStyle = '#fff'; c2.fillRect(x - 2, y - 7, 5, 4); }
-  if (p.acc === 'coat') { c2.fillStyle = '#bdc3c7'; c2.fillRect(x, y - 8, 1, 5); c2.fillStyle = '#3498db'; c2.fillRect(x - 2, y - 7, 1, 1); }
-  if (p.acc === 'tie') { c2.fillStyle = '#1a1a2e'; c2.fillRect(x, y - 8, 1, 4); }
-  if (p.acc === 'collar') { c2.fillStyle = '#fff'; c2.fillRect(x, y - 8, 1, 1); }
-  if (p.acc === 'press') { c2.fillStyle = '#fff'; c2.fillRect(x - 5, y - 14, 3, 2); }
-  c2.fillStyle = p.skin; c2.fillRect(x - 2, y - 12, 5, 4);
-  c2.fillStyle = p.hair; c2.fillRect(x - 2, y - 13, 5, 2);
-  c2.fillStyle = '#1b1b1b';
-  if (p.acc === 'antenna') { c2.fillRect(x - 2, y - 11, 2, 1); c2.fillRect(x + 1, y - 11, 2, 1); c2.fillStyle = p.skin; c2.fillRect(x, y - 16, 1, 3); c2.fillStyle = '#ff4757'; c2.fillRect(x, y - 17, 1, 1); }
-  else { c2.fillRect(x - 1, y - 11, 1, 1); c2.fillRect(x + 1, y - 11, 1, 1); }
-  if (p.acc === 'hood') { c2.fillStyle = p.body; c2.fillRect(x - 3, y - 14, 7, 3); c2.fillRect(x - 3, y - 12, 1, 4); c2.fillRect(x + 3, y - 12, 1, 4);
-    c2.fillStyle = '#ff2e2e'; c2.fillRect(x - 1, y - 11, 1, 1); c2.fillRect(x + 1, y - 11, 1, 1); }
-  if (p.acc === 'tophat') { c2.fillStyle = '#111'; c2.fillRect(x - 3, y - 14, 7, 1); c2.fillRect(x - 2, y - 18, 5, 4); c2.fillStyle = '#c0392b'; c2.fillRect(x - 2, y - 15, 5, 1); }
-}
-function drawDino(x, y) {
-  const step = Math.floor(t * 6) % 2;
-  g.fillStyle = '#3e8e41'; g.fillRect(x - 10, y - 12, 16, 8); g.fillRect(x - 16, y - 10, 6, 3); g.fillRect(x - 20, y - 9, 4, 2); // body + tail
-  g.fillRect(x + 4, y - 19, 9, 7); g.fillRect(x + 2, y - 14, 4, 4);                                             // head + neck
-  g.fillStyle = '#2e6b31'; g.fillRect(x - 8, y - 4, 3, 4 - step); g.fillRect(x + 1, y - 4, 3, 3 + step);              // legs
-  g.fillStyle = '#9ccc65'; g.fillRect(x - 8, y - 6, 12, 2);
-  g.fillStyle = '#fff'; g.fillRect(x + 8, y - 13, 1, 1); g.fillRect(x + 10, y - 13, 1, 1); g.fillRect(x + 12, y - 13, 1, 1); // teeth
-  g.fillStyle = '#111'; g.fillRect(x + 9, y - 17, 1, 1);
-  g.fillStyle = '#3e8e41'; g.fillRect(x + 5, y - 9, 2, 1);                                                        // tiny arm
-}
-function darkness() {
-  const h = hour();
-  if (h >= 7 && h < 18) return 0;
-  if (h >= 18 && h < 21) return (h - 18) / 3 * .6;
-  if (h >= 21 || h < 5) return .6;
-  return (7 - h) / 2 * .6;
-}
+// ---------- render ----------
+const laneOff = c => c.dir === 'E' ? [0, 3] : c.dir === 'W' ? [0, -3] : c.dir === 'S' ? [-3, 0] : [3, 0];
 function rr(c2, x, y, w, h, r) { c2.beginPath(); c2.moveTo(x + r, y); c2.arcTo(x + w, y, x + w, y + h, r); c2.arcTo(x + w, y + h, x, y + h, r); c2.arcTo(x, y + h, x, y, r); c2.arcTo(x, y, x + w, y, r); c2.closePath(); }
-function wrap(text, max) {
-  const out = []; let line = '';
-  for (const w of text.split(' ')) { const tst = line ? line + ' ' + w : w; if (ctx.measureText(tst).width > max && line) { out.push(line); line = w; } else line = tst; }
-  if (line) out.push(line); return out;
-}
-function bubble(c) {
-  ctx.font = '600 17px system-ui, -apple-system, sans-serif';
-  const lines = wrap(c.bubble.text, 226);
-  const w = Math.max(...lines.map(l => ctx.measureText(l).width), ctx.measureText(c.name).width * .85) + 24, h = lines.length * 21 + 32;
-  const ax = c.x * S, ay = (c.y - 17 - c.alt - (c.giant ? 40 : 0)) * S;
-  let x = Math.max(4, Math.min(cv.width - w - 4, ax - w / 2)), y = Math.max(4, ay - h - 8);
-  ctx.fillStyle = 'rgba(0,0,0,.35)'; rr(ctx, x + 2, y + 3, w, h, 10); ctx.fill();
-  ctx.fillStyle = '#fffdf6'; rr(ctx, x, y, w, h, 10); ctx.fill();
-  ctx.beginPath(); ctx.moveTo(Math.max(x + 10, Math.min(x + w - 10, ax)) - 6, y + h - 1); ctx.lineTo(ax, y + h + 8); ctx.lineTo(Math.max(x + 10, Math.min(x + w - 10, ax)) + 6, y + h - 1); ctx.fill();
-  ctx.fillStyle = c.tag || c.body; ctx.font = '800 14px system-ui, sans-serif'; ctx.fillText(c.name.toUpperCase(), x + 12, y + 19);
-  ctx.fillStyle = '#1d1d24'; ctx.font = '600 17px system-ui, -apple-system, sans-serif';
-  lines.forEach((l, i) => ctx.fillText(l, x + 12, y + 40 + i * 21));
+function wrap(text, max) { const out = []; let line = ''; for (const w of text.split(' ')) { const tt = line ? line + ' ' + w : w; if (ctx.measureText(tt).width > max && line) { out.push(line); line = w; } else line = tt; } if (line) out.push(line); return out; }
+function drawDino(x) {
+  const y = 150; g.fillStyle = '#3e8e41'; g.fillRect(x, y - 14, 16, 9); g.fillRect(x + 12, y - 20, 9, 7); g.fillRect(x - 8, y - 12, 9, 3);
+  g.fillStyle = '#2e6b31'; g.fillRect(x + 2, y - 5, 3, 5 + (Math.floor(t * 6) % 2)); g.fillRect(x + 10, y - 5, 3, 5 + (Math.floor(t * 6 + 1) % 2));
+  g.fillStyle = '#fff'; g.fillRect(x + 18, y - 19, 2, 2); g.fillStyle = '#111'; g.fillRect(x + 19, y - 18, 1, 1);
 }
 function render() {
-  const dk = darkness();
-  if (A.day) g.drawImage(A.day, 0, 0, W, H); else { g.fillStyle = '#6db35a'; g.fillRect(0, 0, W, H); }
-  if (dk > 0 && A.night) { g.globalAlpha = Math.min(1, dk / .6); g.drawImage(A.night, 0, 0, W, H); g.globalAlpha = 1; }
-  const river = dk > .3 ? A.river_night : A.river_day;
-  if (river) g.drawImage(river.img, frameOf(river) * river.w, 0, river.w, river.h, river.x / 2, river.y / 2, river.w / 2, river.h / 2);
-  if (A.glitch_sign) { const s = A.glitch_sign; g.drawImage(s.img, frameOf(s) * s.w, 0, s.w, s.h, s.x / 2, s.y / 2, s.w / 2, s.h / 2); }
-  for (const cr of craters) spr(A.fx.crater, 0, cr.x, cr.y + 5);
-  if (godStatue && A.statueGod) g.drawImage(A.statueGod, 240, 92, 20, 32);
-  if (statue && A.statueMayor) g.drawImage(A.statueMayor, 64, 37, 12, 20);
-  if (fire) { const f = fire.b; for (let k = 0; k * 8 < f.w; k++) spr(A.fx.fire, frameOf(A.fx.fire) + k, f.x + 4 + k * 8, f.y + 12 + (k % 2) * 4); }
-  if (darkness() === 0) for (const cl of clouds) { g.fillStyle = 'rgba(20,30,40,.08)'; g.beginPath(); g.ellipse(cl.x, cl.y, cl.r, cl.r * .5, 0, 0, 7); g.fill(); }
-  if (flood) {
-    const fw = A.fx.flood_water;
-    if (fw) { g.globalAlpha = .85; for (let y = flood.level; y < H; y += 8) for (let x = 0; x < W; x += 8) g.drawImage(fw.img, frameOf(fw) * 16, 0, 16, 16, x, Math.floor(y), 8, 8); g.globalAlpha = 1; }
-    else { g.fillStyle = 'rgba(46,112,206,.72)'; g.fillRect(0, flood.level, W, H - flood.level); }
-    g.fillStyle = 'rgba(190,225,255,.8)'; for (let x = 0; x < W; x += 6) g.fillRect(x, flood.level + Math.round(Math.sin(x * .3 + t * 4) * 1.5), 3, 1);
-  }
-  const order = [...cits].sort((a, c) => a.y - c.y), giants = [];
-  for (const c of order) {
-    if (c.alt > 0) { g.fillStyle = 'rgba(0,0,0,.22)'; g.fillRect(Math.round(c.x) - 3, Math.round(c.y), 7, 1); }
-    if (c.giant) { giants.push(c); continue; }
-    drawCitizen(g, c, c.x, c.y - c.alt);
-  }
-  for (const f of frogs) if (!spr(A.fx.frog, f.y < f.ty - 4 ? 3 : f.hop < .25 ? 2 : 0, f.x, f.y)) { g.fillStyle = '#4caf50'; g.fillRect(Math.round(f.x), Math.round(f.y) - 2, 3, 2); }
-  if (dino && !spr(A.fx.dinosaur, dino.roar > 2.3 ? 4 + Math.floor(t * 6) % 2 : Math.floor(t * 8) % 4, dino.x, dino.y + 2)) drawDino(Math.round(dino.x), Math.round(dino.y));
-  if (tornado) spr(A.fx.tornado, frameOf(A.fx.tornado), tornado.x, tornado.y + 4, 1.2);
-  if (party > 0) spr(A.fx.party, frameOf(A.fx.party), 220, 98, 1.5);
-  if (rumorS) spr(A.fx.rumor, frameOf(A.fx.rumor), rumorS.x, rumorS.y + 3, 1.5);
-  for (const m of meteors) spr(A.fx.meteor, frameOf(A.fx.meteor), m.x, m.y + 6, 1.4);
-  if (ufo) {
-    if (ufo.phase === 'beam') { g.globalAlpha = .7; spr(A.fx.ufo_beam, 0, ufo.x, 116); g.globalAlpha = 1; }
-    spr(A.fx.ufo, frameOf(A.fx.ufo), ufo.x, ufo.y + 7);
-  }
-  for (const s of shots) spr(s.sp, Math.floor(s.t * s.sp.fps), s.x, s.y, s.k);
-  for (const p of particles) { g.fillStyle = p.c; g.fillRect(Math.round(p.x), Math.round(p.y), p.s, p.s); }
-  if (dk > 0) { g.fillStyle = `rgba(12,16,52,${dk * .35})`; g.fillRect(0, 0, W, H); } // the night map is already dark; this dims the people
-  ctx.imageSmoothingEnabled = false;
-  ctx.save(); if (shake > 0) ctx.translate(rand(-6, 6) * shake, rand(-6, 6) * shake);
-  ctx.drawImage(low, 0, 0, W * S, H * S);
-  ctx.restore();
-  // giants are drawn 3× on the big canvas, so they tower over the town
-  for (const c of giants) { ctx.save(); ctx.scale(S, S); drawCitizen(ctx, c, c.x, c.y - c.alt, 3.5); ctx.restore(); }
-  if (party > 0) { ctx.fillStyle = `hsla(${(t * 240) % 360},90%,60%,.13)`; ctx.fillRect(0, 0, cv.width, cv.height); }
+  g.drawImage(bgc, 0, 0, W, H);
+  if (flood > 0) { g.fillStyle = `rgba(61,127,209,${Math.min(.55, flood / 10)})`; g.fillRect(0, 128, W, 26); }
+  for (const c2 of craters) { g.fillStyle = '#3b3b3b'; g.fillRect(c2.x - 4, c2.y - 2, 9, 5); g.fillStyle = '#222'; g.fillRect(c2.x - 2, c2.y - 1, 5, 3); }
+  const mc = mine();
+  BAYS.forEach((by, i) => { const c = mc[i];
+    g.fillStyle = c && home(c) ? '#1f232c' : '#aab2c0'; g.fillRect(by.x - 4, 104, 9, 29);
+    if (!(c && home(c))) { g.fillStyle = '#8e98ab'; for (let y = 105; y < 133; y += 3) g.fillRect(by.x - 4, y, 9, 1); }
+    else carTop(g, by.x, by.y, 'S', CARS[c.model].shape, c.paint, c.cond); });
+  if (mc.length > BAYS.length) { g.fillStyle = '#fff'; g.fillRect(40, 100, 3, 3); }
+  const sdir = ['E', 'S', 'W', 'N'][Math.floor(t / .8) % 4], showcase = Object.values(CARS)[Math.floor(t / 6) % Object.keys(CARS).length];
+  carTop(g, 94, 117, sdir, showcase.shape, '#ffc83d', 100);
+  const jb = BB.junkyard, jx = jb.x + 10, hy = jb.y + 4 + (crane > 0 ? Math.sin((2.2 - crane) / 2.2 * Math.PI) * 18 : 2);
+  g.fillStyle = '#333'; g.fillRect(jx, jb.y + 4, 1, hy - jb.y - 4); g.fillStyle = '#e1b12c'; g.fillRect(jx - 2, hy, 5, 2);
+  if (crane > 0 && crane < 1.1) { g.fillStyle = '#8a5a2b'; g.fillRect(jx - 4, hy + 2, 9, 4); }
+  for (const bd of B) if (bd.job && bd.job.st === 'busy' && bd.job.car.st === 'job') { const k = bd.job.t / bd.job.dur, cx = bd.x + bd.w / 2, cy = bd.y + 14;
+    g.fillStyle = 'rgba(0,0,0,.5)'; g.fillRect(cx - 9, cy, 18, 3); g.fillStyle = '#3ecf8e'; g.fillRect(cx - 9, cy, Math.round(18 * k), 3); }
+  const order = [...townCars(), ...mc.filter(c => c.x != null && !home(c))].filter(c => c.x != null && !['race', 'gone', 'home'].includes(c.st)).sort((p, q) => p.y - q.y);
+  for (const c of order) { const [ox, oy] = laneOff(c); carTop(g, c.x + ox, c.y + oy, c.dir, CARS[c.model].shape, c.paint, c.cond); }
+  if (strip) { const tau = (strip.t - 1.2) * 2.6;
+    const pos = run => tau <= run.reaction ? 0 : Math.min(400, .5 * run.accel * (tau - run.reaction) ** 2);
+    g.fillStyle = strip.t < 1.2 ? (Math.floor(strip.t / .4) % 2 ? '#ffb300' : '#4a3a00') : '#2ecc71'; g.fillRect(5, 151, 3, 3);
+    [[strip.a, strip.ra, 165], [strip.b, strip.rb, 177]].forEach(([c, run, y]) => { const m = pos(run); carTop(g, 26 + m / 400 * 270, y, 'E', CARS[c.model].shape, c.paint, c.cond);
+      if (m > 0 && m < 400) particles.push({ x: 16 + m / 400 * 270, y: y + rand(-1, 1), vx: -20, vy: 0, life: .3, grav: 0, c: 'rgba(255,255,255,.6)', s: 1 }); }); }
+  if (dino) drawDino(dino.x);
+  if (ufo) { const c = ufo.car, y = 20 + Math.min(1, ufo.t) * (c.y - 40); g.fillStyle = 'rgba(180,255,180,.35)'; if (ufo.t > 1) g.fillRect(c.x - 5, y + 3, 11, c.y - y); g.fillStyle = '#9aa0ab'; g.fillRect(c.x - 9, y, 19, 4); g.fillStyle = '#7fe3c4'; g.fillRect(c.x - 4, y - 3, 9, 3); }
+  if (tornado) for (let i = 0; i < 7; i++) { g.fillStyle = `rgba(160,165,175,${.75 - i * .07})`; const w = 3 + i * 2; g.fillRect(Math.round(tornado.x + Math.sin(t * 9 + i) * 2 - w / 2), Math.round(tornado.y - i * 3), w, 3); }
+  if (meteor) { const k = meteor.t, x = meteor.x + (meteor.tx - meteor.x) * k, y = meteor.y + (meteor.ty - meteor.y) * k; g.fillStyle = '#ff7b00'; g.fillRect(x - 2, y - 2, 4, 4); g.fillStyle = '#ffe066'; g.fillRect(x - 1, y - 1, 2, 2);
+    for (let i = 1; i < 6; i++) { g.fillStyle = `rgba(255,140,0,${.6 - i * .1})`; g.fillRect(x + i * 3, y - i * 4, 2, 2); } }
+  for (const f of frogsArr) { g.fillStyle = '#4cd137'; g.fillRect(f.x, f.y, 2, 2); g.fillStyle = '#1e5b14'; g.fillRect(f.x, f.y, 1, 1); }
+  for (const p of particles) { g.fillStyle = p.c; g.fillRect(p.x, p.y, p.s, p.s); }
+  ctx.imageSmoothingEnabled = false; ctx.drawImage(low, 0, 0, W * S, H * S);
 
-  if (dk > 0) {
-    ctx.globalCompositeOperation = 'lighter';
-    for (const [x, y] of LAMPS) { const gr = ctx.createRadialGradient(x * S, (y - 8) * S, 2, x * S, (y - 8) * S, 61);
-      gr.addColorStop(0, `rgba(255,220,140,${dk * .55})`); gr.addColorStop(1, 'rgba(255,220,140,0)'); ctx.fillStyle = gr; ctx.fillRect(x * S - 61, (y - 8) * S - 61, 122, 122); }
-    if (fire) { const f = fire.b, cx = (f.x + f.w / 2) * S, cy = (f.y + 8) * S; const gr = ctx.createRadialGradient(cx, cy, 4, cx, cy, 120);
-      gr.addColorStop(0, 'rgba(255,120,30,.5)'); gr.addColorStop(1, 'rgba(255,120,30,0)'); ctx.fillStyle = gr; ctx.fillRect(cx - 120, cy - 120, 240, 240); }
-    ctx.globalCompositeOperation = 'source-over';
+  ctx.textAlign = 'center'; ctx.font = '800 14px system-ui, sans-serif';
+  for (const d of B) { const x = (d.x + d.w / 2) * S, y = (d.y + 8) * S; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(0,0,0,.75)'; ctx.strokeText(d.name.toUpperCase(), x, y); ctx.fillStyle = '#fff'; ctx.fillText(d.name.toUpperCase(), x, y); }
+  ctx.font = '800 13px system-ui, sans-serif'; ctx.strokeText('DRAG STRIP', 160 * S, 162 * S); ctx.fillStyle = '#ffe08a'; ctx.fillText('DRAG STRIP', 160 * S, 162 * S);
+  for (const bd of B) {
+    if (picking && bd.biz && bd.job.st === 'ready') { ctx.strokeStyle = '#ffc83d'; ctx.lineWidth = 4; ctx.setLineDash([10, 8]); ctx.lineDashOffset = -t * 40; ctx.strokeRect(bd.x * S - 5, bd.y * S - 5, bd.w * S + 10, bd.h * S + 10); ctx.setLineDash([]); }
+    if (hover === bd && !picking) { ctx.strokeStyle = 'rgba(255,255,255,.6)'; ctx.lineWidth = 3; ctx.strokeRect(bd.x * S - 4, bd.y * S - 4, bd.w * S + 8, bd.h * S + 8); }
+    if (!bd.biz) continue; const j = bd.job, x = (bd.x + bd.w / 2) * S, y = (bd.y - 2) * S + Math.sin(t * 4 + bd.x) * 5;
+    if (j.st === 'ready') { ctx.fillStyle = '#2ecc71'; ctx.beginPath(); ctx.arc(x, y - 10, 16, 0, 7); ctx.fill(); ctx.fillStyle = '#fff'; ctx.font = '900 20px system-ui'; ctx.fillText('$', x, y - 3); }
+    if (j.st === 'done') { ctx.fillStyle = '#ffc83d'; ctx.beginPath(); ctx.arc(x, y - 12, 21, 0, 7); ctx.fill(); ctx.strokeStyle = '#8a5a00'; ctx.lineWidth = 3; ctx.stroke(); ctx.fillStyle = '#5a3a00'; ctx.font = '900 16px system-ui'; ctx.fillText('+' + j.pay, x, y - 7); }
   }
-  // building labels
-  ctx.font = '800 13px system-ui, sans-serif'; ctx.textAlign = 'center';
-  for (const d of B) { const x = (d.x + d.w / 2) * S, y = (d.y - 2) * S; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,.7)'; ctx.strokeText(d.name.toUpperCase(), x, y); ctx.fillStyle = '#fff'; ctx.fillText(d.name.toUpperCase(), x, y); }
-  // name tags
-  ctx.font = '700 13px system-ui, sans-serif';
-  for (const c of order) if (!c.bubble) { const x = c.x * S, y = (c.y + 6) * S; ctx.strokeStyle = 'rgba(0,0,0,.75)'; ctx.lineWidth = 3; ctx.strokeText(c.name, x, y); ctx.fillStyle = '#fff'; ctx.fillText(c.name, x, y); }
   ctx.textAlign = 'left';
-  // selection
-  for (const c of [hover, selected]) if (c) { ctx.strokeStyle = c === selected ? '#ffcc4d' : 'rgba(255,255,255,.6)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(c.x * S, (c.y + .5) * S, 20, 7, 0, 0, 7); ctx.stroke(); }
-  for (const c of order) if (c.bubble) bubble(c);
-  if (bolt) { ctx.strokeStyle = '#fffbe0'; ctx.lineWidth = 4; ctx.shadowColor = '#b3e5ff'; ctx.shadowBlur = 20; ctx.beginPath(); ctx.moveTo(bolt.x * S, 0);
-    bolt.pts.forEach((o, i) => ctx.lineTo((bolt.x + o) * S, (bolt.y * (i + 1) / 8) * S)); ctx.lineTo(bolt.x * S, bolt.y * S); ctx.stroke(); ctx.shadowBlur = 0; }
-  if (flash > 0) { ctx.fillStyle = `rgba(255,255,255,${flash * .7})`; ctx.fillRect(0, 0, cv.width, cv.height); }
-  if (glitch > 0) {
-    for (let i = 0; i < 9; i++) { const y = rand(0, cv.height) | 0, h = rand(6, 40) | 0; ctx.drawImage(cv, 0, y, cv.width, h, rand(-30, 30), y, cv.width, h); }
-    ctx.fillStyle = `rgba(255,0,180,${glitch * .12})`; ctx.fillRect(0, 0, cv.width, cv.height);
-    ctx.fillStyle = `rgba(0,255,230,${glitch * .5})`; for (let i = 0; i < 6; i++) ctx.fillRect(0, rand(0, cv.height), cv.width, 2);
+  for (const c of R()) if (c.bubble && c.x != null && !['race', 'gone'].includes(c.st)) {
+    const tag = `${c.name.toUpperCase()} · ${CARS[c.model].name.toUpperCase()}`; ctx.font = '800 14px system-ui'; const tw = ctx.measureText(tag).width;
+    ctx.font = '600 17px system-ui, sans-serif'; const lines = wrap(c.bubble.text, 230);
+    const w = Math.max(...lines.map(l => ctx.measureText(l).width), tw, 70) + 24, h = lines.length * 21 + 32, ax = c.x * S, ay = (c.y - 6) * S;
+    const x = Math.max(4, Math.min(cv.width - w - 4, ax - w / 2)), y = Math.max(4, ay - h - 10);
+    ctx.fillStyle = 'rgba(0,0,0,.35)'; rr(ctx, x + 3, y + 4, w, h, 13); ctx.fill(); ctx.fillStyle = '#fffdf6'; rr(ctx, x, y, w, h, 13); ctx.fill();
+    const tx = Math.max(x + 13, Math.min(x + w - 13, ax)); ctx.beginPath(); ctx.moveTo(tx - 8, y + h - 1); ctx.lineTo(ax, y + h + 10); ctx.lineTo(tx + 8, y + h - 1); ctx.fill();
+    ctx.fillStyle = c.tag || '#333'; ctx.font = '800 14px system-ui'; ctx.fillText(tag, x + 12, y + 20);
+    ctx.fillStyle = '#1d1d24'; ctx.font = '600 17px system-ui, sans-serif'; lines.forEach((l, i) => ctx.fillText(l, x + 12, y + 41 + i * 21));
   }
-  // HUD
-  const h = hour(), hh = Math.floor(h), mm = Math.floor((h - hh) * 60 / 10) * 10;
-  const hud = `DAY ${day}  ·  ${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}  ${dk > .3 ? '🌙' : '☀️'}  ·  🙏 ${world.faith | 0}${paused ? '  ·  PAUSED' : ''}`;
-  ctx.font = '800 18px system-ui, sans-serif'; const hw = ctx.measureText(hud).width + 32;
-  ctx.fillStyle = 'rgba(10,12,20,.72)'; rr(ctx, 16, 16, hw, 40, 20); ctx.fill(); ctx.fillStyle = '#fff'; ctx.fillText(hud, 32, 43);
+  if (flash > 0) { ctx.fillStyle = `rgba(255,255,255,${flash * .6})`; ctx.fillRect(0, 0, cv.width, cv.height); }
+  const hr = (7 + (t % DAY) / DAY * 24) % 24, hh = Math.floor(hr), mm = Math.floor((hr - hh) * 6) * 10;
+  $('hDay').textContent = `Day ${world.day} · ${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}${paused ? ' · paused' : ''}`;
 }
 
 // ---------- input + loop ----------
-function citizenAt(e) {
-  const r = cv.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * W, y = (e.clientY - r.top) / r.height * H;
-  let best = null, bd = 9; for (const c of cits) { const d = Math.hypot(c.x - x, c.y - c.alt - 6 - y); if (d < bd) { bd = d; best = c; } } return best;
-}
-cv.addEventListener('mousemove', e => { hover = citizenAt(e); cv.style.cursor = hover ? 'pointer' : 'default'; });
-cv.addEventListener('mouseleave', () => hover = null);
-cv.addEventListener('click', e => { const c = citizenAt(e); if (c) select(c); });
+const at = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * W, (e.clientY - r.top) / r.height * H]; };
+const bAt = (x, y) => B.find(d => x >= d.x && x < d.x + d.w && y >= d.y - 12 && y < d.y + d.h);
+cv.addEventListener('mousemove', e => { const [x, y] = at(e); hover = bAt(x, y) || null; cv.style.cursor = hover ? 'pointer' : 'default'; });
+cv.addEventListener('click', e => {
+  const [x, y] = at(e), bd = bAt(x, y); if (!bd) return;
+  if (bd.biz && bd.job.st === 'done') return collect(bd);
+  if (picking) { if (bd.biz && bd.job.st === 'ready') dispatch(picking, bd); else toast('Pick a shop with a $ sign'); return; }
+  if (bd.id === 'showroom') return openShop();
+  if (bd.id === 'junkyard') return rescue(false);
+  if (bd.id === 'gas') return doAct({ type: 'fill' }, () => toast('⛽ Filled up'));
+  if (bd.id === 'parts') return toast('Upgrade engine, turbo, tires and weight from a car card →');
+  if (bd.biz) return toast('Press Job on a car first');
+});
+addEventListener('keydown', e => { if (e.key === 'Escape') { picking = null; $('hint').textContent = 'Tip: press Job on a car, then click a shop with a $ sign.'; } });
 $('pause').onclick = () => { paused = !paused; $('pause').textContent = paused ? '▶ Play' : '⏸ Pause'; };
 $('speed').onclick = () => { speed = speed === 1 ? 2 : speed === 2 ? 4 : 1; $('speed').textContent = `⏩ ${speed}×`; };
-if (paused) $('pause').textContent = '▶ Play';
-$('reset').onclick = () => { try { globalThis.localStorage.removeItem(SAVE); } catch {} location.reload(); };
-syncButtons();
-$('pDay').textContent = 'Day ' + day;
+$('reset').onclick = () => { localStorage.removeItem(SAVE); location.reload(); };
 
-world.citizens.forEach(p => { const pl = P[p.work]; addCitizen(p, pl.x + rand(-6, 6) | 0, pl.y); });
-let last = performance.now(), moodTick = 0;
+t = (world.day - 1) * DAY;
+for (const c of townCars()) { const n = c.location && placeNode(c.location) != null ? placeNode(c.location) : nearest(rand(0, W), pick(CY)); c.x = nodes[n].x; c.y = nodes[n].y; c.dir = 'E'; c.st = 'idle'; c.wait = rand(0, 3); }
+$('pDay').textContent = `Day ${world.day} · 1 coin`;
+renderGarage(); hud();
+let last = performance.now();
 function loop(now) {
-  const dt = Math.min(.05, (now - last) / 1000) * speed; last = now;
-  if (!paused) { update(dt); if ((moodTick += dt) > .5) { moodTick = 0; updateMoods(); } }
-  render(); requestAnimationFrame(loop);
+  const dt = Math.max(0, Math.min(.05, (now - last) / 1000)) * speed; last = now;
+  if (!paused) update(dt);
+  render(); if (RC) drawRace(paused ? 0 : dt);
+  requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);

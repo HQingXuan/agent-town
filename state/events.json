@@ -1,48 +1,232 @@
 {
   "day": 1,
+  "by": "hand",
   "events": [
-    {"at": 0.022, "type": "say", "who": "mina", "text": "I'm running for mayor!"},
-    {"at": 0.022, "type": "headline", "head": "BARTENDER LISA RUNS FOR MAYOR", "sub": "Election at City Hall tonight. George: \"Over my dead body.\""},
-    {"at": 0.028, "type": "rel", "a": "gus", "b": "mina", "delta": -20},
-    {"at": 0.056, "type": "say", "who": "gus", "text": "Over my dead body."},
-    {"at": 0.122, "type": "say", "who": "dex", "text": "I invented a jetpack!"},
-    {"at": 0.122, "type": "move", "who": "dex", "to": "inc"},
-    {"at": 0.122, "type": "invent", "who": "dex", "id": "jetpack", "spec": "A jetpack so Jake can skip the stairs and the meetings."},
-    {"at": 0.167, "type": "say", "who": "clawd", "text": "Put it on the roadmap! I invented that."},
-    {"at": 0.167, "type": "rel", "a": "dex", "b": "clawd", "delta": -15},
-    {"at": 0.194, "type": "headline", "head": "ENGINEER FLIES OVER TOWN", "sub": "Mayor George demands a permit. Mike claims he invented it."},
-    {"at": 0.344, "type": "prayer", "who": "rosa", "text": "Make Lisa lose. She stole my pie recipe.", "grant": "rumor", "target": "mina", "no": "Fine. I'll do it myself."},
-    {"at": 0.489, "type": "say", "who": "ada", "text": "The sky has pixels. We are NOT real."},
-    {"at": 0.489, "type": "power", "name": "glitch"},
-    {"at": 0.489, "type": "headline", "head": "SCIENTIST: \"WE ARE NOT REAL\"", "sub": "Dr. Emily found a pixel. Father Tom calls it heresy."},
-    {"at": 0.522, "type": "say", "who": "lou", "text": "Heresy! …Unless?"},
-    {"at": 0.622, "type": "headline", "head": "ELECTION NIGHT AT CITY HALL", "sub": "George vs. Lisa. Jake built the voting machine. What could go wrong?"},
-    {"at": 0.622, "type": "move", "who": "gus", "to": "hall"},
-    {"at": 0.622, "type": "move", "who": "mina", "to": "hall"},
-    {"at": 0.622, "type": "move", "who": "rosa", "to": "hall"},
-    {"at": 0.622, "type": "move", "who": "ada", "to": "hall"},
-    {"at": 0.622, "type": "move", "who": "pip", "to": "hall"},
-    {"at": 0.622, "type": "move", "who": "clawd", "to": "hall"},
-    {"at": 0.622, "type": "move", "who": "dex", "to": "hall"},
-    {"at": 0.622, "type": "move", "who": "lou", "to": "hall"},
-    {"at": 0.633, "type": "say", "who": "gus", "text": "Four more years!"},
-    {"at": 0.639, "type": "say", "who": "mina", "text": "Time for change!"},
-    {"at": 0.711, "type": "elect", "who": "mina"},
-    {"at": 0.711, "type": "say", "who": "mina", "text": "I WON!!"},
-    {"at": 0.711, "type": "say", "who": "gus", "text": "RECOUNT! This is rigged!"},
-    {"at": 0.711, "type": "mood", "who": "mina", "delta": 30, "why": "won the election"},
-    {"at": 0.711, "type": "mood", "who": "gus", "delta": -40, "why": "lost the election"},
-    {"at": 0.711, "type": "headline", "head": "LISA WINS! GEORGE DEMANDS RECOUNT", "sub": "The new mayor's first act: free drinks. George was seen crying into a pie."},
-    {"at": 0.778, "type": "say", "who": "rosa", "text": "THIEF!"},
-    {"at": 0.783, "type": "say", "who": "mina", "text": "PROVE IT!"},
-    {"at": 0.783, "type": "mood", "who": "rosa", "delta": -10, "why": "pie feud"},
-    {"at": 0.783, "type": "mood", "who": "mina", "delta": -10, "why": "pie feud"},
-    {"at": 0.783, "type": "rel", "a": "rosa", "b": "mina", "delta": -20},
-    {"at": 0.789, "type": "headline", "head": "PIE FEUD TURNS UGLY", "sub": "Witnesses report \"flour everywhere\"."},
-    {"at": 0.822, "type": "prayer", "who": "lou", "text": "Lord, send me a sign. Any sign.", "grant": "aliens", "no": "Silence again…"},
-    {"at": 0.878, "type": "say", "who": "mina", "text": "Build me a giant statue. Of me."},
-    {"at": 0.878, "type": "invent", "who": "mina", "id": "statue", "spec": "A golden statue of the mayor on the City Hall lawn."},
-    {"at": 0.95, "type": "headline", "head": "MAYOR UNVEILS STATUE OF SELF", "sub": "It is 40% larger than City Hall says it is."},
-    {"at": 0.978, "type": "say", "who": "pip", "text": "Tomorrow's paper isn't written yet."}
+    {
+      "at": 0.01,
+      "type": "headline",
+      "head": "A NEW GARAGE OPENS BY THE RIVER",
+      "sub": "Locals give it a week."
+    },
+    {
+      "at": 0.03,
+      "type": "drive",
+      "who": "gus",
+      "to": "garage"
+    },
+    {
+      "at": 0.06,
+      "type": "say",
+      "who": "gus",
+      "text": "Nice shack. It won't last a week."
+    },
+    {
+      "at": 0.08,
+      "type": "say",
+      "who": "betty",
+      "text": "Next stop: the new garage! Everybody off for gossip!"
+    },
+    {
+      "at": 0.1,
+      "type": "drive",
+      "who": "pip",
+      "to": "garage"
+    },
+    {
+      "at": 0.12,
+      "type": "say",
+      "who": "pip",
+      "text": "Any comment for the Press? No? Great, I'll make one up."
+    },
+    {
+      "at": 0.14,
+      "type": "drive",
+      "who": "mina",
+      "to": "track"
+    },
+    {
+      "at": 0.17,
+      "type": "say",
+      "who": "mina",
+      "text": "Hey, new kid!"
+    },
+    {
+      "at": 0.18,
+      "type": "challenge",
+      "who": "mina",
+      "stake": 120,
+      "text": "Race my Comet GT for 120 coins. Unless you're scared."
+    },
+    {
+      "at": 0.24,
+      "type": "drive",
+      "who": "hank",
+      "to": "gas"
+    },
+    {
+      "at": 0.26,
+      "type": "say",
+      "who": "hank",
+      "text": "HONK HONK. Big load coming through!"
+    },
+    {
+      "at": 0.3,
+      "type": "drive",
+      "who": "dex",
+      "to": "track"
+    },
+    {
+      "at": 0.31,
+      "type": "drive",
+      "who": "gus",
+      "to": "track"
+    },
+    {
+      "at": 0.32,
+      "type": "headline",
+      "head": "JAKE VS GEORGE AT THE STRIP",
+      "sub": "Grandstand sold out. Sarah is taking bets."
+    },
+    {
+      "at": 0.34,
+      "type": "say",
+      "who": "dex",
+      "text": "My hatch against your limo, George."
+    },
+    {
+      "at": 0.36,
+      "type": "race",
+      "a": "dex",
+      "b": "gus"
+    },
+    {
+      "at": 0.42,
+      "type": "say",
+      "who": "lou",
+      "text": "Every wreck deserves a second life."
+    },
+    {
+      "at": 0.44,
+      "type": "junk",
+      "model": "boulder-suv",
+      "cond": 22
+    },
+    {
+      "at": 0.48,
+      "type": "drive",
+      "who": "rosa",
+      "to": "diner"
+    },
+    {
+      "at": 0.5,
+      "type": "say",
+      "who": "rosa",
+      "text": "I'll back the new garage. Anything to annoy George."
+    },
+    {
+      "at": 0.52,
+      "type": "sponsor",
+      "who": "rosa",
+      "coins": 40,
+      "text": "Rose's Diner pays you 40 coins for every race you win today. Win one for the pies!"
+    },
+    {
+      "at": 0.58,
+      "type": "chaos",
+      "name": "meteor",
+      "target": "gus"
+    },
+    {
+      "at": 0.6,
+      "type": "say",
+      "who": "gus",
+      "text": "MY LIMO!!"
+    },
+    {
+      "at": 0.62,
+      "type": "headline",
+      "head": "METEOR HITS BIG GEORGE'S LIMO",
+      "sub": "George: \"This is sabotage.\" Scientists: \"It is a meteor.\""
+    },
+    {
+      "at": 0.66,
+      "type": "drive",
+      "who": "clawd",
+      "to": "pizza"
+    },
+    {
+      "at": 0.68,
+      "type": "say",
+      "who": "clawd",
+      "text": "Vroom Inc. will disrupt parking. Investors welcome."
+    },
+    {
+      "at": 0.7,
+      "type": "drive",
+      "who": "ada",
+      "to": "park"
+    },
+    {
+      "at": 0.72,
+      "type": "say",
+      "who": "ada",
+      "text": "The map has an edge. I've seen it."
+    },
+    {
+      "at": 0.75,
+      "type": "rel",
+      "a": "hank",
+      "b": "betty",
+      "delta": 10
+    },
+    {
+      "at": 0.76,
+      "type": "say",
+      "who": "hank",
+      "text": "Betty, your bumper looks nice today."
+    },
+    {
+      "at": 0.78,
+      "type": "say",
+      "who": "betty",
+      "text": "Oh, Hank. Mind the gap, sweetie."
+    },
+    {
+      "at": 0.8,
+      "type": "drive",
+      "who": "mina",
+      "to": "track"
+    },
+    {
+      "at": 0.81,
+      "type": "drive",
+      "who": "rosa",
+      "to": "track"
+    },
+    {
+      "at": 0.83,
+      "type": "race",
+      "a": "mina",
+      "b": "rosa"
+    },
+    {
+      "at": 0.88,
+      "type": "headline",
+      "head": "WHO IS THE GHOST RACER?",
+      "sub": "Betty saw a car with no lights on the river road at 3 AM."
+    },
+    {
+      "at": 0.92,
+      "type": "mood",
+      "who": "gus",
+      "delta": -10,
+      "why": "meteor"
+    },
+    {
+      "at": 0.95,
+      "type": "say",
+      "who": "pip",
+      "text": "Tomorrow's front page writes itself."
+    }
   ]
 }

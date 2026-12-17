@@ -14,16 +14,19 @@ test('storyteller writes 100 valid, eventful days in a row', () => {
   const w = world();
   for (let d = 2; d <= 101; d++) {
     w.day = d;
-    w.pending = d % 2 ? [{ power: 'flood' }, { prayer: true, who: 'rosa', granted: d % 4 === 1 }] : [];
+    w.pending = d % 2 ? [{ chaos: 'meteor' }, { declined: 'challenge', who: 'mina' }] : [];
     const ev = storyDay(w);
-    assert.ok(ev.length >= 8 && ev.length <= 60, `day ${d}: ${ev.length} events`);
+    assert.ok(ev.length >= 15 && ev.length <= 60, `day ${d}: ${ev.length} events`);
     assert.equal(validate(ev, w).length, ev.length);
     assert.ok(ev.filter(e => e.type === 'headline').length >= 2, `day ${d} needs news`);
-    assert.ok(ev.filter(e => e.type === 'prayer').length <= 2);
-    if (d % 5 === 0) assert.ok(ev.some(e => e.type === 'elect'), `day ${d} is election day`);
+    assert.ok(ev.some(e => e.type === 'race'), `day ${d} needs a race`);
+    const cards = ev.filter(e => ['challenge', 'offer', 'sponsor'].includes(e.type));
+    assert.ok(cards.length <= 2 && cards.every((c, i) => i === 0 || c.at - cards[i - 1].at >= 0.2), `day ${d} cards`);
+    assert.ok(ev.filter(e => e.type === 'chaos').length <= 1);
+    if (d % 3 === 0) assert.ok(ev.some(e => e.type === 'grandprix'), `day ${d} is Grand Prix day`);
     ev.forEach(e => apply(w, e));
   }
-  assert.ok(w.inventions.length >= 5, 'inventions pile up');
+  assert.ok(w.inventions.includes('thunder-x'), 'the Thunder X gets invented');
   assert.ok(Object.keys(ARCS).every(id => w.arcs[id] === ARCS[id].chapters.length), `every arc finishes: ${JSON.stringify(w.arcs)}`);
   assert.ok(w.couples.length >= 1, 'somebody ends up together');
 });
@@ -31,12 +34,6 @@ test('storyteller writes 100 valid, eventful days in a row', () => {
 test('the same day replays the same way', () => {
   const a = world(), b = world(); a.day = b.day = 4;
   assert.deepEqual(storyDay(a), storyDay(b));
-});
-
-test('low faith makes the town doubt; high faith builds a statue of god', () => {
-  const heads = faith => { const w = world(); w.day = 5; w.faith = faith; return storyDay(w).filter(e => e.type === 'headline').map(e => e.head).join(' '); };
-  assert.match(heads(5), /CHURCH CLOSES|DOUBT GOD/);
-  assert.match(heads(90), /STATUE OF GOD/);
 });
 
 test('parseEvents takes JSON out of chatty replies', () => {
@@ -47,7 +44,7 @@ test('parseEvents takes JSON out of chatty replies', () => {
 const fakeClaude = (dir, body) => { const f = join(dir, 'claude'); writeFileSync(f, `#!/bin/sh\n${body}\n`); chmodSync(f, 0o755); return f; };
 const director = body => {
   const dir = mkdtempSync(join(tmpdir(), 'town-')); cpSync(stateDir, dir, { recursive: true });
-  writeFileSync(join(dir, 'pending.json'), JSON.stringify([{ power: 'lightning' }]));
+  writeFileSync(join(dir, 'pending.json'), JSON.stringify([{ declined: 'challenge', who: 'mina' }]));
   process.env.AGENT_TOWN_STATE = dir; process.env.CLAUDE_BIN = fakeClaude(dir, body);
   return { dir, out: run({ log: () => {} }) };
 };
@@ -58,7 +55,7 @@ test('director uses Claude\'s day when it is valid', async () => {
   const { dir, out } = director(`echo '${reply}'`);
   assert.equal(out.by, 'claude'); assert.equal(out.day, 2);
   const w = JSON.parse(readFileSync(join(dir, 'world.json')));
-  assert.equal(w.day, 2); assert.equal(w.mayor, 'mina', 'day 1 was applied before writing day 2');
+  assert.equal(w.day, 2); assert.ok(w.residents.find(c => c.id === 'gus').cond < 90, 'day 1 (meteor on George) was applied before writing day 2');
   assert.equal(JSON.parse(readFileSync(join(dir, 'events.json'))).events.length, 12);
 });
 

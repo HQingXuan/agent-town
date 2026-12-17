@@ -1,7 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { validate, apply } from '../src/engine.js';
+import { validate, apply, act, race, grandPrix, rng } from '../src/engine.js';
+import { CARS } from '../src/data/cars.js';
+import { ECO } from '../src/data/economy.js';
 
 const read = f => JSON.parse(readFileSync(new URL(`../state/${f}`, import.meta.url)));
 const world = () => read('world.json');
@@ -11,49 +13,80 @@ test('the shipped day is fully valid', () => {
   assert.equal(validate(events, world()).length, events.length);
 });
 
-test('drops unknown types, unknown citizens, long text and bad times', () => {
+test('nobody in town is human: every resident is a car from the catalog', () => {
+  for (const c of world().residents) assert.ok(CARS[c.model], `${c.id} drives ${c.model}`);
+});
+
+test('drops unknown types, unknown cars, long text, bad coins and bad times', () => {
   const ok = { at: .5, type: 'say', who: 'gus', text: 'hi' };
   const bad = [
     { at: .5, type: 'rm -rf', who: 'gus' },
     { at: .5, type: 'say', who: 'nobody', text: 'hi' },
     { at: .5, type: 'say', who: 'gus', text: 'x'.repeat(141) },
     { at: 2, type: 'say', who: 'gus', text: 'hi' },
-    { at: .5, type: 'move', who: 'gus', to: 'moon' },
-    { at: .5, type: 'power', name: 'nuke' },
-    { at: .5, type: 'invent', who: 'dex', id: '../../etc', spec: 'x' },
+    { at: .5, type: 'drive', who: 'gus', to: 'moon' },
+    { at: .5, type: 'chaos', name: 'nuke' },
+    { at: .5, type: 'challenge', who: 'mina', stake: -100, text: 'free money' },
+    { at: .5, type: 'junk', model: 'real-brand-car', cond: 10 },
+    { at: .5, type: 'race', a: 'gus', b: 'gus' },
+    { at: .5, type: 'toString' },
+    { at: .5, type: 'romance', a: 'rosa', b: 'mina', stage: 'couple' },
     null,
   ];
   assert.deepEqual(validate([...bad, ok], world()), [ok]);
   assert.deepEqual(validate('nope', world()), []);
 });
 
-test('romance is only between a man and a woman', () => {
-  const ev = [{ at: .1, type: 'romance', a: 'rosa', b: 'mina', stage: 'couple' }, { at: .2, type: 'romance', a: 'rosa', b: 'gus', stage: 'couple' }];
-  assert.deepEqual(validate(ev, world()).map(e => e.b), ['gus']);
+test('races: same seed, same winner; a supercar beats a kei car', () => {
+  const w = world(), [a, b] = w.residents;
+  assert.deepEqual(race(a, b, 77), race(a, b, 77));
+  const kei = { model: 'mochi-mini', cond: 100, up: {}, skill: .5 }, sup = { model: 'thunder-x', cond: 100, up: {}, skill: .5 };
+  for (let s = 0; s < 50; s++) assert.equal(race(sup, kei, s).winner, 'a');
+  const gp = grandPrix(w.residents.slice(0, 8), 3);
+  assert.equal(gp.rounds.length, 3); assert.ok(w.residents.some(c => c.id === gp.champion));
 });
 
-test('sorts by time and caps a day at 60 events', () => {
-  const evs = Array.from({ length: 70 }, (_, i) => ({ at: 1 - i / 100, type: 'say', who: 'rosa', text: 'pie' }));
-  const out = validate(evs, world());
-  assert.equal(out.length, 60);
-  assert.ok(out.every((e, i) => i === 0 || out[i - 1].at <= e.at));
+test('apply: races, chaos, junk, grand prix and romance change the world', () => {
+  const w = world(), C = id => w.residents.find(c => c.id === id);
+  apply(w, { at: .3, type: 'race', a: 'dex', b: 'gus' });
+  assert.equal(C('dex').wins + C('gus').wins, 1);
+  apply(w, { at: .5, type: 'chaos', name: 'meteor', target: 'gus' });
+  assert.ok(C('gus').cond <= 60);
+  apply(w, { at: .6, type: 'junk', model: 'iron-ox', cond: 20 });
+  assert.equal(w.junkyard.at(-1).model, 'iron-ox');
+  apply(w, { at: .9, type: 'grandprix', entrants: ['gus', 'rosa', 'mina', 'dex'] });
+  assert.ok(C(w.champion).trophies === 1);
+  apply(w, { type: 'romance', a: 'hank', b: 'betty', stage: 'couple' });
+  assert.deepEqual(w.couples[0].slice(0, 2), ['hank', 'betty']);
 });
 
-test('apply changes mood, friendship, place, inventions and mayor', () => {
-  const w = world(), C = id => w.citizens.find(c => c.id === id);
-  apply(w, { type: 'mood', who: 'gus', delta: -500 });
-  apply(w, { type: 'rel', a: 'rosa', b: 'mina', delta: -20 });
-  apply(w, { type: 'move', who: 'pip', to: 'bar' });
-  apply(w, { type: 'invent', who: 'dex', id: 'jetpack', spec: 'x' });
-  apply(w, { type: 'invent', who: 'dex', id: 'jetpack', spec: 'x' });
-  apply(w, { type: 'elect', who: 'mina' });
-  assert.equal(C('gus').mood, 0);
-  assert.equal(C('rosa').rel.mina, -60);
-  assert.equal(C('pip').location, 'bar');
-  assert.deepEqual(w.inventions, ['jetpack']);
-  assert.equal(w.mayor, 'mina');
-  assert.equal(C('mina').role, 'Mayor');
-  assert.equal(C('gus').role, 'Ex-mayor');
+test('player actions: buy, repair, upgrade, race, rescue, sell', () => {
+  const w = world(), p = w.player; p.coins = 5000; p.level = 5;
+  assert.ok(act(w, { type: 'buy', model: 'boulder-suv' }).ok);
+  assert.equal(act(w, { type: 'buy', model: 'thunder-x' }).ok, false, 'locked until invented');
+  const car = w.garage[1];
+  const rep = act(w, { type: 'repair', car: car.id });
+  assert.equal(rep.result.cost, ECO.repair({ ...car, cond: 34 })); assert.equal(car.cond, 100);
+  assert.ok(act(w, { type: 'upgrade', car: car.id, part: 'turbo' }).ok); assert.equal(car.up.turbo, 1);
+  const r = act(w, { type: 'race', car: car.id, rival: 'pip' }, 9);
+  assert.ok(r.ok && typeof r.result.won === 'boolean');
+  assert.ok(act(w, { type: 'rescue' }, 3).ok);
+  assert.ok(act(w, { type: 'sell', car: car.id }).ok);
+  assert.equal(act(w, { type: 'fly' }).ok, false);
+});
+
+test('10,000 random actions never break the economy', () => {
+  const w = world(), r = rng(5), pick = a => a[Math.floor(r() * a.length)];
+  const types = ['dispatch', 'job', 'repair', 'upgrade', 'buy', 'sell', 'rescue', 'paint', 'slot', 'fill', 'race'];
+  for (let i = 0; i < 10000; i++) {
+    const car = pick(w.garage);
+    act(w, { type: pick(types), car: car && car.id, part: pick(['engine', 'turbo', 'tires', 'weight', 'nitro']), model: pick(Object.keys(CARS)), rival: pick(w.residents).id, tier: 1 + (i % 3), paint: '#123456' }, i);
+    if (i % 7 === 0) w.player.fuel = Math.min(ECO.fuelMax, w.player.fuel + 1);
+    assert.ok(w.player.coins >= 0 && Number.isFinite(w.player.coins));
+    assert.ok(w.player.fuel >= 0 && w.player.fuel <= ECO.fuelMax);
+    assert.ok(w.garage.length >= 1 && w.garage.length <= w.player.slots);
+    assert.ok(w.garage.every(c => c.cond >= 0 && c.cond <= 100 && Object.values(c.up).every(v => v <= ECO.upMax)));
+  }
 });
 
 test('replaying the same day gives the same world', () => {

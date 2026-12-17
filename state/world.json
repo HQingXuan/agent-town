@@ -1,256 +1,414 @@
 {
   "day": 1,
-  "hour": 7,
-  "mayor": "gus",
-  "faith": 50,
-  "inventions": [],
-  "places": [
-    "diner",
-    "hall",
-    "news",
-    "bar",
-    "church",
-    "apart",
-    "house",
-    "inc",
-    "lab",
-    "park",
-    "market"
+  "player": {
+    "coins": 300,
+    "xp": 0,
+    "level": 1,
+    "fuel": 10,
+    "rep": 10,
+    "trophies": 0,
+    "slots": 4,
+    "sponsor": 0
+  },
+  "garage": [
+    {
+      "id": "p1",
+      "model": "mochi-mini",
+      "paint": "#e74c3c",
+      "cond": 82,
+      "up": {
+        "engine": 0,
+        "turbo": 0,
+        "tires": 0,
+        "weight": 0
+      },
+      "wins": 0
+    },
+    {
+      "id": "p2",
+      "model": "rusty-pickup",
+      "paint": "#c46b2d",
+      "cond": 34,
+      "up": {
+        "engine": 0,
+        "turbo": 0,
+        "tires": 0,
+        "weight": 0
+      },
+      "wins": 0
+    }
   ],
-  "citizens": [
+  "residents": [
     {
       "id": "gus",
       "name": "George",
-      "role": "Mayor",
+      "gender": "m",
+      "model": "big-limo",
+      "paint": "#262a35",
+      "tag": "#e67e22",
+      "cond": 90,
+      "up": {
+        "engine": 2,
+        "turbo": 1,
+        "tires": 0,
+        "weight": 0
+      },
+      "skill": 0.6,
+      "tier": 2,
       "mood": 70,
-      "location": "hall",
+      "home": "hall",
+      "role": "Mayor. A long black limo with a gold hood ornament.",
+      "goal": "Win the Grand Prix again, so he keeps running the town",
+      "secret": "Has a hidden nitro tank in his trunk",
       "rel": {
         "rosa": 40,
-        "mina": -40,
-        "dex": 20,
-        "pip": -10,
-        "clawd": 10
+        "dex": 10,
+        "mina": -30
       },
-      "body": "#e67e22",
-      "hair": "#555",
-      "skin": "#f1c27d",
-      "acc": "tophat",
-      "work": "hall",
-      "home": "apart",
-      "goal": "Stay mayor forever. Get a bigger statue.",
-      "secret": "rigged the Founding Election by 3 votes and paid Jake in pie",
       "lines": [
-        "Vote George. Or else.",
-        "Who painted my statue pink?",
-        "Big George would never.",
-        "Four more years! …What do you mean, funeral?",
-        "I won by 3 votes. Fair and square. Mostly square."
+        "Nobody passes George.",
+        "My fuel is perfectly normal fuel.",
+        "Win the Grand Prix, run the town."
       ],
-      "crush": "rosa",
-      "gender": "m"
+      "location": "hall",
+      "wins": 0,
+      "losses": 0,
+      "trophies": 0
     },
     {
       "id": "rosa",
       "name": "Rose",
-      "role": "Baker",
-      "mood": 70,
+      "gender": "f",
+      "model": "pie-truck",
+      "paint": "#ff8fb1",
+      "tag": "#e84a7f",
+      "cond": 75,
+      "up": {
+        "engine": 1,
+        "turbo": 0,
+        "tires": 0,
+        "weight": 0
+      },
+      "skill": 0.5,
+      "tier": 1,
+      "mood": 65,
+      "home": "diner",
+      "role": "Pink pie truck. Runs Rose's Diner.",
+      "goal": "Beat George, just once",
+      "secret": "Torched the old bakery for the insurance money that bought her engine",
+      "rel": {
+        "gus": 40,
+        "mina": -20
+      },
+      "lines": [
+        "Pie delivery! Out of my lane!",
+        "One day I beat George.",
+        "Nice paint. Shame if it got flour on it."
+      ],
       "location": "diner",
-      "rel": {
-        "gus": 50,
-        "mina": -40,
-        "lou": 10
-      },
-      "body": "#c0392b",
-      "hair": "#2b1a10",
-      "skin": "#e0ac69",
-      "acc": "apron",
-      "work": "diner",
-      "home": "apart",
-      "goal": "Win the Pie Contest and prove the recipe is hers",
-      "secret": "burned down the old bakery to destroy the rigged ballots and protect George",
-      "lines": [
-        "Fresh pie! The recipe is MINE.",
-        "Something smells burnt… again.",
-        "Don't look at me like that, Kevin.",
-        "Lisa is a thief. A very annoying thief.",
-        "This pie is named Gerald. Be nice to Gerald."
-      ],
-      "crush": "gus",
-      "gender": "f"
-    },
-    {
-      "id": "ada",
-      "name": "Dr. Emily",
-      "role": "Scientist",
-      "mood": 70,
-      "location": "lab",
-      "rel": {
-        "lou": 40,
-        "dex": 10
-      },
-      "body": "#ecf0f1",
-      "hair": "#b03a2e",
-      "skin": "#ffdbac",
-      "acc": "coat",
-      "tag": "#7f8c8d",
-      "work": "lab",
-      "home": "house",
-      "goal": "Prove the world is a simulation",
-      "secret": "found a note at the edge of the map that says TODO: add more town",
-      "lines": [
-        "Why do the clouds repeat?",
-        "I measured a pixel today.",
-        "Hi, Camera.",
-        "The map ends at the river. Why?",
-        "Tom thinks the sky is art. The sky is a texture."
-      ],
-      "crush": "lou",
-      "gender": "f"
-    },
-    {
-      "id": "pip",
-      "name": "Sarah",
-      "role": "Reporter",
-      "mood": 70,
-      "location": "news",
-      "rel": {
-        "dex": 50,
-        "clawd": -30,
-        "gus": -10
-      },
-      "body": "#f1c40f",
-      "hair": "#6d4c41",
-      "skin": "#c68642",
-      "acc": "press",
-      "tag": "#b7950b",
-      "work": "news",
-      "home": "apart",
-      "goal": "Win the Pulitzer (it was made up by Sarah)",
-      "secret": "writes every letter to the Dear Byte love column, and 41 unsent love letters to Jake",
-      "lines": [
-        "Any scandals? Anyone?",
-        "Quote me: \"chaos\".",
-        "Off the record? Nothing is off the record.",
-        "Has anyone seen Jake? For a story. Professionally."
-      ],
-      "crush": "dex",
-      "gender": "f"
-    },
-    {
-      "id": "clawd",
-      "name": "Mike",
-      "role": "CEO, Agents Inc.",
-      "mood": 70,
-      "location": "inc",
-      "rel": {
-        "mina": 50,
-        "pip": -20,
-        "dex": 10
-      },
-      "body": "#d97757",
-      "hair": "#222",
-      "skin": "#ffdbac",
-      "acc": "tie",
-      "work": "inc",
-      "home": "house",
-      "goal": "IPO by Friday. Every Friday.",
-      "secret": "is secretly a script Jake wrote to run standups, who promoted himself",
-      "lines": [
-        "We're disrupting bread.",
-        "Synergy!",
-        "Jake, ship it by lunch.",
-        "Lisa, have you considered: us?",
-        "What is code, really?"
-      ],
-      "crush": "mina",
-      "gender": "m"
-    },
-    {
-      "id": "dex",
-      "name": "Jake",
-      "role": "Engineer, Agents Inc.",
-      "mood": 70,
-      "location": "inc",
-      "rel": {
-        "ada": 40,
-        "pip": 10,
-        "clawd": -30,
-        "gus": -20
-      },
-      "body": "#10a37f",
-      "hair": "#111",
-      "skin": "#8d5524",
-      "acc": "",
-      "work": "inc",
-      "home": "apart",
-      "goal": "Ship without meetings, then quit",
-      "secret": "wrote the voting machine's 3-vote bug on purpose, for pie",
-      "lines": [
-        "No meetings.",
-        "It works on my machine.",
-        "Who touched prod?!",
-        "Emily would understand this regex.",
-        "Why does Sarah keep smiling at me?"
-      ],
-      "crush": "ada",
-      "gender": "m"
-    },
-    {
-      "id": "lou",
-      "name": "Father Tom",
-      "role": "Priest",
-      "mood": 70,
-      "location": "church",
-      "rel": {
-        "ada": 40,
-        "gus": 0
-      },
-      "body": "#26262e",
-      "hair": "#cfcfcf",
-      "skin": "#f1c27d",
-      "acc": "collar",
-      "tag": "#555",
-      "work": "church",
-      "home": "house",
-      "goal": "Fill the pews. Get one sign.",
-      "secret": "stopped believing anyone was watching during the Long Monday",
-      "lines": [
-        "Is anyone up there?",
-        "Sunday service. Free pie.",
-        "That was… a sign? Was that a sign?",
-        "Emily says prayer is a feature request."
-      ],
-      "crush": "ada",
-      "gender": "m"
+      "wins": 0,
+      "losses": 0,
+      "trophies": 0
     },
     {
       "id": "mina",
       "name": "Lisa",
-      "role": "Bartender",
-      "mood": 70,
-      "location": "bar",
-      "rel": {
-        "rosa": -30,
-        "gus": -50,
-        "clawd": 10
+      "gender": "f",
+      "model": "comet-gt",
+      "paint": "#8e44ad",
+      "tag": "#8e44ad",
+      "cond": 95,
+      "up": {
+        "engine": 2,
+        "turbo": 1,
+        "tires": 2,
+        "weight": 0
       },
-      "body": "#8e44ad",
-      "hair": "#f39c12",
-      "skin": "#e0ac69",
-      "acc": "",
-      "work": "bar",
-      "home": "apart",
-      "goal": "Become mayor. Win back Grandma Lu's recipe.",
-      "secret": "stole Rose's pie recipe, and saw Rose on the bridge the night of the fire",
+      "skill": 0.8,
+      "tier": 3,
+      "mood": 60,
+      "home": "track",
+      "role": "Purple sports coupe. Street-racing queen.",
+      "goal": "Take the town from George",
+      "secret": "Races the river road at 3 AM with her lights off",
+      "rel": {
+        "gus": -30,
+        "rosa": -20,
+        "dex": 30
+      },
       "lines": [
-        "Drinks on me if you vote Lisa!",
-        "George has secrets.",
-        "Last call. For your career, George.",
-        "Mike keeps sending flowers. Coded flowers."
+        "Headlights are for cowards.",
+        "Race me. I dare you.",
+        "I own the night."
       ],
-      "gender": "f"
+      "location": "track",
+      "wins": 0,
+      "losses": 0,
+      "trophies": 0
+    },
+    {
+      "id": "dex",
+      "name": "Jake",
+      "gender": "m",
+      "model": "bumble-hatch",
+      "paint": "#27ae60",
+      "tag": "#10a37f",
+      "cond": 88,
+      "up": {
+        "engine": 3,
+        "turbo": 2,
+        "tires": 1,
+        "weight": 0
+      },
+      "skill": 0.7,
+      "tier": 2,
+      "mood": 55,
+      "home": "parts",
+      "role": "Green hatchback tuner. Lives at the Parts shop.",
+      "goal": "Build the fastest car alive",
+      "secret": "He built George's nitro tank",
+      "rel": {
+        "gus": 10,
+        "mina": 30
+      },
+      "lines": [
+        "It works on my engine.",
+        "I can bolt nitro to anything.",
+        "Who touched my wrench?"
+      ],
+      "location": "parts",
+      "wins": 0,
+      "losses": 0,
+      "trophies": 0
+    },
+    {
+      "id": "ada",
+      "name": "Dr. Emily",
+      "gender": "f",
+      "model": "thunder-x",
+      "paint": "#ecf0f1",
+      "tag": "#2e86de",
+      "cond": 70,
+      "up": {
+        "engine": 0,
+        "turbo": 0,
+        "tires": 0,
+        "weight": 0
+      },
+      "skill": 0.6,
+      "tier": 3,
+      "mood": 50,
+      "home": "park",
+      "role": "White prototype supercar. Scientist.",
+      "goal": "Prove the town is a simulation",
+      "secret": "Her top speed breaks physics",
+      "rel": {
+        "pip": 10
+      },
+      "lines": [
+        "The speed of light is a suggestion.",
+        "For science!",
+        "The map has an edge. I've seen it."
+      ],
+      "location": "park",
+      "wins": 0,
+      "losses": 0,
+      "trophies": 0
+    },
+    {
+      "id": "clawd",
+      "name": "Mike",
+      "gender": "m",
+      "model": "tofu-van",
+      "paint": "#f5f6fa",
+      "tag": "#d35400",
+      "cond": 80,
+      "up": {
+        "engine": 1,
+        "turbo": 0,
+        "tires": 0,
+        "weight": 0
+      },
+      "skill": 0.4,
+      "tier": 1,
+      "mood": 75,
+      "home": "pizza",
+      "role": "White delivery van. Startup founder.",
+      "goal": "Take Vroom Inc. public",
+      "secret": "His autopilot makes every decision",
+      "rel": {
+        "ada": 5
+      },
+      "lines": [
+        "We're disrupting parking.",
+        "Synergy, but on wheels.",
+        "Our valuation is very big."
+      ],
+      "location": "pizza",
+      "wins": 0,
+      "losses": 0,
+      "trophies": 0
+    },
+    {
+      "id": "pip",
+      "name": "Sarah",
+      "gender": "f",
+      "model": "mochi-mini",
+      "paint": "#f1c40f",
+      "tag": "#c0392b",
+      "cond": 85,
+      "up": {
+        "engine": 0,
+        "turbo": 0,
+        "tires": 0,
+        "weight": 0
+      },
+      "skill": 0.5,
+      "tier": 1,
+      "mood": 70,
+      "home": "news",
+      "role": "Tiny yellow kei car. Runs Pit Stop Press.",
+      "goal": "A scandal on every front page",
+      "secret": "Bets on the races she reports",
+      "rel": {
+        "gus": -10
+      },
+      "lines": [
+        "Any comment for the Press?",
+        "Scoop! Scoop! SCOOP!",
+        "Off the record? Nothing is off the record."
+      ],
+      "location": "news",
+      "wins": 0,
+      "losses": 0,
+      "trophies": 0
+    },
+    {
+      "id": "lou",
+      "name": "Tom",
+      "gender": "m",
+      "model": "big-limo",
+      "paint": "#1b1b1b",
+      "tag": "#7f8c8d",
+      "cond": 55,
+      "up": {
+        "engine": 0,
+        "turbo": 0,
+        "tires": 0,
+        "weight": 0
+      },
+      "skill": 0.3,
+      "tier": 1,
+      "mood": 60,
+      "home": "junkyard",
+      "role": "Old black hearse. Keeps the junkyard.",
+      "goal": "Give every wreck a second life",
+      "secret": "Sells junkyard parts at night",
+      "rel": {
+        "rosa": 20
+      },
+      "lines": [
+        "Every wreck deserves a second life.",
+        "Rest in pieces.",
+        "I hear rust whispering."
+      ],
+      "location": "junkyard",
+      "wins": 0,
+      "losses": 0,
+      "trophies": 0
+    },
+    {
+      "id": "hank",
+      "name": "Hank",
+      "gender": "m",
+      "model": "iron-ox",
+      "paint": "#c0392b",
+      "tag": "#c0392b",
+      "cond": 80,
+      "up": {
+        "engine": 1,
+        "turbo": 0,
+        "tires": 0,
+        "weight": 0
+      },
+      "skill": 0.5,
+      "tier": 2,
+      "mood": 65,
+      "home": "gas",
+      "role": "Huge red semi truck. Hauls everything.",
+      "goal": "Prove big rigs can race",
+      "secret": "Is scared of the drag strip lights",
+      "rel": {
+        "betty": 20
+      },
+      "lines": [
+        "HONK HONK.",
+        "Big load coming through!",
+        "Eighteen wheels, zero regrets."
+      ],
+      "location": "gas",
+      "wins": 0,
+      "losses": 0,
+      "trophies": 0
+    },
+    {
+      "id": "betty",
+      "name": "Betty",
+      "gender": "f",
+      "model": "lumbus",
+      "paint": "#f39c12",
+      "tag": "#e67e22",
+      "cond": 75,
+      "up": {
+        "engine": 0,
+        "turbo": 0,
+        "tires": 0,
+        "weight": 0
+      },
+      "skill": 0.4,
+      "tier": 1,
+      "mood": 80,
+      "home": "hall",
+      "role": "Orange city bus. Knows every gossip in town.",
+      "goal": "Get a bus lane on the drag strip",
+      "secret": "Skips stops to watch the races",
+      "rel": {
+        "pip": 30,
+        "hank": 15
+      },
+      "lines": [
+        "Next stop: DRAMA.",
+        "Mind the gap, sweetie.",
+        "I hear EVERYTHING on my route."
+      ],
+      "location": "hall",
+      "wins": 0,
+      "losses": 0,
+      "trophies": 0
     }
   ],
+  "places": [
+    "garage",
+    "showroom",
+    "parts",
+    "gas",
+    "junkyard",
+    "diner",
+    "news",
+    "hall",
+    "track",
+    "park",
+    "pizza"
+  ],
+  "junkyard": [
+    {
+      "model": "rusty-pickup",
+      "cond": 18
+    }
+  ],
+  "champion": "gus",
+  "inventions": [],
   "couples": [],
-  "arcs": {}
+  "arcs": {},
+  "pending": []
 }
