@@ -49,6 +49,7 @@ The browser picks up the Director's day at the next day change.
 | `docs/high-level-design.html` | Parts and how they connect |
 | `docs/low-level-design.html` | Data, prompts, events, commands |
 | `docs/decisions.md` | Decision log |
+| `docs/art-brief.md` | Art brief for the pixel-art redesign |
 | `tests/` | Engine tests, plus a headless smoke run of 400 simulated seconds |
 
 ## Test
