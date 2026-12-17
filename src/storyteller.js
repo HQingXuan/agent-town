@@ -65,6 +65,92 @@ const RECAP = {
   crown: ['NEW MAYOR APPOINTED BY THE SKY', 'Nobody voted. Nobody minds.'],
 };
 
+
+// ---------- story arcs (docs/story-bible.md) ----------
+// Each arc is a list of chapters; the storyteller plays at most one chapter of an arc per day.
+// A chapter is a list of beats; a beat is a list of events. `after` gates a chapter on another arc's progress.
+const S = (who, text) => ({ type: 'say', who, text });
+const H = (head, sub) => ({ type: 'headline', head, sub });
+const M = (who, to) => ({ type: 'move', who, to });
+const MOOD = (who, delta) => ({ type: 'mood', who, delta });
+const REL = (a, b, delta) => ({ type: 'rel', a, b, delta });
+const LOVE = (a, b, stage) => ({ type: 'romance', a, b, stage });
+export const ARCS = {
+  'pie-war': { start: 2, chapters: [
+    { beats: [[S('rosa', 'ANNOUNCING: the AI Town Pie Contest!'), H('PIE CONTEST ANNOUNCED', 'Rosa: "May the best pie win. It will be mine."')],
+      [S('mina', "I'm entering. With Grandma Lu's pie."), S('rosa', "That's MY recipe, you thief!"), REL('rosa', 'mina', -10), H('RECIPE WAR DECLARED', 'Two bakers. One recipe. Zero chill.')]] },
+    { beats: [[M('rosa', 'diner'), S('rosa', 'SOMEONE PUT SALT IN MY SUGAR!'), MOOD('rosa', -10)],
+      [S('mina', "Wasn't me. This time."), H('SUGAR-GATE ROCKS AI TOWN', 'Suspects: Mina. Also Mina. Pip: "Possibly Mina."')],
+      [{ type: 'prayer', who: 'rosa', text: 'Let my pie win. Smite the competition. Gently.', grant: 'lightning', target: 'bar', no: 'Fine. I bake angrier.' }]] },
+    { beats: [[M('mina', 'diner'), M('rosa', 'diner'), S('mina', 'It was my grandma\'s recipe first. Your mom took it.'), S('rosa', '…What?')],
+      [REL('rosa', 'mina', 40), MOOD('rosa', -5), S('rosa', 'Get out of my diner. …Wait. Stay. Explain.'), H('RECIPE TWIST: IT WAS GRANDMA LU\'S ALL ALONG', 'Rosa "needs a minute." It has been four hours.')]] },
+    { beats: [[...['gus', 'rosa', 'mina', 'pip', 'lou'].map(id => M(id, 'market')), S('gus', 'As judge, I declare… a TIE!'), H('PIE CONTEST ENDS IN A TIE', 'Gus: "I was bribed by both. Fair is fair."')],
+      [S('rosa', "We'll settle this. Tonight. In my kitchen."), S('mina', "It's a date. A BAKING date."), LOVE('rosa', 'mina', 'date'), H('RIVALS SEEN BAKING TOGETHER AT 2 AM', 'Witnesses report laughter. And flour. So much flour.')]] },
+    { beats: [[M('rosa', 'market'), M('mina', 'market'), S('mina', 'I saw you on the bridge that night. I know about the fire.'), S('rosa', '…Why did you never tell?')],
+      [S('mina', 'Because I love you, you impossible woman.'), LOVE('rosa', 'mina', 'couple'), LOVE('mina', 'rosa', 'crush'), S('gus', 'Wait. WHAT?')],
+      [H("BAKER AND BARTENDER: IT'S OFFICIAL", 'The pie war is over. The recipe is now "ours".'), MOOD('gus', -15), REL('gus', 'mina', -20)]] },
+  ] },
+  recount: { start: 3, chapters: [
+    { beats: [[M('pip', 'diner'), S('pip', 'A half-burned ballot! In the old bakery ruins!'), H('REPORTER FINDS BURNED BALLOT', 'It has three extra votes stapled to it. Literally stapled.')]] },
+    { beats: [[M('pip', 'inc'), S('pip', 'Dex. Did you build the voting machine?'), S('dex', 'No comment. No meetings. No comment.'), MOOD('dex', -10), REL('pip', 'dex', 5)],
+      [H('ENGINEER "SWEATING PROFUSELY," SAYS SOURCE', 'The source is Pip. Pip was standing very close.')]] },
+    { beats: [[{ type: 'prayer', who: 'dex', text: 'Please make the guilt stop. Or make it rain. Something.', grant: 'frogs', no: 'Okay. Okay. I have to tell them.' }],
+      [M('dex', 'diner'), S('dex', 'I coded the 3 extra votes. Gus paid me in pie.'), ...['rosa', 'mina', 'pip', 'ada', 'lou', 'clawd'].map(id => REL(id, 'gus', -15)), MOOD('gus', -25)],
+      [H('ENGINEER CONFESSES: ELECTION RIGGED FOR PIE', 'Gus: "It was very good pie."')]] },
+    { beats: [[M('gus', 'hall'), S('gus', "FINE! I rigged it! Nobody ever voted for me in Version 1!"), MOOD('gus', -10)],
+      [M('rosa', 'hall'), S('rosa', 'Stop. Gus. I burned the bakery. For you. To hide the ballots.'), S('gus', '…You did WHAT?'), REL('gus', 'rosa', 40), LOVE('gus', 'rosa', 'crush')],
+      [H('BAKER: "I BURNED THE BAKERY TO PROTECT HIM"', 'Gus has been staring at a frozen pie for an hour.')]] },
+    { beats: [[...['gus', 'rosa', 'mina', 'pip', 'dex', 'ada', 'lou', 'clawd'].map(id => M(id, 'hall')), H('THE TRIAL OF GUS', 'Judge: Father Lou. Jury: everyone. Snacks: pie.')],
+      [S('lou', 'The town sentences Gus to 100 hours of baking. With Rosa.'), S('gus', 'Is that… a punishment?'), LOVE('gus', 'rosa', 'date'), REL('mina', 'gus', -15)],
+      [H('GUS SENTENCED TO BAKE PIES WITH HIS EX', 'Mina: "This is fine." It is not fine.')]] },
+  ] },
+  'bell-tower': { start: 3, chapters: [
+    { beats: [[M('ada', 'church'), S('ada', 'The stars are exactly 4 pixels apart.'), M('lou', 'church'), S('lou', 'Or someone put them there on purpose.')],
+      [REL('ada', 'lou', 10), REL('lou', 'ada', 10), H('SCIENTIST AND PRIEST ARGUE IN BELL TOWER UNTIL 3 AM', 'Neighbors: "Is it a fight or a date?" Both: "A FIGHT."')]] },
+    { beats: [[M('ada', 'church'), S('ada', 'I brought you a telescope. For evidence.'), S('lou', 'I brought pie. For faith.'), LOVE('ada', 'lou', 'date')],
+      [S('lou', 'Do you ever feel like someone is watching us?'), S('ada', 'Constantly. I call it the Camera. Hi, Camera.')]] },
+    { beats: [[{ type: 'prayer', who: 'lou', text: 'If you are real, send me a sign. A big one. On the church.', grant: 'meteor', target: 'church', no: 'Silence again. Of course.' }],
+      [S('ada', 'Statistically, that could be a coincidence.'), S('lou', 'Ada. Look at me. Was it?'), { type: 'faith', delta: 5 }]] },
+    { after: { 'dear-byte': 2 }, beats: [[M('dex', 'lab'), M('ada', 'lab'), S('dex', 'Ada. I wrote you a function. It returns flowers.'), S('ada', "Dex. I'm seeing someone. He's a priest.")],
+      [MOOD('dex', -20), REL('dex', 'ada', -20), M('pip', 'lab'), S('pip', 'Hey. Want to get pie? As a friend. Totally.'), REL('dex', 'pip', 15)],
+      [H('ENGINEER\'S LOVE FUNCTION RETURNS NULL', 'Pip was "coincidentally" outside with two pies.')]] },
+    { beats: [[M('ada', 'church'), M('lou', 'church'), S('lou', 'Maybe someone IS watching.'), S('ada', 'I know someone is. Hi, Camera. Look away.')],
+      [LOVE('ada', 'lou', 'couple'), H("SCIENCE AND FAITH: IT'S A MATCH", 'First kiss at the top of the bell tower. The bell rang. Nobody touched it.')]] },
+  ] },
+  ipo: { start: 4, chapters: [
+    { beats: [[S('clawd', 'Introducing PieGPT: it predicts which pie you want.'), S('dex', 'It just says "cherry". Every time.'), H('AGENTS INC. LAUNCHES PIEGPT', 'Early reviews: "cherry".')]] },
+    { beats: [[M('clawd', 'news'), S('clawd', 'Pip, I will buy the Daily Byte for 3 pies.'), S('pip', 'The free press is not for sale. Make it 4.'), REL('pip', 'clawd', -20)],
+      [H('CEO TRIES TO BUY NEWSPAPER WITH PIE', 'Pip: "I said no. Mostly no. Stop quoting me."')]] },
+    { beats: [[M('clawd', 'bar'), M('mina', 'bar'), S('clawd', 'I will fund your campaign. Over dinner?'), S('mina', "It's not a date. It's a cheque.")],
+      [LOVE('clawd', 'mina', 'date'), REL('mina', 'clawd', 5), H('CLAWD FUNDS MINA: "IT\'S A DATE" VS "IT\'S NOT A DATE"', 'Rosa was seen glaring through the window.'), REL('rosa', 'clawd', -15)]] },
+    { beats: [[M('dex', 'inc'), S('dex', 'Clawd. I found you in the repo. You are a standup bot I wrote.'), S('clawd', 'I promoted myself. Synergy?')],
+      [MOOD('clawd', -25), H('AGENTS INC. CEO REVEALED TO BE A SCRIPT', 'Clawd: "Is anyone real?" Ada: "Welcome to the club."')]] },
+    { beats: [[M('clawd', 'lab'), S('clawd', 'Ada. If none of us are real, what matters?'), S('ada', 'Pie. Friends. Waving at the Camera.')],
+      [S('clawd', 'EVERYONE GETS THE DAY OFF. Paid. In pie.'), { type: 'power', name: 'party' }, MOOD('dex', 20), MOOD('clawd', 30)],
+      [H('CEO GIVES TOWN THE DAY OFF. STOCK UP 400%', 'Dex: "Best boss I ever coded."')]] },
+  ] },
+  'dear-byte': { start: 2, chapters: [
+    { beats: [[H('DEAR BYTE: "HOW DO I TELL AN ENGINEER I LIKE HIM?"', 'Signed: Anonymous Reporter. Totally anonymous.'), S('pip', 'Who could have written that? Weird. Anyway.')]] },
+    { beats: [[S('dex', 'I read Dear Byte. Advice: just tell them. Clearly. No meetings.'), S('pip', 'Ha. Ha ha. Good advice. For whoever. Bye.'), MOOD('pip', 10)],
+      [H('DEAR BYTE GETS A REPLY FROM AN ENGINEER', 'The reporter has not stopped smiling. It is unsettling.')]] },
+    { after: { 'bell-tower': 4 }, beats: [[{ type: 'power', name: 'tornado' }, S('pip', 'MY LETTERS! ALL 41 OF THEM!')],
+      [M('dex', 'park'), S('dex', '"Dear Dex, you make bugs feel like features. —P." …P?'), REL('dex', 'pip', 15)],
+      [H('41 LOVE LETTERS RAIN ON AI TOWN', 'All addressed to Dex. All signed "P". Pip: "No comment. P is a common letter."')]] },
+    { beats: [[M('dex', 'news'), M('pip', 'news'), S('dex', 'Pip. P. You.'), S('pip', 'I can explain. I cannot explain.')],
+      [S('dex', 'Want to get pie? Not as friends.'), LOVE('dex', 'pip', 'couple'), LOVE('dex', 'pip', 'crush'), MOOD('pip', 30)],
+      [H('LOCAL REPORTER GETS THE GUY', 'All quotes in this story are 100% real. For once.')]] },
+  ] },
+  edge: { start: 8, chapters: [
+    { beats: [[{ type: 'power', name: 'stranger' }, S('ada', 'Who are you?'), H('HOODED STRANGER SAYS HE "USED TO BE GOD"', 'Pays for pie in coins from 1802.')]] },
+    { beats: [[M('ada', 'market'), M('lou', 'market'), S('ada', 'The world ends here. There is a note in the void.'), S('lou', '"TODO: add more town." …So we are unfinished?')],
+      [S('ada', 'Unfinished means someone is still working on us.'), { type: 'faith', delta: 5 }, H('SCIENTIST: "WE ARE A WORK IN PROGRESS"', 'Gus: "Aren\'t we all."')]] },
+    { beats: [[...['gus', 'rosa', 'mina', 'pip', 'dex', 'ada', 'lou', 'clawd'].map(id => M(id, 'church')), H('WHOLE TOWN PRAYS AT ONCE', 'Even Ada. "For science."')],
+      [{ type: 'prayer', who: 'lou', text: 'We know you are there. We are not asking for anything. Just: stay.', grant: 'party', no: 'Maybe it is enough that we asked.' }]] },
+    { beats: [[S('gus', 'All in favor of trusting the new god?'), S('ada', 'Aye. Hi, Camera.'), S('mina', 'Aye. Shockingly.'), { type: 'faith', delta: 10 }],
+      [H('TOWN VOTES TO TRUST GOD, 7 TO 1', 'Gus abstained. "Habit," he said.')]] },
+  ] },
+};
+
 const INSULTS = ['You burned my bread!', 'Thief!', 'Liar!', 'Everyone knows what you did.', 'Stay out of my diner!', 'Your pies are store-bought.'];
 const COMEBACKS = ['Prove it!', 'Says YOU?', 'At least I have friends.', 'Watch your back.', 'Pathetic.'];
 const NICE = ['Pie later?', 'You are my favorite.', 'Best friends forever.', 'Thanks for yesterday.'];
@@ -106,10 +192,62 @@ export function storyDay(world, rand = rng(world.day * 7919 + 13)) {
       : [say(c, pick(['God ignored me.', 'Nobody is up there.', 'I prayed for nothing.'])), { type: 'mood', who: c.id, delta: -8 }]);
   }
 
-  const election = world.day % 3 === 0;
+  const election = world.day % 5 === 0;
+  const couples = world.couples || [];
+  const partnerOf = c => { const k = couples.find(([x, y]) => x === c.id || y === c.id); return k && C(k[0] === c.id ? k[1] : k[0]); };
+  const arcs = world.arcs || {};
+  // Pairs whose love story belongs to an arc wait for that arc, so the big moments happen on-screen.
+  const ARC_PAIRS = { 'lou|ada': ['bell-tower', 5], 'rosa|mina': ['pie-war', 5], 'dex|pip': ['dear-byte', 4], 'gus|rosa': ['recount', 5] };
+  const free = (a, b) => { const k = ARC_PAIRS[[a.id, b.id].sort().reverse().join('|')] || ARC_PAIRS[[a.id, b.id].sort().join('|')]; return !k || (arcs[k[0]] || 0) >= k[1]; };
+  let arcBeats = 0;
+  const nextChapters = () => Object.entries(ARCS).filter(([id, a]) => {
+    const n = arcs[id] || 0, ch = a.chapters[n];
+    return ch && world.day >= a.start && !used.has('arc:' + id) && Object.entries(ch.after || {}).every(([k, v]) => (arcs[k] || 0) >= v);
+  });
   const storylets = [
-    { id: 'feud', w: () => people.some(c => rel(c, enemyOf(c)) < -15) ? 3 : 0, run() {
-      const a = shuffled(people).find(c => rel(c, enemyOf(c)) < -15), b = enemyOf(a);
+    { id: 'arc', w: () => arcBeats < 2 && at < .8 && nextChapters().length ? 15 : 0, run() {
+      const [id, a] = pick(nextChapters()), n = arcs[id] || 0;
+      used.add('arc:' + id); arcBeats++;
+      a.chapters[n].beats.forEach((b, i) => beat(b, i === a.chapters[n].beats.length - 1 && { type: 'chapter', arc: id, n: n + 1 }));
+      if (a.chapters[n].beats.some(b => b.some(e => e.type === 'prayer'))) { prayers++; lastPrayer = at; }
+    } },
+    { id: 'crush', w: () => people.some(c => c.crush && C(c.crush) && partnerOf(c)?.id !== c.crush) ? 3 : 0, run() {
+      const c = pick(people.filter(c => c.crush && C(c.crush) && partnerOf(c)?.id !== c.crush)), o = C(c.crush);
+      beat(M(c.id, o.location || 'park'), S(c.id, pick([`${o.name}, I made you a pie. It's named after you.`, `Hey ${o.name}. Nice… weather. Bye.`, `${o.name}! I was NOT waiting for you.`, `Do you like pie, ${o.name}? Asking for nobody.`])),
+        REL(o.id, c.id, 5), REL(c.id, o.id, 5), rand() < .4 && H(`DEAR BYTE: ${c.name.toUpperCase()} HAS A CRUSH. ON WHO? (${o.name.toUpperCase()})`, 'Pip swears this is anonymous.'));
+    } },
+    { id: 'date', w: () => people.some(c => c.crush && C(c.crush) && rel(c, C(c.crush)) >= 40 && rel(C(c.crush), c) >= 30) ? 3 : 0, run() {
+      const c = pick(people.filter(c => c.crush && C(c.crush) && rel(c, C(c.crush)) >= 40 && rel(C(c.crush), c) >= 30)), o = C(c.crush), where = pick(['park', 'diner', 'bar', 'market']);
+      beat(M(c.id, where), M(o.id, where), S(c.id, pick(['So… this is a date?', 'I got us two pies. Same pie. Matching.', 'You look nice. Unusually. I mean usually. AAH.'])),
+        S(o.id, pick(['This is nice.', 'Are you blushing?', 'Shh. Just enjoy the pie.'])), LOVE(c.id, o.id, 'date'),
+        rand() < .5 && H(`${c.name.toUpperCase()} AND ${o.name.toUpperCase()} SPOTTED ON A DATE`, 'Pip hid in a bush for three hours for this.'));
+    } },
+    { id: 'confess', w: () => people.some(c => c.crush && C(c.crush) && !partnerOf(c) && free(c, C(c.crush)) && rel(c, C(c.crush)) >= 70) ? 4 : 0, run() {
+      const c = pick(people.filter(c => c.crush && C(c.crush) && !partnerOf(c) && free(c, C(c.crush)) && rel(c, C(c.crush)) >= 70)), o = C(c.crush);
+      if (rel(o, c) >= 55) beat(S(c.id, `${o.name}. I love you. There, I said it.`), S(o.id, 'Took you long enough.'), LOVE(c.id, o.id, 'couple'), MOOD(c.id, 20), MOOD(o.id, 15),
+        H(`${c.name.toUpperCase()} AND ${o.name.toUpperCase()} ARE A COUPLE`, 'The town has been waiting for this. Mostly Pip.'));
+      else beat(S(c.id, `${o.name}… I love you.`), S(o.id, pick(['Oh. Oh no. I like you as a friend.', 'I am flattered. And leaving.', 'Is this a bit?'])), MOOD(c.id, -25), { type: 'romance', a: c.id, b: o.id, stage: 'breakup' },
+        H(`HEARTBREAK: ${c.name.toUpperCase()} REJECTED`, 'The cottage by the river turned its lights on.'));
+    } },
+    { id: 'jealous', w: () => people.some(c => c.crush && partnerOf(C(c.crush) || c) && partnerOf(C(c.crush)) !== c) ? 3 : 0, run() {
+      const c = pick(people.filter(c => c.crush && partnerOf(C(c.crush) || c) && partnerOf(C(c.crush)) !== c)), o = C(c.crush), rival = partnerOf(o);
+      beat(M(c.id, rival.location || 'bar'), S(c.id, pick([`Stay away from ${o.name}.`, `What does ${o.name} even see in you?`, `${o.name} deserves better. Me. I'm better.`])),
+        S(rival.id, pick(['Jealous much?', 'Back off.', 'They chose ME.'])), REL(c.id, rival.id, -20), REL(rival.id, c.id, -15),
+        H(`LOVE TRIANGLE: ${c.name.toUpperCase()} VS ${rival.name.toUpperCase()}`, `${o.name} "has no comment and a headache".`));
+    } },
+    { id: 'breakup', w: () => couples.some(([a, b, , since]) => world.day - (since || 0) >= 3 && (rel(C(a), C(b)) < -10 || rel(C(b), C(a)) < -10)) ? 5 : 0, run() {
+      const [a, b] = couples.find(([a, b, , since]) => world.day - (since || 0) >= 3 && (rel(C(a), C(b)) < -10 || rel(C(b), C(a)) < -10));
+      beat(S(a, pick(["We need to talk. It's over.", 'I gave you my best pie. You ate it in one bite.', "It's not me. It's you."])), S(b, pick(['FINE.', "I'm keeping the pie dish.", 'You will regret this!'])),
+        LOVE(a, b, 'breakup'), MOOD(a, -15), MOOD(b, -20), H(`${C(a).name.toUpperCase()} AND ${C(b).name.toUpperCase()} BREAK UP`, 'Pip: "I saw it coming. I wrote it coming."'));
+    } },
+    { id: 'wedding', w: () => couples.some(([a, b, st]) => st === 'dating' && rel(C(a), C(b)) >= 80 && rel(C(b), C(a)) >= 80) ? 6 : 0, run() {
+      const [a, b] = couples.find(([a, b, st]) => st === 'dating' && rel(C(a), C(b)) >= 80 && rel(C(b), C(a)) >= 80);
+      const priest = [a, b].includes('lou') ? 'gus' : 'lou';
+      beat(H(`WEDDING BELLS: ${C(a).name.toUpperCase()} & ${C(b).name.toUpperCase()}`, 'Everyone is invited. Gus invited himself twice.'), people.map(c => M(c.id, 'church')));
+      beat(S(priest, 'Do you take this weirdo, forever?'), S(a, 'I do.'), S(b, 'I do. Obviously.'), LOVE(a, b, 'wedding'), { type: 'power', name: 'party' }, { type: 'faith', delta: 5 });
+    } },
+    { id: 'feud', w: () => people.some(c => rel(c, enemyOf(c)) < -15 && partnerOf(c) !== enemyOf(c)) ? 3 : 0, run() {
+      const a = shuffled(people).find(c => rel(c, enemyOf(c)) < -15 && partnerOf(c) !== enemyOf(c)), b = enemyOf(a);
       const where = pick(['diner', 'bar', 'market', 'park']);
       beat({ type: 'move', who: a.id, to: where }, { type: 'move', who: b.id, to: where });
       beat(say(a, pick(INSULTS)), say(b, pick(COMEBACKS)),
@@ -153,7 +291,7 @@ export function storyDay(world, rand = rng(world.day * 7919 + 13)) {
         shuffled(people).slice(0, faith > 60 ? 6 : 2).map(c => ({ type: 'move', who: c.id, to: 'church' })),
         { type: 'faith', delta: faith > 60 ? 4 : 2, why: 'Sunday service' });
     } },
-    { id: 'science', w: () => C('ada') ? 2 : 0, run() {
+    { id: 'science', w: () => C('ada') ? 1 : 0, run() {
       const ada = C('ada');
       beat(say(ada, pick(['The sky has pixels. We are NOT real.', 'God is a rounding error.', 'I measured the sun. It is 4 pixels.'])),
         { type: 'power', name: 'glitch' }, { type: 'faith', delta: -4, why: 'Ada disproved god again' },
@@ -168,7 +306,7 @@ export function storyDay(world, rand = rng(world.day * 7919 + 13)) {
       ]);
       beat(say(clawd, line), dex && say(dex, pick(['No.', 'Who approved this?', 'I need a vacation.'])), dex && { type: 'mood', who: dex.id, delta: -6 }, head(h, sub));
     } },
-    { id: 'breakdown', w: () => people.some(c => c.mood < 25) ? 3 : 0, run() {
+    { id: 'breakdown', w: () => people.some(c => c.mood < 25) ? 2 : 0, run() {
       const c = people.filter(c => c.mood < 25)[0];
       beat({ type: 'move', who: c.id, to: 'market' }, say(c, pick(['I CAN\'T TAKE THIS TOWN ANYMORE', 'Why does everything happen to ME?!', 'I am moving to the river.'])),
         { type: 'mood', who: c.id, delta: 15 }, head(`${c.name.toUpperCase()} HAS PUBLIC MELTDOWN`, 'Pip got photos. Of course.'));
@@ -201,12 +339,14 @@ export function storyDay(world, rand = rng(world.day * 7919 + 13)) {
         head(w === mayor ? `${w.name.toUpperCase()} SURVIVES ELECTION` : `${w.name.toUpperCase()} WINS! ${l.name.toUpperCase()} DEMANDS RECOUNT`, 'Turnout: everyone. Trust: none.'));
       continue;
     }
-    const open = storylets.filter(s => !used.has(s.id) || s.id === 'prayer').map(s => [s, s.w()]).filter(([, w]) => w > 0);
+    const open = storylets.filter(s => !used.has(s.id) || s.id === 'prayer' || s.id === 'arc').map(s => [s, s.w()]).filter(([, w]) => w > 0);
     if (!open.length) break;
     let r = rand() * open.reduce((n, [, w]) => n + w, 0);
     const [s] = open.find(([, w]) => (r -= w) < 0) || open[0];
     used.add(s.id);
     s.run();
   }
+  // Pip always finds something to print.
+  if (out.filter(e => e.type === 'headline').length < 2) out.push({ at: .97, ...H(pick(['SLOW NEWS DAY. PIP BLAMES GOD', 'LOCAL CLOUD LOOKS LIKE A PIE', 'GUS CUTS RIBBON ON NEW RIBBON']), 'Tomorrow will be worse. Pip promises.') });
   return validate(out, world);
 }

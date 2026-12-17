@@ -162,6 +162,8 @@ function select(c) {
     <div class="k">Goal</div><div>${esc(c.goal)}</div>
     <div class="k">Mood</div><div>${c.mood > 60 ? '😊 Happy' : c.mood > 30 ? '😐 Uneasy' : '😡 Furious'} (${c.mood | 0}/100)</div>
     <div class="k">Heading to</div><div>${esc(place)}</div>
+    <div class="k">Love life</div><div>${(() => { const k = loveOf(c), o = k && C[k[0] === c.id ? k[1] : k[0]];
+      return o ? `${k[2] === 'married' ? '💍 Married to' : '❤️ Dating'} ${esc(o.name)}` : c.crush && C[c.crush] ? `💘 Secretly into ${esc(C[c.crush].name)}` : '🥀 Single'; })()}</div>
     <div class="k">Secret · click to reveal</div><div class="secret" id="sec">${esc(c.secret[0].toUpperCase() + c.secret.slice(1))}</div>`;
   $('sec').onclick = e => e.target.classList.add('open');
   $('detail').insertAdjacentHTML('beforeend', `<div class="k">Do something to them</div><div class="acts">
@@ -312,6 +314,15 @@ function elected(w) {
   cits.forEach(c => { if (c.acc === 'tophat') c.acc = ''; }); w.acc = 'tophat';
 }
 const target = e => C[e.target] || BB[e.target];
+const HEARTS = ['#ff6b9d', '#ff8fb1', '#ffd1dc', '#e84a7f'];
+function romance(a, b, stage) {
+  if (!a || !b) return;
+  if (stage === 'date' || stage === 'crush') [a, b].forEach(c => burst(c.x, c.y - 12, stage === 'date' ? 14 : 6, HEARTS, 14, 1.4, -8));
+  if (stage === 'couple') { [a, b].forEach(c => burst(c.x, c.y - 12, 40, HEARTS, 30, 1.8, -10)); flash = .25; }
+  if (stage === 'breakup') { [a, b].forEach(c => burst(c.x, c.y - 12, 20, ['#555', '#8a8a8a', '#e84a7f'], 25, 1, 40)); shake = .3; }
+  if (stage === 'wedding') for (let i = 0; i < 8; i++) setTimeout(() => burst(rand(270, 315), rand(10, 50), 40, [...HEARTS, '#fff', '#feca57'], 45, 1.6, 25), i * 300);
+}
+const loveOf = c => (world.couples || []).find(([x, y]) => x === c.id || y === c.id);
 function play(e) {
   apply(world, e);
   const c = C[e.who];
@@ -324,6 +335,7 @@ function play(e) {
     case 'invent': startBuild(e); break;
     case 'headline': news(e.head, e.sub); break;
     case 'elect': elected(c); break;
+    case 'romance': romance(C[e.a], C[e.b], e.stage); break;
   }
   if (e.type !== 'say' && e.type !== 'headline') { renderPeople(); syncButtons(); if (selected) select(selected); }
 }
@@ -372,6 +384,9 @@ function update(dt) {
       if (!c.locked && (c.wait -= dt) <= 0) { c.panic = false; chooseDest(c); }
     }
   }
+  // couples who are close leak little hearts
+  for (const [x, y] of world.couples || []) { const a = C[x], o = C[y];
+    if (a && o && Math.hypot(a.x - o.x, a.y - o.y) < 24 && Math.random() < dt * 1.2) particles.push({ x: (a.x + o.x) / 2 + rand(-3, 3), y: Math.min(a.y, o.y) - 16, vx: rand(-3, 3), vy: -8, life: 1.2, grav: -2, c: pick(HEARTS), s: 1 }); }
   // idle chatter
   if (Math.random() < dt * .55) { const c = pick(cits.filter(x => !x.bubble)); if (c) say(c, c.zombie ? pick(['Braaaains…', 'Brains. Or pie.', 'Uuuurgh.']) : party ? pick(['WOOO!', 'This is my song!', 'Best. Party. Ever.']) : pick(c.lines)); }
   updateChaos(dt);

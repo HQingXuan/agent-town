@@ -4,7 +4,7 @@ import { readFileSync, mkdtempSync, cpSync, writeFileSync, chmodSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { validate, apply } from '../src/engine.js';
-import { storyDay } from '../src/storyteller.js';
+import { storyDay, ARCS } from '../src/storyteller.js';
 import { run, parseEvents } from '../src/director.js';
 
 const stateDir = new URL('../state/', import.meta.url).pathname;
@@ -20,10 +20,12 @@ test('storyteller writes 100 valid, eventful days in a row', () => {
     assert.equal(validate(ev, w).length, ev.length);
     assert.ok(ev.filter(e => e.type === 'headline').length >= 2, `day ${d} needs news`);
     assert.ok(ev.filter(e => e.type === 'prayer').length <= 2);
-    if (d % 3 === 0) assert.ok(ev.some(e => e.type === 'elect'), `day ${d} is election day`);
+    if (d % 5 === 0) assert.ok(ev.some(e => e.type === 'elect'), `day ${d} is election day`);
     ev.forEach(e => apply(w, e));
   }
   assert.ok(w.inventions.length >= 5, 'inventions pile up');
+  assert.ok(Object.keys(ARCS).every(id => w.arcs[id] === ARCS[id].chapters.length), `every arc finishes: ${JSON.stringify(w.arcs)}`);
+  assert.ok(w.couples.length >= 1, 'somebody ends up together');
 });
 
 test('the same day replays the same way', () => {

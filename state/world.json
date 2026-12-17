@@ -4,39 +4,246 @@
   "mayor": "gus",
   "faith": 50,
   "inventions": [],
-  "places": ["diner", "hall", "news", "bar", "church", "apart", "house", "inc", "lab", "park", "market"],
+  "places": [
+    "diner",
+    "hall",
+    "news",
+    "bar",
+    "church",
+    "apart",
+    "house",
+    "inc",
+    "lab",
+    "park",
+    "market"
+  ],
   "citizens": [
-    { "id": "gus", "name": "Gus", "role": "Mayor", "mood": 70, "location": "hall", "rel": { "mina": -30 },
-      "body": "#e67e22", "hair": "#555", "skin": "#f1c27d", "acc": "tophat", "work": "hall", "home": "apart",
-      "goal": "Stay mayor forever", "secret": "rigged the last election by 3 votes",
-      "lines": ["Vote Gus. Or else.", "Taxes are up. You're welcome.", "Who painted my statue pink?"] },
-    { "id": "rosa", "name": "Rosa", "role": "Baker", "mood": 70, "location": "diner", "rel": { "mina": -40 },
-      "body": "#c0392b", "hair": "#2b1a10", "skin": "#e0ac69", "acc": "apron", "work": "diner", "home": "apart",
-      "goal": "Win the pie contest", "secret": "burned down the old bakery",
-      "lines": ["Fresh pie! The recipe is MINE.", "Something smells burnt… again.", "Mina is a thief."] },
-    { "id": "ada", "name": "Dr. Ada", "role": "Scientist", "mood": 70, "location": "lab", "rel": {},
-      "body": "#ecf0f1", "hair": "#b03a2e", "skin": "#ffdbac", "acc": "coat", "tag": "#7f8c8d", "work": "lab", "home": "house",
-      "goal": "Prove the world is fake", "secret": "has seen the edge of the map",
-      "lines": ["Why do the clouds repeat?", "The map ends at the river. Why?", "I measured a pixel today."] },
-    { "id": "pip", "name": "Pip", "role": "Reporter", "mood": 70, "location": "news", "rel": {},
-      "body": "#f1c40f", "hair": "#6d4c41", "skin": "#c68642", "acc": "press", "tag": "#b7950b", "work": "news", "home": "apart",
-      "goal": "Win a Pulitzer", "secret": "makes up half the quotes",
-      "lines": ["Any scandals? Anyone?", "The front page needs drama.", "Quote me: \"chaos\"."] },
-    { "id": "clawd", "name": "Clawd", "role": "CEO, Agents Inc.", "mood": 70, "location": "inc", "rel": { "dex": 20 },
-      "body": "#d97757", "hair": "#222", "skin": "#ffdbac", "acc": "tie", "work": "inc", "home": "house",
-      "goal": "IPO by Friday", "secret": "has no idea how the code works",
-      "lines": ["We're disrupting bread.", "Synergy!", "Dex, ship it by lunch."] },
-    { "id": "dex", "name": "Dex", "role": "Engineer, Agents Inc.", "mood": 70, "location": "inc", "rel": { "clawd": -10 },
-      "body": "#10a37f", "hair": "#111", "skin": "#8d5524", "acc": "", "work": "inc", "home": "apart",
-      "goal": "Ship without meetings", "secret": "wrote the mayor's voting machine",
-      "lines": ["No meetings.", "It works on my machine.", "Who touched prod?!"] },
-    { "id": "lou", "name": "Father Lou", "role": "Priest", "mood": 70, "location": "church", "rel": {},
-      "body": "#26262e", "hair": "#cfcfcf", "skin": "#f1c27d", "acc": "collar", "tag": "#555", "work": "church", "home": "house",
-      "goal": "Fill the pews", "secret": "doubts anyone is watching",
-      "lines": ["Is anyone up there?", "Sunday service. Free pie.", "Pray harder, people."] },
-    { "id": "mina", "name": "Mina", "role": "Bartender", "mood": 70, "location": "bar", "rel": { "gus": -30, "rosa": 10 },
-      "body": "#8e44ad", "hair": "#f39c12", "skin": "#e0ac69", "acc": "", "work": "bar", "home": "apart",
-      "goal": "Become mayor", "secret": "stole Rosa's pie recipe",
-      "lines": ["Drinks on me if you vote Mina!", "Gus has secrets.", "Last call!"] }
-  ]
+    {
+      "id": "gus",
+      "name": "Gus",
+      "role": "Mayor",
+      "mood": 70,
+      "location": "hall",
+      "rel": {
+        "rosa": 40,
+        "mina": -40,
+        "dex": 20,
+        "pip": -10,
+        "clawd": 10
+      },
+      "body": "#e67e22",
+      "hair": "#555",
+      "skin": "#f1c27d",
+      "acc": "tophat",
+      "work": "hall",
+      "home": "apart",
+      "goal": "Stay mayor forever. Get a bigger statue.",
+      "secret": "rigged the Founding Election by 3 votes and paid Dex in pie",
+      "lines": [
+        "Vote Gus. Or else.",
+        "Who painted my statue pink?",
+        "Big Gus would never.",
+        "Four more years! …What do you mean, funeral?",
+        "I won by 3 votes. Fair and square. Mostly square."
+      ],
+      "crush": "rosa"
+    },
+    {
+      "id": "rosa",
+      "name": "Rosa",
+      "role": "Baker",
+      "mood": 70,
+      "location": "diner",
+      "rel": {
+        "gus": 50,
+        "mina": -40,
+        "lou": 10
+      },
+      "body": "#c0392b",
+      "hair": "#2b1a10",
+      "skin": "#e0ac69",
+      "acc": "apron",
+      "work": "diner",
+      "home": "apart",
+      "goal": "Win the Pie Contest and prove the recipe is hers",
+      "secret": "burned down the old bakery to destroy the rigged ballots and protect Gus",
+      "lines": [
+        "Fresh pie! The recipe is MINE.",
+        "Something smells burnt… again.",
+        "Don't look at me like that, Kevin.",
+        "Mina is a thief. A very annoying thief.",
+        "This pie is named Gerald. Be nice to Gerald."
+      ],
+      "crush": "gus"
+    },
+    {
+      "id": "ada",
+      "name": "Dr. Ada",
+      "role": "Scientist",
+      "mood": 70,
+      "location": "lab",
+      "rel": {
+        "lou": 40,
+        "dex": 10
+      },
+      "body": "#ecf0f1",
+      "hair": "#b03a2e",
+      "skin": "#ffdbac",
+      "acc": "coat",
+      "tag": "#7f8c8d",
+      "work": "lab",
+      "home": "house",
+      "goal": "Prove the world is a simulation",
+      "secret": "found a note at the edge of the map that says TODO: add more town",
+      "lines": [
+        "Why do the clouds repeat?",
+        "I measured a pixel today.",
+        "Hi, Camera.",
+        "The map ends at the river. Why?",
+        "Lou thinks the sky is art. The sky is a texture."
+      ],
+      "crush": "lou"
+    },
+    {
+      "id": "pip",
+      "name": "Pip",
+      "role": "Reporter",
+      "mood": 70,
+      "location": "news",
+      "rel": {
+        "dex": 50,
+        "clawd": -30,
+        "gus": -10
+      },
+      "body": "#f1c40f",
+      "hair": "#6d4c41",
+      "skin": "#c68642",
+      "acc": "press",
+      "tag": "#b7950b",
+      "work": "news",
+      "home": "apart",
+      "goal": "Win the Pulitzer (it was made up by Pip)",
+      "secret": "writes every letter to the Dear Byte love column, and 41 unsent love letters to Dex",
+      "lines": [
+        "Any scandals? Anyone?",
+        "Quote me: \"chaos\".",
+        "Off the record? Nothing is off the record.",
+        "Has anyone seen Dex? For a story. Professionally."
+      ],
+      "crush": "dex"
+    },
+    {
+      "id": "clawd",
+      "name": "Clawd",
+      "role": "CEO, Agents Inc.",
+      "mood": 70,
+      "location": "inc",
+      "rel": {
+        "mina": 50,
+        "pip": -20,
+        "dex": 10
+      },
+      "body": "#d97757",
+      "hair": "#222",
+      "skin": "#ffdbac",
+      "acc": "tie",
+      "work": "inc",
+      "home": "house",
+      "goal": "IPO by Friday. Every Friday.",
+      "secret": "is secretly a script Dex wrote to run standups, who promoted himself",
+      "lines": [
+        "We're disrupting bread.",
+        "Synergy!",
+        "Dex, ship it by lunch.",
+        "Mina, have you considered: us?",
+        "What is code, really?"
+      ],
+      "crush": "mina"
+    },
+    {
+      "id": "dex",
+      "name": "Dex",
+      "role": "Engineer, Agents Inc.",
+      "mood": 70,
+      "location": "inc",
+      "rel": {
+        "ada": 40,
+        "pip": 10,
+        "clawd": -30,
+        "gus": -20
+      },
+      "body": "#10a37f",
+      "hair": "#111",
+      "skin": "#8d5524",
+      "acc": "",
+      "work": "inc",
+      "home": "apart",
+      "goal": "Ship without meetings, then quit",
+      "secret": "wrote the voting machine's 3-vote bug on purpose, for pie",
+      "lines": [
+        "No meetings.",
+        "It works on my machine.",
+        "Who touched prod?!",
+        "Ada would understand this regex.",
+        "Why does Pip keep smiling at me?"
+      ],
+      "crush": "ada"
+    },
+    {
+      "id": "lou",
+      "name": "Father Lou",
+      "role": "Priest",
+      "mood": 70,
+      "location": "church",
+      "rel": {
+        "ada": 40,
+        "gus": 0
+      },
+      "body": "#26262e",
+      "hair": "#cfcfcf",
+      "skin": "#f1c27d",
+      "acc": "collar",
+      "tag": "#555",
+      "work": "church",
+      "home": "house",
+      "goal": "Fill the pews. Get one sign.",
+      "secret": "stopped believing anyone was watching during the Long Monday",
+      "lines": [
+        "Is anyone up there?",
+        "Sunday service. Free pie.",
+        "That was… a sign? Was that a sign?",
+        "Ada says prayer is a feature request."
+      ],
+      "crush": "ada"
+    },
+    {
+      "id": "mina",
+      "name": "Mina",
+      "role": "Bartender",
+      "mood": 70,
+      "location": "bar",
+      "rel": {
+        "rosa": 30,
+        "gus": -50,
+        "clawd": 10
+      },
+      "body": "#8e44ad",
+      "hair": "#f39c12",
+      "skin": "#e0ac69",
+      "acc": "",
+      "work": "bar",
+      "home": "apart",
+      "goal": "Become mayor. Win back Grandma Lu's recipe.",
+      "secret": "stole Rosa's pie recipe and has loved Rosa since the night of the fire",
+      "lines": [
+        "Drinks on me if you vote Mina!",
+        "Gus has secrets.",
+        "Last call. For your career, Gus.",
+        "Rosa looked at me today. Angrily. Still counts."
+      ],
+      "crush": "rosa"
+    }
+  ],
+  "couples": [],
+  "arcs": {}
 }

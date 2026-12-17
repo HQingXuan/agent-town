@@ -13,8 +13,10 @@ const file = f => env().state.replace(/\/?$/, '/') + f;
 const read = f => JSON.parse(readFileSync(file(f), 'utf8'));
 const write = (f, v) => writeFileSync(file(f), JSON.stringify(v, null, 2) + '\n');
 
+const lore = () => { try { return readFileSync(new URL('../docs/story-bible.md', import.meta.url), 'utf8'); } catch { return ''; } };
+
 export function prompt(world, yesterday) {
-  const people = world.citizens.map(({ id, name, role, mood, location, rel, goal, secret }) => ({ id, name, role, mood, location, rel, goal, secret }));
+  const people = world.citizens.map(({ id, name, role, mood, location, rel, goal, secret, crush }) => ({ id, name, role, mood, location, rel, goal, secret, crush }));
   const schema = Object.entries(EVENT_TYPES).map(([t, f]) => `- ${t}: ${Object.entries(f).map(([k, v]) => `${k} (${v})`).join(', ')}`).join('\n');
   return `You are the Director of AI Town, a tiny pixel town of AI citizens with goals, secrets and grudges. The player is their god.
 Write day ${world.day} as a JSON object {"events":[...]} and nothing else.
@@ -29,10 +31,17 @@ ${schema}
 - Low faith (${world.faith ?? 50}/100 now) means doubt and rebellion; high faith means devotion and strange worship.
 - Use only the citizen ids listed. No markdown, no commentary.
 
+- Follow the story bible below: tone, backstories, the love web, and the arcs. Continue the arcs from where they are (arc progress below; each arc has 4-5 chapters), one chapter per arc per day at most, in your own words, and invent new drama once they're done.
+- Love matters: use "romance" events (stage crush, date, couple, breakup, wedding) and "chapter" events ({"arc": "pie-war", "n": 3}) when a chapter finishes.
+
 Mayor: ${world.mayor}. Inventions so far: ${world.inventions.join(', ') || 'none'}.
 Citizens: ${JSON.stringify(people)}
 Yesterday's headlines: ${JSON.stringify(yesterday.filter(e => e.type === 'headline').map(e => e.head))}
-What the god did yesterday: ${JSON.stringify(world.pending || [])}`;
+Couples: ${JSON.stringify(world.couples || [])}. Arc progress (chapters done): ${JSON.stringify(world.arcs || {})}.
+What the god did yesterday: ${JSON.stringify(world.pending || [])}
+
+=== STORY BIBLE ===
+${lore()}`;
 }
 
 // Claude's reply can wrap the JSON in prose or a code fence; take the outermost object.
