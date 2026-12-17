@@ -1,0 +1,1462 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Car Town · demo + conversion plan</title>
+<style>
+  :root { --bg:#0e1118; --panel:#171b26; --line:#2a3040; --text:#eaecf2; --muted:#9aa2b4; --gold:#ffc83d; --good:#3ecf8e; --bad:#ff6b6b; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:radial-gradient(1200px 600px at 20% -10%, #22305a, var(--bg)); color:var(--text);
+         font:15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  header.top { max-width:1380px; margin:0 auto; padding:20px 20px 8px; display:flex; gap:14px; align-items:baseline; flex-wrap:wrap; }
+  header.top h1 { margin:0; font-size:30px; letter-spacing:.5px; }
+  header.top h1 b { color:var(--gold); }
+  header.top p { margin:0; color:var(--muted); }
+  header.top a { color:var(--gold); margin-left:auto; font-size:14px; }
+
+  .game { max-width:1380px; margin:0 auto; padding:0 20px 24px; }
+  .hud { display:flex; gap:10px; flex-wrap:wrap; align-items:center; background:var(--panel); border:1px solid var(--line);
+         border-radius:14px; padding:8px 12px; margin-bottom:10px; font-weight:700; }
+  .chip { display:flex; align-items:center; gap:6px; background:#20263a; border:1px solid #303853; border-radius:999px; padding:4px 12px; }
+  .bar { width:90px; height:8px; background:#2a3147; border-radius:6px; overflow:hidden; } .bar i { display:block; height:100%; background:var(--gold); }
+  .chip small { color:var(--muted); font-weight:600; }
+  .buff { color:#7bed9f; }
+  .layout { display:grid; grid-template-columns:minmax(0,1fr) 360px; gap:14px; }
+  @media (max-width:1150px) { .layout { grid-template-columns:1fr; } }
+  .wrap { position:relative; border-radius:14px; overflow:hidden; border:2px solid #2c3346; box-shadow:0 18px 50px rgba(0,0,0,.55); background:#000; }
+  canvas { image-rendering:pixelated; }
+  #town { display:block; width:100%; height:auto; }
+  .hint { min-height:22px; color:var(--gold); font-weight:700; margin-top:8px; }
+  .note { color:var(--muted); font-size:12.5px; }
+
+  button { font:inherit; background:linear-gradient(#2c3449,#232a3c); color:var(--text); border:1px solid #3b4562; border-radius:10px;
+           padding:6px 11px; cursor:pointer; font-weight:600; }
+  button:hover:not(:disabled) { background:linear-gradient(#37415c,#2a3247); }
+  button:disabled { opacity:.38; cursor:not-allowed; }
+  button:focus-visible { outline:2px solid var(--gold); outline-offset:2px; }
+  button.gold { background:linear-gradient(#ffd45c,#e0a81f); color:#2a1d00; border-color:#ffe08a; }
+
+  aside { display:flex; flex-direction:column; gap:12px; }
+  .paper { background:#f3ecd9; color:#231c10; border-radius:6px; padding:12px 14px 10px; box-shadow:0 10px 30px rgba(0,0,0,.45); font-family:Georgia,serif;
+           background-image:repeating-linear-gradient(0deg, rgba(0,0,0,.025) 0 1px, transparent 1px 3px); }
+  .mast { text-align:center; border-bottom:3px double #231c10; padding-bottom:3px; font-size:24px; font-weight:800; letter-spacing:1px; }
+  .mast small { display:block; font-size:11px; font-weight:400; letter-spacing:0; }
+  .head { font-size:19px; font-weight:800; line-height:1.15; margin:8px 0 3px; text-transform:uppercase; }
+  .head.flash { animation:ink .7s; } @keyframes ink { from { background:#ffe28a; } to { background:transparent; } }
+  .sub { font-size:13px; font-style:italic; color:#4a3f2b; }
+  .older { margin:8px 0 0; padding:6px 0 0; border-top:1px solid #b9ac8c; list-style:none; font-size:12px; }
+  .older li { padding:2px 0; border-bottom:1px dotted #c9bc9c; }
+
+  .gh { display:flex; justify-content:space-between; align-items:center; }
+  .gh h3 { margin:0; font-size:16px; }
+  .cards { display:flex; flex-direction:column; gap:8px; }
+  .car { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:9px 10px; display:grid; grid-template-columns:64px 1fr; gap:10px; }
+  .car canvas { width:64px; height:40px; background:#2a3147; border-radius:8px; }
+  .car .n { font-weight:800; } .car .n small { color:var(--muted); font-weight:600; margin-left:4px; }
+  .stat { display:grid; grid-template-columns:62px 1fr 30px; gap:6px; align-items:center; font-size:11.5px; color:var(--muted); }
+  .stat .bar { width:100%; height:6px; }
+  .st { font-size:12px; color:#9fd3f0; margin:2px 0 4px; }
+  .acts { display:flex; flex-wrap:wrap; gap:5px; margin-top:6px; } .acts button { padding:4px 8px; font-size:12.5px; }
+
+  .card { position:absolute; top:12px; left:50%; transform:translate(-50%,-150%); width:min(460px,92%); z-index:6;
+          background:rgba(26,29,40,.97); border:1px solid #6b5a2a; border-radius:16px; padding:12px 14px; box-shadow:0 10px 30px rgba(0,0,0,.6);
+          transition:transform .45s cubic-bezier(.2,.9,.3,1.2); }
+  .card.show { transform:translate(-50%,0); }
+  .card .from { font-size:12px; color:#ffd77a; text-transform:uppercase; letter-spacing:.5px; }
+  .card .txt { font-size:16px; margin:4px 0 10px; } .card .row { display:flex; gap:8px; }
+  .build { position:absolute; right:12px; bottom:12px; width:300px; z-index:5; background:rgba(8,12,18,.94); border:1px solid #10a37f; border-radius:12px;
+           padding:9px 11px; opacity:0; transform:translateY(12px); transition:.35s; pointer-events:none; }
+  .build.show { opacity:1; transform:none; }
+  .build .h { font-size:12.5px; color:#7fe3c4; font-weight:800; display:flex; justify-content:space-between; }
+  .build .bar { width:100%; margin:7px 0; } .build .bar i { background:linear-gradient(90deg,#10a37f,#7fe3c4); }
+  .build pre { margin:0; font:11.5px/1.45 ui-monospace, Menlo, monospace; color:#b8f0dd; height:66px; overflow:hidden; }
+  .toast { position:absolute; left:50%; bottom:16px; transform:translateX(-50%); background:rgba(10,12,20,.9); border:1px solid #3b4562; border-radius:999px;
+           padding:7px 16px; font-weight:800; opacity:0; transition:opacity .3s; pointer-events:none; z-index:7; white-space:nowrap; }
+  .toast.show { opacity:1; }
+  .modal { position:absolute; inset:0; background:rgba(6,8,14,.72); display:none; align-items:center; justify-content:center; z-index:8; }
+  .modal.show { display:flex; }
+  .box { background:#161a26; border:1px solid #3b4562; border-radius:16px; padding:14px; width:min(940px,96%); box-shadow:0 20px 60px rgba(0,0,0,.6); }
+  .box h3 { margin:0 0 8px; }
+  #raceCv { width:100%; display:block; border-radius:10px; }
+  .rres { min-height:30px; font-size:18px; font-weight:800; margin:10px 0 8px; text-align:center; }
+  .shop { display:grid; grid-template-columns:repeat(auto-fill,minmax(200px,1fr)); gap:10px; max-height:60vh; overflow:auto; }
+  .item { background:#1e2333; border:1px solid #2f3650; border-radius:12px; padding:10px; text-align:center; }
+  .item canvas { width:96px; height:60px; } .item .p { color:var(--gold); font-weight:800; margin:4px 0; } .item small { color:var(--muted); display:block; }
+  .reveal { text-align:center; } .reveal canvas { width:240px; height:150px; border-radius:14px; }
+  .rar { font-weight:900; font-size:20px; letter-spacing:1px; text-transform:uppercase; }
+
+  /* plan */
+  .plan { max-width:980px; margin:30px auto 80px; padding:0 22px; }
+  .plan h1 { font-size:30px; border-top:1px solid var(--line); padding-top:30px; }
+  .plan h2 { margin-top:38px; border-bottom:1px solid var(--line); padding-bottom:6px; }
+  .plan h3 { margin-top:26px; color:#ffe08a; }
+  .plan table { border-collapse:collapse; width:100%; font-size:14px; margin:10px 0; }
+  .plan th, .plan td { border-bottom:1px solid var(--line); padding:7px 8px; text-align:left; vertical-align:top; }
+  .plan th { background:#1b2030; }
+  .plan code { background:#232838; padding:1px 5px; border-radius:4px; font-size:13px; }
+  .plan pre { background:#10131c; border:1px solid var(--line); border-radius:10px; padding:12px 14px; overflow-x:auto; }
+  .plan pre code { background:none; padding:0; }
+  .plan blockquote { margin:12px 0; padding:10px 16px; border-left:4px solid var(--gold); background:#1a1e2b; border-radius:6px; }
+  .plan a { color:var(--gold); }
+  @media (prefers-reduced-motion: reduce) { .card, .build, .toast { transition:none; } .head.flash { animation:none; } }
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>Car <b>Town</b></h1>
+  <p>Run a garage. Drive jobs, fix cars, rescue wrecks, beat your rivals.</p>
+  <a href="#plan">Conversion plan ↓</a>
+</header>
+
+<div class="game">
+  <div class="hud" aria-label="Your stats">
+    <span class="chip">🪙 <span id="hCoins">0</span></span>
+    <span class="chip">⛽ <span class="bar"><i id="hFuel"></i></span> <span id="hFuelN">10</span><small id="hFuelT"></small></span>
+    <span class="chip">⭐ Lv <span id="hLvl">1</span> <span class="bar"><i id="hXp"></i></span></span>
+    <span class="chip">🏆 <span id="hTro">0</span></span>
+    <span class="chip">📣 Rep <span id="hRep">10</span></span>
+    <span class="chip">🕒 <span id="hDay"></span></span>
+    <span class="chip buff" id="hBuff" hidden></span>
+    <span style="margin-left:auto;display:flex;gap:6px"><button id="speed">⏩ 1×</button><button id="pause">⏸ Pause</button></span>
+  </div>
+  <div class="layout">
+    <div>
+      <div class="wrap">
+        <canvas id="town" aria-label="Pixel town with cars driving on the roads"></canvas>
+        <div class="card" id="card" role="dialog" aria-live="polite">
+          <div class="from" id="cFrom"></div><div class="txt" id="cTxt"></div>
+          <div class="row"><button class="gold" id="cYes">Accept</button><button id="cNo">Decline</button></div>
+        </div>
+        <div class="build" id="build"><div class="h"><span id="bTitle"></span><span id="bPct">0%</span></div><div class="bar"><i id="bBar"></i></div><pre id="bCode"></pre></div>
+        <div class="toast" id="toast"></div>
+        <div class="modal" id="race"><div class="box"><canvas id="raceCv"></canvas><div class="rres" id="rres"></div>
+          <div style="text-align:center"><button class="gold" id="raceClose" disabled>Back to town</button></div></div></div>
+        <div class="modal" id="shopM"><div class="box"><div class="gh"><h3>🚘 Showroom</h3><button id="shopClose">Close</button></div><div class="shop" id="shop"></div></div></div>
+        <div class="modal" id="revM"><div class="box reveal" style="width:min(420px,92%)"><h3>Junkyard rescue</h3><canvas id="revCv" width="80" height="50"></canvas>
+          <div class="rar" id="revR"></div><div id="revT" style="margin:6px 0 12px"></div><button class="gold" id="revClose">Tow it home</button></div></div>
+      </div>
+      <div class="hint" id="hint">Tip: press Job on a car, then click a shop with a $ sign.</div>
+      <div class="note">Tiny demo. Rival drama is scripted, while races use the real formula from the plan. Click the Showroom, Gas station or Junkyard in town.</div>
+    </div>
+    <aside>
+      <div class="paper"><div class="mast">Pit Stop Press<small id="pDay">Day 1 · 1 coin</small></div>
+        <div class="head" id="pHead">A NEW GARAGE OPENS BY THE RIVER</div><div class="sub" id="pSub">Locals give it a week.</div><ul class="older" id="pOld"></ul></div>
+      <div class="gh"><h3>🔧 Your garage</h3><span class="note" id="slots"></span></div>
+      <div class="cards" id="cards"></div>
+    </aside>
+  </div>
+</div>
+
+<main class="plan" id="plan">
+<h1>Car Town: conversion plan for agent-town</h1>
+<blockquote>
+<p>Turn AI Town into <strong>Car Town</strong>, a cozy pixel town where you run a garage. You collect cars, drive jobs for coins, repair and upgrade them, rescue wrecks from the junkyard, and race rival garages. Claude writes the town's daily drama. Codex builds a new car or part every night.</p>
+</blockquote>
+<p>This plan is written for coding agents (Claude Code and Codex) working in <code>HQingXuan/agent-town</code>. Read all of it before you start a milestone. Commit and push straight to <code>main</code>.</p>
+<hr />
+<h2>0. Ground rules for agents</h2>
+<ol>
+<li><strong>Push straight to <code>main</code>.</strong> No branches or pull requests needed. Pull before you start, and push small commits often.</li>
+<li><strong>Small commits.</strong> One commit per task, so <code>git revert</code> can undo any one of them.</li>
+<li><strong>All art, names and car models are original.</strong> Do not copy anything from Car Town, Car Town Streets, NotCTS, Cartopia or any real car brand: no logos, sprites, car names, UI or text. Real brand names (Ford, Toyota, …) are not allowed. Use made-up models such as "Mochi Mini" or "Comet GT".</li>
+<li><strong>Keep the architecture.</strong> Plain ES modules, no build step, no new runtime dependencies. <code>src/engine.js</code> stays DOM-free and shared by Node and the browser.</li>
+<li><strong>The engine is the only authority.</strong> The Director (Claude) proposes events, and the engine validates and resolves them. The Director never decides who wins a race or how many coins someone gets.</li>
+<li><strong>Tests first-class.</strong> <code>npm test</code> must pass before every push. Add tests for every new event type, every action and the race formula.</li>
+<li><strong>No secrets in the repo.</strong> Nothing from <code>.env</code>, logs, server IPs or session links. Remove <code>Claude-Session:</code> trailers from commit messages.</li>
+<li><strong>Escape all text</strong> that reaches the DOM (<code>esc()</code> in <code>src/render.js</code>). Director text is untrusted.</li>
+<li><strong>Log decisions</strong> in <code>docs/decisions.md</code>, one bullet per decision with its cost.</li>
+<li><strong>Commit messages</strong> are a one-line subject plus a few short bullets.</li>
+</ol>
+<hr />
+<h2>1. What changes, in one table</h2>
+<table>
+<thead>
+<tr>
+<th>AI Town today</th>
+<th>Car Town</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>You are a god</td>
+<td>You are a garage owner</td>
+</tr>
+<tr>
+<td>12 god powers</td>
+<td>Player actions: job, repair, upgrade, race, buy, sell, rescue</td>
+</tr>
+<tr>
+<td>Citizens walk the streets</td>
+<td>Cars drive the road graph; drivers ride inside</td>
+</tr>
+<tr>
+<td>Prayers (yes/no cards)</td>
+<td>Challenges and offers (accept/decline cards)</td>
+</tr>
+<tr>
+<td>Faith score</td>
+<td>Reputation (fans)</td>
+</tr>
+<tr>
+<td>Inventions (Codex builds an item)</td>
+<td>New cars and parts (Codex builds them nightly)</td>
+</tr>
+<tr>
+<td>Daily Byte newspaper</td>
+<td>Kept as <strong>Pit Stop Press</strong></td>
+</tr>
+<tr>
+<td>Election every 3 days</td>
+<td><strong>Grand Prix</strong> every 3 days</td>
+</tr>
+<tr>
+<td>Chaos powers (meteor, dino, tornado, frogs)</td>
+<td>Kept as <strong>town chaos events</strong> the Director can trigger: they block roads, damage cars or cancel races</td>
+</tr>
+<tr>
+<td>Romance and arcs</td>
+<td>Kept: rival drivers still have love, feuds and arcs</td>
+</tr>
+</tbody>
+</table>
+<p>Everything in <code>src/engine.js</code>, <code>src/director.js</code>, <code>src/storyteller.js</code> and the tests keeps its shape. Only the content changes.</p>
+<hr />
+<h2>2. File-by-file plan</h2>
+<table>
+<thead>
+<tr>
+<th>File</th>
+<th>Action</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>src/engine.js</code></td>
+<td><strong>Rewrite content, keep shape</strong></td>
+<td>New event types, <code>act()</code> for player actions, <code>race()</code> resolver, economy clamps</td>
+</tr>
+<tr>
+<td><code>src/data/cars.js</code></td>
+<td><strong>New</strong></td>
+<td>Car catalog: models, classes, base stats, prices, unlock level</td>
+</tr>
+<tr>
+<td><code>src/data/economy.js</code></td>
+<td><strong>New</strong></td>
+<td>Every number from section 5 in one place</td>
+</tr>
+<tr>
+<td><code>src/render.js</code></td>
+<td><strong>Split</strong> into <code>src/render/</code></td>
+<td><code>map.js</code>, <code>cars.js</code>, <code>ui.js</code>, <code>race.js</code>, <code>fx.js</code>, <code>main.js</code>. Delete god-power code. Keep chaos fx</td>
+</tr>
+<tr>
+<td><code>src/storyteller.js</code></td>
+<td><strong>Rewrite storylets</strong></td>
+<td>Rival challenges, sponsor deals, breakdowns, junkyard arrivals, Grand Prix</td>
+</tr>
+<tr>
+<td><code>src/director.js</code></td>
+<td><strong>Edit prompt</strong></td>
+<td>New schema, Car Town bible, player's garage summary</td>
+</tr>
+<tr>
+<td><code>state/world.json</code></td>
+<td><strong>New schema</strong></td>
+<td>Section 3</td>
+</tr>
+<tr>
+<td><code>state/events.json</code></td>
+<td><strong>New sample day</strong></td>
+<td>Must fully validate</td>
+</tr>
+<tr>
+<td><code>demo/ai-town.html</code></td>
+<td><strong>Rename</strong> to <code>demo/car-town.html</code></td>
+<td>Keep a redirect page at the old path</td>
+</tr>
+<tr>
+<td><code>docs/story-bible.md</code></td>
+<td><strong>Rewrite</strong> as Car Town bible</td>
+<td>Same tone, new world</td>
+</tr>
+<tr>
+<td><code>docs/art-brief.md</code></td>
+<td><strong>Add a cars section</strong></td>
+<td>Section 8</td>
+</tr>
+<tr>
+<td><code>assets/manifest.json</code></td>
+<td><strong>Extend</strong></td>
+<td><code>cars</code>, <code>buildings</code> (new ones), <code>ui</code> (garage, race)</td>
+</tr>
+<tr>
+<td><code>tests/engine.test.js</code></td>
+<td><strong>Rewrite</strong></td>
+<td>New events and actions</td>
+</tr>
+<tr>
+<td><code>tests/race.test.js</code></td>
+<td><strong>New</strong></td>
+<td>Race determinism and fairness</td>
+</tr>
+<tr>
+<td><code>tests/economy.test.js</code></td>
+<td><strong>New</strong></td>
+<td>Coins never negative, prices match <code>economy.js</code></td>
+</tr>
+<tr>
+<td><code>tests/story.test.js</code></td>
+<td><strong>Update</strong></td>
+<td>Storyteller day is fully valid for 30 seeded days</td>
+</tr>
+<tr>
+<td><code>tests/smoke.js</code></td>
+<td><strong>Update</strong></td>
+<td>Headless run of <code>demo/car-town.html</code></td>
+</tr>
+<tr>
+<td><code>README.md</code></td>
+<td><strong>Rewrite</strong></td>
+<td>How to play Car Town</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2>3. Data model (<code>state/world.json</code>)</h2>
+<pre><code class="language-json">{
+  &quot;day&quot;: 1,
+  &quot;hour&quot;: 7,
+  &quot;player&quot;: {
+    &quot;name&quot;: &quot;You&quot;,
+    &quot;coins&quot;: 300,
+    &quot;xp&quot;: 0,
+    &quot;level&quot;: 1,
+    &quot;fuel&quot;: 10,
+    &quot;fuelAt&quot;: 0,
+    &quot;rep&quot;: 10,
+    &quot;trophies&quot;: 0,
+    &quot;garageSlots&quot;: 3
+  },
+  &quot;cars&quot;: [
+    {
+      &quot;id&quot;: &quot;c1&quot;,
+      &quot;model&quot;: &quot;mochi-mini&quot;,
+      &quot;owner&quot;: &quot;player&quot;,
+      &quot;driver&quot;: null,
+      &quot;paint&quot;: &quot;#e74c3c&quot;,
+      &quot;condition&quot;: 80,
+      &quot;up&quot;: { &quot;engine&quot;: 0, &quot;turbo&quot;: 0, &quot;tires&quot;: 0, &quot;weight&quot;: 0 },
+      &quot;location&quot;: &quot;garage&quot;,
+      &quot;wins&quot;: 0,
+      &quot;losses&quot;: 0
+    }
+  ],
+  &quot;drivers&quot;: [
+    {
+      &quot;id&quot;: &quot;gus&quot;,
+      &quot;name&quot;: &quot;George&quot;,
+      &quot;role&quot;: &quot;Mayor, owns Big George Motors&quot;,
+      &quot;skill&quot;: 55,
+      &quot;mood&quot;: 70,
+      &quot;rel&quot;: { &quot;rosa&quot;: 40 },
+      &quot;garage&quot;: &quot;george-motors&quot;,
+      &quot;goal&quot;: &quot;Win the Grand Prix to win back the town&quot;,
+      &quot;secret&quot;: &quot;his limo has a hidden nitro tank&quot;,
+      &quot;lines&quot;: [&quot;Nobody passes George.&quot;],
+      &quot;gender&quot;: &quot;m&quot;
+    }
+  ],
+  &quot;garages&quot;: [
+    { &quot;id&quot;: &quot;george-motors&quot;, &quot;name&quot;: &quot;Big George Motors&quot;, &quot;owner&quot;: &quot;gus&quot;, &quot;tier&quot;: 2 }
+  ],
+  &quot;places&quot;: [&quot;garage&quot;, &quot;showroom&quot;, &quot;parts&quot;, &quot;gas&quot;, &quot;junkyard&quot;, &quot;diner&quot;, &quot;news&quot;, &quot;hall&quot;, &quot;track&quot;, &quot;park&quot;, &quot;market&quot;],
+  &quot;businesses&quot;: [
+    { &quot;id&quot;: &quot;diner&quot;, &quot;name&quot;: &quot;Rose's Diner&quot;, &quot;tier&quot;: 1, &quot;unlock&quot;: 1 }
+  ],
+  &quot;junkyard&quot;: [{ &quot;model&quot;: &quot;rusty-pickup&quot;, &quot;condition&quot;: 18 }],
+  &quot;unlockedModels&quot;: [&quot;mochi-mini&quot;, &quot;rusty-pickup&quot;],
+  &quot;couples&quot;: [],
+  &quot;arcs&quot;: {},
+  &quot;pending&quot;: []
+}
+</code></pre>
+<p><strong>Rules</strong></p>
+<ul>
+<li><code>cars[].owner</code> is <code>"player"</code> or a driver id. Rival cars live in the same list.</li>
+<li><code>drivers</code> replaces <code>citizens</code>. Keep the ids (<code>gus</code>, <code>rosa</code>, <code>ada</code>, <code>pip</code>, <code>clawd</code>, <code>dex</code>, <code>lou</code>, <code>mina</code>) so the art and saves keep working. Display names stay George, Rose, Dr. Emily, Sarah, Mike, Jake, Father Tom and Lisa.</li>
+<li><code>places</code> keeps the old ids where a building survives (<code>diner</code>, <code>news</code>, <code>hall</code>, <code>park</code>, <code>market</code>) and adds <code>garage</code>, <code>showroom</code>, <code>parts</code>, <code>gas</code>, <code>junkyard</code>, <code>track</code>.</li>
+<li>Bump the save key to <code>car-town-save-v1</code>.</li>
+</ul>
+<h3>Car catalog (<code>src/data/cars.js</code>)</h3>
+<pre><code class="language-js">export const CLASSES = { C: 1, B: 1.5, A: 2.5, S: 4 }; // price and repair multiplier
+export const CARS = {
+  'rusty-pickup': { name: 'Rusty Pickup', class: 'C', power: 70,  grip: 3, weight: 1500, price: 0,    unlock: 1, rarity: 'common',    shape: 'pickup' },
+  'mochi-mini':   { name: 'Mochi Mini',   class: 'C', power: 80,  grip: 5, weight: 850,  price: 400,  unlock: 1, rarity: 'common',    shape: 'hatch'  },
+  'tofu-van':     { name: 'Tofu Van',     class: 'C', power: 90,  grip: 4, weight: 1400, price: 500,  unlock: 2, rarity: 'common',    shape: 'van'    },
+  'bumble-hatch': { name: 'Bumble Hatch', class: 'B', power: 130, grip: 6, weight: 1000, price: 1200, unlock: 3, rarity: 'common',    shape: 'hatch'  },
+  'comet-gt':     { name: 'Comet GT',     class: 'A', power: 240, grip: 7, weight: 1250, price: 4000, unlock: 6, rarity: 'rare',      shape: 'coupe'  },
+  'pie-truck':    { name: 'Pie Truck',    class: 'B', power: 150, grip: 4, weight: 1700, price: 1500, unlock: 4, rarity: 'rare',      shape: 'van'    },
+  'big-limo':     { name: 'Big Limo',     class: 'A', power: 260, grip: 5, weight: 2100, price: 5000, unlock: 8, rarity: 'rare',      shape: 'limo'   },
+  'thunder-x':    { name: 'Thunder X',    class: 'S', power: 480, grip: 9, weight: 1150, price: 15000, unlock: 12, rarity: 'legendary', shape: 'super'  },
+};
+</code></pre>
+<p>Shapes map to sprite sets: <code>hatch</code>, <code>pickup</code>, <code>van</code>, <code>coupe</code>, <code>limo</code>, <code>super</code>. A new model may reuse a shape with a new paint, so Codex can add cars without new art.</p>
+<hr />
+<h2>4. Events (Director output, <code>state/events.json</code>)</h2>
+<p>Every event has <code>at</code> (0 to 1) and <code>type</code>. The engine drops anything unknown, malformed, or about an unknown id. Text is at most 140 characters. A day holds at most 60 events.</p>
+<table>
+<thead>
+<tr>
+<th>type</th>
+<th>fields</th>
+<th>effect</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>say</code></td>
+<td>who, text</td>
+<td>Bubble over the driver's car</td>
+</tr>
+<tr>
+<td><code>drive</code></td>
+<td>car, to</td>
+<td>NPC car drives to a place (replaces <code>move</code>)</td>
+</tr>
+<tr>
+<td><code>mood</code></td>
+<td>who, delta, why?</td>
+<td>Driver mood</td>
+</tr>
+<tr>
+<td><code>rel</code></td>
+<td>a, b, delta</td>
+<td>Rivalry or friendship</td>
+</tr>
+<tr>
+<td><code>headline</code></td>
+<td>head, sub?</td>
+<td>Pit Stop Press</td>
+</tr>
+<tr>
+<td><code>rumor</code></td>
+<td>about, chain</td>
+<td>Kept as is</td>
+</tr>
+<tr>
+<td><code>race</code></td>
+<td>a, b, track</td>
+<td>NPC vs NPC race. <strong>Engine resolves the winner</strong></td>
+</tr>
+<tr>
+<td><code>challenge</code></td>
+<td>who, car, stake, text</td>
+<td>Card to the player: race my <code>car</code> for <code>stake</code> coins. Accept or decline</td>
+</tr>
+<tr>
+<td><code>offer</code></td>
+<td>who, car, price, text</td>
+<td>Card: a driver offers to buy one of the player's cars</td>
+</tr>
+<tr>
+<td><code>sponsor</code></td>
+<td>who, coins, days, text</td>
+<td>Card: a sponsor pays coins per win for some days</td>
+</tr>
+<tr>
+<td><code>breakdown</code></td>
+<td>car</td>
+<td>An NPC car breaks down (smoke, tow truck)</td>
+</tr>
+<tr>
+<td><code>junk</code></td>
+<td>model, condition</td>
+<td>A new wreck arrives at the junkyard</td>
+</tr>
+<tr>
+<td><code>chaos</code></td>
+<td>name, target?</td>
+<td><code>meteor</code>, <code>dinosaur</code>, <code>tornado</code>, <code>frogs</code>, <code>flood</code>, <code>ufo</code>, <code>party</code>. Visual plus effects in section 6</td>
+</tr>
+<tr>
+<td><code>grandprix</code></td>
+<td>entrants</td>
+<td>Every third day. The engine runs a bracket</td>
+</tr>
+<tr>
+<td><code>invent</code></td>
+<td>who, id, spec</td>
+<td>Queues a Codex task for a new car or part</td>
+</tr>
+<tr>
+<td><code>romance</code></td>
+<td>a, b, stage</td>
+<td>Kept as is</td>
+</tr>
+<tr>
+<td><code>chapter</code></td>
+<td>arc, n</td>
+<td>Kept as is</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Removed:</strong> <code>power</code>, <code>prayer</code>, <code>elect</code>, <code>faith</code>, <code>move</code>. Prayers become <code>challenge</code>, <code>offer</code> and <code>sponsor</code>. Faith becomes <code>rep</code>.</p>
+<hr />
+<h2>5. Player actions and economy (<code>src/data/economy.js</code>)</h2>
+<p>The player acts in the browser through <code>engine.act(world, action, seed)</code>. It returns <code>{ ok, world, result, reason }</code>. It never throws, and it never leaves coins, fuel or condition out of range.</p>
+<table>
+<thead>
+<tr>
+<th>Action</th>
+<th>Cost</th>
+<th>Gain</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>job</code> (car → business)</td>
+<td>1 fuel</td>
+<td><code>20 × tier</code> coins, <code>5 × tier</code> xp</td>
+<td>Takes <code>30 s × tier</code> of real time. Car condition −2</td>
+</tr>
+<tr>
+<td><code>repair</code></td>
+<td><code>2 × (100 − condition) × classMult</code> coins</td>
+<td>Condition 100</td>
+<td>At the garage</td>
+</tr>
+<tr>
+<td><code>upgrade</code> (engine/turbo/tires/weight)</td>
+<td><code>base × 1.8^level</code></td>
+<td>One level, max 5</td>
+<td>base: engine 150, turbo 250, tires 100, weight 120</td>
+</tr>
+<tr>
+<td><code>race</code> (vs a rival)</td>
+<td>1 fuel</td>
+<td>Win: <code>50 + 30 × rivalTier</code> coins, +3 rep. Lose: 10 coins</td>
+<td>Condition −5 on win, −8 on loss</td>
+</tr>
+<tr>
+<td><code>buy</code> (showroom)</td>
+<td>catalog <code>price</code></td>
+<td>A car</td>
+<td>Needs a free garage slot and the unlock level</td>
+</tr>
+<tr>
+<td><code>sell</code></td>
+<td>—</td>
+<td><code>price × (0.4 + 0.6 × condition / 100)</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>rescue</code> (junkyard)</td>
+<td>150 coins</td>
+<td>Random wreck: 70% common, 25% rare, 5% legendary, condition 15–35</td>
+<td></td>
+</tr>
+<tr>
+<td><code>paint</code></td>
+<td>50 coins</td>
+<td>New color</td>
+<td></td>
+</tr>
+<tr>
+<td><code>slot</code> (more garage space)</td>
+<td><code>500 × slots</code></td>
+<td>+1 slot</td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>Fuel:</strong> max 10, +1 per minute of real time (<code>fuelAt</code> stores the last refill). The gas station's level raises the max later.</li>
+<li><strong>Breakdowns:</strong> a car under 20 condition has a 10% chance to break down on each job. A tow costs 40 coins.</li>
+<li><strong>Levels:</strong> next level at <code>100 × level^1.5</code> xp. Each level unlocks a model or a business.</li>
+<li><strong>Grand Prix:</strong> every third day, 8 entrants, single elimination. The winner gets <code>500</code> coins and a trophy.</li>
+</ul>
+<h3>Race formula (<code>engine.race(carA, carB, seed)</code>)</h3>
+<pre><code class="language-text">power  = base.power × (1 + 0.08·engine + 0.12·turbo)
+grip   = base.grip + tires
+weight = base.weight × (1 − 0.04·weight)
+cf     = 0.6 + 0.4 · condition / 100          // condition factor
+skill  = driver.skill / 100 (player: 0.5)
+accel  = power · cf · (1 + 0.03·grip) / weight · 40
+time   = sqrt(2 · 400 / accel) + reaction      // 400 m strip
+reaction = 0.15 + 0.35 · (1 − skill) · rng(seed)
+</code></pre>
+<p>The lower time wins. The same seed always gives the same result. <code>seed = day × 1000 + raceCounter</code>. The renderer only animates the times the engine returns.</p>
+<hr />
+<h2>6. Chaos events</h2>
+<p>Keep the existing fx (meteor, dinosaur, tornado, frogs, flood, ufo, party). They come from the Director or the storyteller, never from a player button.</p>
+<table>
+<thead>
+<tr>
+<th>chaos</th>
+<th>effect in the engine</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>meteor</code></td>
+<td>One random car −30 condition. A crater blocks a road tile for the day</td>
+</tr>
+<tr>
+<td><code>dinosaur</code></td>
+<td>All races at <code>track</code> are cancelled today</td>
+</tr>
+<tr>
+<td><code>tornado</code></td>
+<td>Moves one junkyard wreck to the player's garage for free</td>
+</tr>
+<tr>
+<td><code>frogs</code></td>
+<td>Every job pays ×2 for the rest of the day</td>
+</tr>
+<tr>
+<td><code>flood</code></td>
+<td>The lower road is closed and jobs there are paused</td>
+</tr>
+<tr>
+<td><code>ufo</code></td>
+<td>Abducts one NPC car for the day</td>
+</tr>
+<tr>
+<td><code>party</code></td>
+<td>+5 rep, all drivers +10 mood</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2>7. Renderer plan (<code>src/render/</code>)</h2>
+<p><strong>Map (<code>map.js</code>).</strong> Keep the road grid (vertical x = 48, 160, 264 and horizontal y = 64, 136 on the 320×200 logic grid) and the river. Replace buildings:</p>
+<table>
+<thead>
+<tr>
+<th>Slot (old)</th>
+<th>New building</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>apart</code></td>
+<td><strong>Your Garage</strong> (3 bays, doors open when a car enters)</td>
+</tr>
+<tr>
+<td><code>inc</code></td>
+<td>Showroom (glass front, a spinning car)</td>
+</tr>
+<tr>
+<td><code>lab</code></td>
+<td>Parts Shop</td>
+</tr>
+<tr>
+<td><code>bar</code></td>
+<td>Gas Station (pumps, price sign)</td>
+</tr>
+<tr>
+<td><code>church</code></td>
+<td>Junkyard (crane, stacked wrecks)</td>
+</tr>
+<tr>
+<td><code>hall</code></td>
+<td>City Hall (Grand Prix banner)</td>
+</tr>
+<tr>
+<td><code>news</code></td>
+<td>Pit Stop Press</td>
+</tr>
+<tr>
+<td><code>diner</code></td>
+<td>Rose's Diner (job business)</td>
+</tr>
+<tr>
+<td><code>house</code> + bottom strip</td>
+<td>Drag strip along the river, start lights, grandstand</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Cars (<code>cars.js</code>).</strong> Build a road graph from the grid: nodes at intersections and building doors, edges along roads. Cars drive on the right-hand lane, 2 px off the center line. Sprites have 4 directions. Speed scales with power. Driving puffs exhaust, and a broken car smokes. Cars yield at intersections (simple: wait if another car is within 6 px ahead in the same lane).</p>
+<p><strong>UI (<code>ui.js</code>).</strong>
+- HUD: coins, fuel bar with a refill timer, level and xp, rep, trophies, day and time.
+- Garage panel: one card per car with sprite, name, class, power/grip/condition bars and buttons for Job, Repair, Upgrade and Race.
+- Showroom, Parts and Junkyard open as modals from the building click.
+- Cards for challenge, offer and sponsor reuse the prayer card UI.
+- Pit Stop Press reuses the newspaper.</p>
+<p><strong>Race screen (<code>race.js</code>).</strong> Side view, full width. Grandstand, start tree lights (3 ambers, then green), two cars, speed lines, finish flag, and the winner's time. Animate <code>x(t) = ½·accel·t²</code> until each car's engine time. Skip the animation with reduced motion.</p>
+<p><strong>Jobs.</strong> Each business shows a <code>$</code> bubble when a job is ready. Clicking a car, then a business, sends the car there. A progress ring shows over the building. When it's done, a coin bubble pops and the player taps it to collect.</p>
+<hr />
+<h2>8. Art brief additions (<code>docs/art-brief.md</code>)</h2>
+<ul>
+<li>Same style as the town: cozy pixel art, original, hard pixels, one palette.</li>
+<li><strong>Top-down cars:</strong> 16×16 px per frame, 4 directions (N, E, S, W), 2 frames each (wheel turn). One sheet per shape: <code>assets/cars/&lt;shape&gt;.png</code> (8 frames wide). Paint areas use one pure key color (#ff00ff) so code can recolor them.</li>
+<li><strong>Side-view cars</strong> for the race screen: 48×24 px, 2 frames per shape: <code>assets/cars/&lt;shape&gt;_side.png</code>.</li>
+<li><strong>New buildings:</strong> garage, showroom, parts shop, gas station, junkyard, drag strip, at the sizes of the slots they replace.</li>
+<li><strong>UI:</strong> coin, fuel can, wrench, trophy, start lights, checkered flag.</li>
+<li><strong>FX:</strong> exhaust puff, engine smoke, sparks, tow truck.</li>
+</ul>
+<p>Until the art lands, the renderer draws code shapes (the same fallback the town uses today).</p>
+<hr />
+<h2>9. Story (<code>docs/story-bible.md</code>, rewritten)</h2>
+<p><strong>Premise.</strong> The town's founding rule is that whoever wins the Grand Prix runs the town. You just opened a run-down garage by the river. Every driver in town wants you to fail, except the ones who want to date you, and Rose, who wants your Mochi Mini.</p>
+<table>
+<thead>
+<tr>
+<th>Driver</th>
+<th>Garage</th>
+<th>Car</th>
+<th>Wants</th>
+<th>Secret</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>George (<code>gus</code>)</td>
+<td>Big George Motors</td>
+<td>Big Limo</td>
+<td>Keep winning the Grand Prix</td>
+<td>Hidden nitro tank</td>
+</tr>
+<tr>
+<td>Rose (<code>rosa</code>)</td>
+<td>Rose's Diner</td>
+<td>Pie Truck</td>
+<td>Beat George, once</td>
+<td>Burned the old bakery to collect the insurance and buy her truck</td>
+</tr>
+<tr>
+<td>Jake (<code>dex</code>)</td>
+<td>Jake's Tuning</td>
+<td>Bumble Hatch</td>
+<td>Build the fastest car alive</td>
+<td>Built George's nitro</td>
+</tr>
+<tr>
+<td>Lisa (<code>mina</code>)</td>
+<td>The Glitch Racing</td>
+<td>Comet GT</td>
+<td>Steal the town</td>
+<td>Races at night with no lights</td>
+</tr>
+<tr>
+<td>Dr. Emily (<code>ada</code>)</td>
+<td>Lab</td>
+<td>Thunder X (prototype)</td>
+<td>Prove the track is a simulation</td>
+<td>Her car is faster than physics allows</td>
+</tr>
+<tr>
+<td>Mike (<code>clawd</code>)</td>
+<td>Agents Inc.</td>
+<td>A self-driving van</td>
+<td>IPO a car company</td>
+<td>The van drives him</td>
+</tr>
+<tr>
+<td>Sarah (<code>pip</code>)</td>
+<td>Pit Stop Press</td>
+<td>Scooter</td>
+<td>A scandal per day</td>
+<td>Bets on races she reports</td>
+</tr>
+<tr>
+<td>Father Tom (<code>lou</code>)</td>
+<td>Junkyard (the old church)</td>
+<td>Hearse</td>
+<td>Fill the pews</td>
+<td>Sells parts from the wrecks at night</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Arcs (4 to 5 chapters each):</strong>
+1. <strong>The Nitro Scandal.</strong> Clues leak that George cheats. It ends at a Grand Prix where Jake has to choose a side.
+2. <strong>Pie Truck Glory.</strong> Rose trains to beat George. You can sponsor her.
+3. <strong>Ghost Racer.</strong> Someone races the river road at 3 AM with no lights.
+4. <strong>Mike's IPO.</strong> Agents Inc. launches a self-driving car, and it keeps driving to the junkyard.
+5. <strong>The Edge of the Map.</strong> Dr. Emily's Thunder X reaches the map's edge.
+6. <strong>Junkyard Legend.</strong> Father Tom finds a legendary wreck, and everyone wants it.</p>
+<p>Every day has one race beat, one love or feud beat, and one absurd beat. You are never punished: declined challenges cost nothing, but drivers remember.</p>
+<hr />
+<h2>10. Director and storyteller</h2>
+<p><strong>Director prompt changes (<code>src/director.js</code>):</strong>
+- Replace "god" with "garage owner (the player)".
+- Send a garage summary: <code>player</code> plus the player's cars (model, condition, upgrades, wins).
+- Rules: 25 to 50 events, 3 to 6 headlines, 1 to 3 <code>race</code> events, at most 2 cards (<code>challenge</code>, <code>offer</code>, <code>sponsor</code>) spaced 0.2 apart, at most 1 <code>chaos</code>, at most 1 <code>invent</code>, and a <code>grandprix</code> when <code>day % 3 == 0</code>.
+- "Never state race winners or coin amounts. The engine decides."
+- Include the new story bible.</p>
+<p><strong>Storyteller (<code>src/storyteller.js</code>):</strong> keep the storylet engine (condition + weight + seeded rng). Rewrite the content: rival trash talk, challenges scaled to the player's best car, sponsor deals once rep ≥ 30, breakdowns for low-condition NPC cars, junk arrivals, and the six arcs.</p>
+<hr />
+<h2>11. Milestones</h2>
+<p>Each milestone lands on <code>main</code> as a few small commits. <strong>Owner</strong> means who writes the code. The other agent reviews the pushed commits.</p>
+<h3>CT0: Freeze (Claude, 30 min)</h3>
+<ul>
+<li>Tag the current <code>main</code> as <code>v1-ai-town</code>.</li>
+<li>Add this plan as <code>docs/car-town-plan.md</code>.</li>
+<li><strong>Done when:</strong> the tag exists and the plan is in the repo.</li>
+</ul>
+<h3>CT1: Data and engine (Codex builds, Claude reviews, 1 to 2 days)</h3>
+<ul>
+<li>Add <code>src/data/cars.js</code> and <code>src/data/economy.js</code>.</li>
+<li>In <code>src/engine.js</code>: the new <code>TYPES</code>, <code>validate</code>, <code>apply</code>, <code>act(world, action, seed)</code>, <code>race(a, b, seed)</code>, <code>grandPrix(world, entrants, seed)</code>, and clamps.</li>
+<li>Write the new <code>state/world.json</code> and a sample <code>state/events.json</code>.</li>
+<li>Tests: <code>engine.test.js</code>, <code>race.test.js</code>, <code>economy.test.js</code>.</li>
+<li><strong>Done when:</strong> <code>npm test</code> passes, the same seed gives the same race result, 10,000 random actions never make coins negative, and the sample day fully validates.</li>
+</ul>
+<h3>CT2: Town, cars and garage (Codex builds, Claude reviews, 2 days)</h3>
+<ul>
+<li>Split <code>src/render.js</code> into <code>src/render/</code>.</li>
+<li>New buildings, the road graph, cars that drive, HUD, garage panel and the job loop.</li>
+<li>Delete god powers and actions. Keep the chaos fx module.</li>
+<li>Rename to <code>demo/car-town.html</code>.</li>
+<li><strong>Done when:</strong> you can start, send a car on a job, collect coins, repair it, and see the save survive a reload. The smoke test passes.</li>
+</ul>
+<h3>CT3: Races, showroom, parts and junkyard (Codex builds, Claude reviews, 2 days)</h3>
+<ul>
+<li>Race screen with the start lights and the animation from engine times.</li>
+<li>Showroom, parts and junkyard modals. Challenge, offer and sponsor cards.</li>
+<li><strong>Done when:</strong> buy, upgrade, rescue, race and sell all work from the UI, and each one has a smoke-test step.</li>
+</ul>
+<h3>CT4: Story (Claude writes, Codex wires, 1 day)</h3>
+<ul>
+<li>Rewrite <code>docs/story-bible.md</code>, the storyteller storylets and the Director prompt.</li>
+<li>Grand Prix every third day.</li>
+<li><strong>Done when:</strong> 30 seeded storyteller days are fully valid, and one real <code>npm run director</code> run produces a valid day.</li>
+</ul>
+<h3>CT5: Art (art brief by Claude; images by an image assistant or Haoqing)</h3>
+<ul>
+<li>Extend <code>docs/art-brief.md</code> and <code>assets/manifest.json</code>.</li>
+<li>The renderer loads sprites, with the code-drawn fallback kept.</li>
+<li><strong>Done when:</strong> every car shape and building has art, and the fallback still works with <code>assets/</code> removed.</li>
+</ul>
+<h3>CT6: Nightly inventions (Orca: Claude coordinates, Codex builds)</h3>
+<ul>
+<li>An <code>invent</code> event creates an Orca task: "Add model <code>&lt;id&gt;</code> to <code>src/data/cars.js</code> (or a part to <code>economy.js</code>) per spec, reuse an existing shape, and add a test."</li>
+<li>Claude reviews it against the spec and the economy balance (price per power within ±20% of the same class).</li>
+<li>At most 1 invention per day.</li>
+<li><strong>Done when:</strong> a Director day with an <code>invent</code> event ends in a pushed commit with a new car in the showroom.</li>
+</ul>
+<h3>CT7: Later</h3>
+<ul>
+<li>Race friends' ghost cars from a shared JSON file.</li>
+<li>A public read-only town page.</li>
+<li>Phone controls through Orca.</li>
+</ul>
+<hr />
+<h2>12. Kickoff prompts</h2>
+<p><strong>For Claude (planner and reviewer):</strong></p>
+<blockquote>
+<p>Read <code>docs/car-town-plan.md</code> in HQingXuan/agent-town. Do CT0. Then write a task list for CT1 as a GitHub issue, with one checkbox per function and test from the plan. Don't write CT1 code. When Codex pushes CT1, review its commits against sections 3–5 of the plan and the ground rules.</p>
+</blockquote>
+<p><strong>For Codex (builder):</strong></p>
+<blockquote>
+<p>Read <code>docs/car-town-plan.md</code> in HQingXuan/agent-town. Implement CT1 on <code>main</code>: <code>src/data/cars.js</code>, <code>src/data/economy.js</code>, the engine changes, the new <code>state/</code> files and the three test files, exactly as sections 3–5 describe. Run <code>npm test</code> until it passes, then commit and push to <code>main</code>.</p>
+</blockquote>
+<p>Repeat the same pattern for each milestone: Claude plans and reviews, Codex builds.</p>
+</main>
+
+<script>
+(() => {
+'use strict';
+const $ = id => document.getElementById(id);
+const rand = (a, b) => a + Math.random() * (b - a);
+const pick = a => a[Math.floor(Math.random() * a.length)];
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const mulberry = s => () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+
+// ---------- catalog + economy (same numbers as the plan) ----------
+const CLASS = { C: 1, B: 1.5, A: 2.5, S: 4 };
+const CARS = {
+  'rusty-pickup': { name: 'Rusty Pickup', cls: 'C', power: 70,  grip: 3, weight: 1500, price: 0,     unlock: 1,  rarity: 'common',    shape: 'pickup' },
+  'mochi-mini':   { name: 'Mochi Mini',   cls: 'C', power: 80,  grip: 5, weight: 850,  price: 400,   unlock: 1,  rarity: 'common',    shape: 'hatch' },
+  'tofu-van':     { name: 'Tofu Van',     cls: 'C', power: 90,  grip: 4, weight: 1400, price: 500,   unlock: 2,  rarity: 'common',    shape: 'van' },
+  'bumble-hatch': { name: 'Bumble Hatch', cls: 'B', power: 130, grip: 6, weight: 1000, price: 1200,  unlock: 3,  rarity: 'common',    shape: 'hatch' },
+  'pie-truck':    { name: 'Pie Truck',    cls: 'B', power: 150, grip: 4, weight: 1700, price: 1500,  unlock: 4,  rarity: 'rare',      shape: 'van' },
+  'comet-gt':     { name: 'Comet GT',     cls: 'A', power: 240, grip: 7, weight: 1250, price: 4000,  unlock: 6,  rarity: 'rare',      shape: 'coupe' },
+  'big-limo':     { name: 'Big Limo',     cls: 'A', power: 260, grip: 5, weight: 2100, price: 5000,  unlock: 8,  rarity: 'rare',      shape: 'limo' },
+  'thunder-x':    { name: 'Thunder X',    cls: 'S', power: 480, grip: 9, weight: 1150, price: 15000, unlock: 12, rarity: 'legendary', shape: 'super', locked: true },
+};
+const ECO = {
+  fuelMax: 10, refill: 8, slots: 4, rescue: 150, fill: 30, tow: 40, losePay: 10,
+  jobPay: t => 20 * t, jobXp: t => 5 * t, jobTime: t => 3 + 2 * t, jobWear: 6,
+  winPay: tier => 50 + 30 * tier,
+  repair: c => Math.ceil(2 * (100 - c.cond) * CLASS[CARS[c.model].cls]),
+  upBase: { engine: 150, tires: 100 }, upCost: (k, l) => Math.round(ECO.upBase[k] * 1.8 ** l),
+  xpNeed: l => Math.round(100 * l ** 1.5),
+};
+const stats = c => { const b = CARS[c.model]; return { power: b.power * (1 + 0.08 * c.up.engine), grip: b.grip + c.up.tires, weight: b.weight }; };
+function raceRun(c, skill, r) {
+  const s = stats(c), cf = 0.6 + 0.4 * c.cond / 100;
+  const accel = s.power * cf * (1 + 0.03 * s.grip) / s.weight * 40, reaction = 0.15 + 0.35 * (1 - skill) * r;
+  return { accel, reaction, time: Math.sqrt(800 / accel) + reaction };
+}
+let raceN = 0;
+function race(a, sa, b, sb) { const r = mulberry(day * 1000 + (++raceN)); return [raceRun(a, sa, r()), raceRun(b, sb, r())]; }
+
+// ---------- world ----------
+const DRIVERS = {
+  gus:  { name: 'George', tier: 2, skill: .6, tag: '#e67e22', lines: ['Nobody passes George.', 'My limo has… normal fuel.', 'Win the Grand Prix, run the town.'] },
+  rosa: { name: 'Rose',   tier: 1, skill: .5, tag: '#e84a7f', lines: ['Pie delivery! Out of my lane!', 'One day I beat George.', 'Nice car. Shame if it got flour on it.'] },
+  mina: { name: 'Lisa',   tier: 3, skill: .8, tag: '#8e44ad', lines: ['Headlights are for cowards.', 'Race me. I dare you.', 'I own the night.'] },
+  dex:  { name: 'Jake',   tier: 2, skill: .7, tag: '#10a37f', lines: ['It works on my car.', 'I can add nitro to anything.', 'Who touched my wrench?'] },
+};
+const P = { name: 'You', skill: .5 };
+const state = { coins: 300, fuel: 10, fuelT: 0, xp: 0, lvl: 1, rep: 10, tro: 0, sponsor: 0, frogs: 0 };
+let uid = 0;
+const mk = (model, owner, paint, cond) => ({ id: 'c' + (++uid), model, owner, paint, cond, up: { engine: 0, tires: 0 }, x: 0, y: 0, dir: 'S', path: [], st: 'home', wait: rand(1, 4), bubble: null, wins: 0 });
+const cars = [mk('mochi-mini', 'me', '#e74c3c', 82), mk('rusty-pickup', 'me', '#c46b2d', 34),
+  mk('big-limo', 'gus', '#262a35', 90), mk('pie-truck', 'rosa', '#ff8fb1', 75), mk('comet-gt', 'mina', '#8e44ad', 95), mk('bumble-hatch', 'dex', '#27ae60', 88)];
+const mine = () => cars.filter(c => c.owner === 'me');
+const rivalCar = id => cars.find(c => c.owner === id);
+
+// ---------- canvas ----------
+const W = 320, H = 200, S = 3;
+const cv = $('town'); cv.width = W * S; cv.height = H * S; const ctx = cv.getContext('2d');
+const low = document.createElement('canvas'); low.width = W; low.height = H; const g = low.getContext('2d');
+const bgc = document.createElement('canvas'); bgc.width = W; bgc.height = H; const b = bgc.getContext('2d');
+
+// ---------- map + road graph ----------
+const RV = [48, 160, 264], RH = [64, 136], CX = RV.map(x => x + 8), CY = RH.map(y => y + 8);
+const B = [
+  { id: 'diner', name: "Rose's Diner",  x: 4,   y: 30, w: 40, h: 33, wall: '#ecd2a8', roof: '#c0392b', door: 24,  biz: 1 },
+  { id: 'hall',  name: 'City Hall',     x: 78,  y: 14, w: 70, h: 49, wall: '#e3e7ee', roof: '#55678f', door: 112 },
+  { id: 'news',  name: 'Pit Stop Press', x: 180, y: 26, w: 44, h: 37, wall: '#f4e7c5', roof: '#3f3f46', door: 202, biz: 2 },
+  { id: 'gas',   name: 'Gas',           x: 228, y: 34, w: 32, h: 29, wall: '#f5f6fa', roof: '#e1b12c', door: 244 },
+  { id: 'junk',  name: 'Junkyard',      x: 284, y: 22, w: 32, h: 41, door: 300 },
+  { id: 'garage', name: 'Your Garage',  x: 4,   y: 88, w: 40, h: 46, wall: '#8e98ab', roof: '#2f3640', door: 24 },
+  { id: 'show',  name: 'Showroom',      x: 68,  y: 90, w: 52, h: 45, wall: '#dfe6ee', roof: '#2e86de', door: 94 },
+  { id: 'parts', name: 'Parts',         x: 124, y: 98, w: 34, h: 37, wall: '#f0c27b', roof: '#6d4c41', door: 141 },
+  { id: 'pizza', name: 'Pizza Palace',  x: 284, y: 96, w: 32, h: 38, wall: '#ffe0b2', roof: '#2e7d32', door: 300, biz: 3 },
+];
+const BB = Object.fromEntries(B.map(x => [x.id, x]));
+B.forEach(x => { x.dy = x.y + x.h <= 64 ? CY[0] : CY[1]; if (x.biz) x.job = { st: 'ready', t: 0 }; });
+const nodes = [], adj = [];
+const node = (x, y) => { let i = nodes.findIndex(n => n.x === x && n.y === y); if (i < 0) { i = nodes.length; nodes.push({ x, y }); adj.push([]); } return i; };
+const link = (a, c) => { const d = Math.hypot(nodes[a].x - nodes[c].x, nodes[a].y - nodes[c].y); adj[a].push([c, d]); adj[c].push([a, d]); };
+for (const y of CY) { const xs = [...new Set([4, 316, ...CX, ...B.filter(x => x.dy === y).map(x => x.door)])].sort((p, q) => p - q); for (let i = 1; i < xs.length; i++) link(node(xs[i - 1], y), node(xs[i], y)); }
+for (const x of CX) { const ys = [4, ...CY]; for (let i = 1; i < ys.length; i++) link(node(x, ys[i - 1]), node(x, ys[i])); }
+const doorNode = bd => node(bd.door, bd.dy);
+function route(from, to) {
+  const dist = nodes.map(() => Infinity), prev = nodes.map(() => -1), done = new Set(); dist[from] = 0;
+  while (done.size < nodes.length) {
+    let u = -1; for (let i = 0; i < nodes.length; i++) if (!done.has(i) && (u < 0 || dist[i] < dist[u])) u = i;
+    if (u < 0 || dist[u] === Infinity) break; done.add(u); if (u === to) break;
+    for (const [v, d] of adj[u]) if (dist[u] + d < dist[v]) { dist[v] = dist[u] + d; prev[v] = u; }
+  }
+  const p = []; for (let u = to; u >= 0; u = prev[u]) { p.unshift({ ...nodes[u], n: u }); if (u === from) break; }
+  return p;
+}
+const nearest = (x, y) => nodes.reduce((best, n, i) => Math.hypot(n.x - x, n.y - y) < Math.hypot(nodes[best].x - x, nodes[best].y - y) ? i : best, 0);
+function goTo(c, n) { c.path = route(nearest(c.x, c.y), n).slice(1); c.st = 'drive'; }
+
+// ---------- drawing helpers ----------
+function shade(hex, k) {
+  const n = parseInt(hex.slice(1), 16), ch = [n >> 16, n >> 8 & 255, n & 255].map(v => Math.max(0, Math.min(255, Math.round(k < 1 ? v * k : v + (255 - v) * (k - 1)))));
+  return '#' + ch.map(v => v.toString(16).padStart(2, '0')).join('');
+}
+const SHAPE = { hatch: { L: 9, w: 5 }, pickup: { L: 11, w: 5 }, van: { L: 11, w: 6 }, coupe: { L: 11, w: 5 }, limo: { L: 14, w: 5 }, super: { L: 11, w: 5 } };
+const GLASS = '#a8dcf5';
+function carTop(c2, cx, cy, dir, shape, paint, cond) {
+  const { L, w } = SHAPE[shape], hw = Math.floor(w / 2), f0 = -Math.floor(L / 2); cx = Math.round(cx); cy = Math.round(cy);
+  const R = (f, s, fl, sl, col) => { c2.fillStyle = col;
+    if (dir === 'E') c2.fillRect(cx + f, cy + s, fl, sl); else if (dir === 'W') c2.fillRect(cx - f - fl, cy + s, fl, sl);
+    else if (dir === 'S') c2.fillRect(cx + s, cy + f, sl, fl); else c2.fillRect(cx + s, cy - f - fl, sl, fl); };
+  const dark = shade(paint, .6), light = shade(paint, 1.35), s0 = -hw, s1 = -hw + w;
+  R(f0 + 1, s0 + 1, L, w, 'rgba(0,0,0,.28)');
+  for (const f of [f0 + 1, f0 + L - 3]) { R(f, s0 - 1, 2, 1, '#18181e'); R(f, s1, 2, 1, '#18181e'); }
+  R(f0, s0, L, w, paint); R(f0, s1 - 1, L, 1, dark);
+  R(f0 + L - 1, s0, 1, 1, '#fff3b0'); R(f0 + L - 1, s1 - 1, 1, 1, '#fff3b0'); R(f0, s0, 1, 1, '#d63031'); R(f0, s1 - 1, 1, 1, '#d63031');
+  const mid = w - 2;
+  if (shape === 'hatch') { R(f0 + 2, s0 + 1, 4, mid, light); R(f0 + 6, s0 + 1, 1, mid, GLASS); R(f0 + 1, s0 + 1, 1, mid, '#7fb3d5'); }
+  if (shape === 'pickup') { R(f0 + 1, s0 + 1, 4, mid, dark); R(f0 + 5, s0 + 1, 3, mid, light); R(f0 + 8, s0 + 1, 1, mid, GLASS); }
+  if (shape === 'van') { R(f0 + 1, s0 + 1, L - 4, mid, light); R(f0 + L - 3, s0 + 1, 1, mid, GLASS); }
+  if (shape === 'coupe') { R(f0, s0, 1, w, '#1e1e24'); R(f0 + 3, s0 + 1, 1, mid, '#7fb3d5'); R(f0 + 4, s0 + 1, 3, mid, light); R(f0 + 7, s0 + 1, 1, mid, GLASS); }
+  if (shape === 'limo') { R(f0 + 2, s0 + 1, 9, mid, '#3c4252'); R(f0 + 11, s0 + 1, 1, mid, GLASS); R(f0 + 5, s0, 1, w, '#c9a227'); }
+  if (shape === 'super') { R(f0, s0, 1, w, '#1e1e24'); R(f0, s0 + hw, L, 1, '#ffffff'); R(f0 + 5, s0 + 1, 2, mid, GLASS); }
+  if (cond < 40) { R(f0 + 2, s0, 1, 1, '#8a5a2b'); R(f0 + L - 4, s1 - 1, 1, 1, '#8a5a2b'); R(f0 + 4, s1 - 1, 1, 1, '#6e4520'); }
+}
+const SIDE_L = { hatch: 30, pickup: 36, van: 34, coupe: 36, limo: 46, super: 36 };
+function carSide(c2, fx, gy, shape, paint, spin) {
+  const L = SIDE_L[shape], x = Math.round(fx - L), y = Math.round(gy), dark = shade(paint, .6), light = shade(paint, 1.3);
+  const R = (a, bb, w, h, col) => { c2.fillStyle = col; c2.fillRect(x + a, y + bb, w, h); };
+  R(2, 0, L - 2, 2, 'rgba(0,0,0,.3)');
+  const low = shape === 'super' || shape === 'coupe';
+  R(0, low ? -9 : -11, L, low ? 6 : 8, paint); R(0, -4, L, 2, dark);
+  if (shape === 'hatch') { R(7, -18, 15, 7, light); R(9, -17, 5, 5, GLASS); R(15, -17, 5, 5, GLASS); }
+  if (shape === 'pickup') { R(18, -19, 11, 8, light); R(21, -18, 6, 5, GLASS); R(2, -13, 14, 2, dark); }
+  if (shape === 'van') { R(2, -21, L - 9, 10, light); for (let i = 5; i < L - 10; i += 8) R(i, -19, 6, 5, GLASS); R(L - 7, -16, 3, 4, GLASS); }
+  if (shape === 'coupe') { R(11, -14, 15, 5, light); R(13, -13, 10, 4, GLASS); R(0, -12, 4, 2, '#1e1e24'); }
+  if (shape === 'limo') { R(9, -17, 28, 6, '#3c4252'); for (let i = 11; i < 35; i += 7) R(i, -16, 5, 4, GLASS); R(18, -9, 1, 4, '#c9a227'); }
+  if (shape === 'super') { R(12, -12, 13, 3, light); R(14, -12, 9, 2, GLASS); R(0, -13, 5, 2, '#1e1e24'); R(0, -8, L, 1, '#fff'); }
+  R(L - 1, low ? -8 : -9, 1, 2, '#fff3b0'); R(0, low ? -8 : -9, 1, 2, '#d63031');
+  for (const wx of [7, L - 8]) { R(wx - 3, -5, 7, 5, '#18181e'); R(wx - 2, -6, 5, 7, '#18181e'); R(wx - 1, -4, 3, 3, '#9aa0ab');
+    const a = spin || 0, px = Math.round(Math.cos(a) * 1.4), py = Math.round(Math.sin(a) * 1.4); R(wx + px, -3 + py, 1, 1, '#18181e'); }
+}
+
+// ---------- background ----------
+function tree(x, y) { b.fillStyle = '#6b4a2b'; b.fillRect(x - 1, y - 3, 2, 3); b.fillStyle = '#2f7d3a'; b.fillRect(x - 4, y - 9, 9, 6); b.fillRect(x - 3, y - 11, 7, 9); b.fillStyle = '#3f9b4a'; b.fillRect(x - 3, y - 10, 4, 3); }
+function wall(d) {
+  const { x, y, w, h } = d, rh = Math.min(10, (h * .3) | 0);
+  b.fillStyle = 'rgba(0,0,0,.25)'; b.fillRect(x + 2, y + h, w, 2);
+  b.fillStyle = d.wall; b.fillRect(x, y + rh, w, h - rh);
+  b.fillStyle = d.roof; b.fillRect(x - 2, y, w + 4, rh); b.fillStyle = 'rgba(0,0,0,.15)'; for (let i = y + 3; i < y + rh - 1; i += 3) b.fillRect(x - 2, i, w + 4, 1);
+  b.fillStyle = 'rgba(0,0,0,.3)'; b.fillRect(x - 2, y + rh - 1, w + 4, 1);
+  return rh;
+}
+function win(x, y, w = 5, h = 5) { b.fillStyle = '#2c3e50'; b.fillRect(x - 1, y - 1, w + 2, h + 2); b.fillStyle = GLASS; b.fillRect(x, y, w, h); b.fillStyle = '#d4ecf7'; b.fillRect(x, y, 2, 2); }
+function drawBG() {
+  b.fillStyle = '#6db35a'; b.fillRect(0, 0, W, H);
+  for (let i = 0; i < 1500; i++) { b.fillStyle = Math.random() < .5 ? '#62a851' : '#7cc266'; b.fillRect(rand(0, W) | 0, rand(0, H) | 0, 1, 1); }
+  // park + pond
+  b.fillStyle = '#5ea54d'; b.fillRect(177, 81, 86, 54);
+  for (let dy = -10; dy <= 10; dy++) for (let dx = -22; dx <= 22; dx++) { const e = (dx / 22) ** 2 + (dy / 10) ** 2; if (e <= 1) { b.fillStyle = e > .8 ? '#7fb8e8' : '#3f86d3'; b.fillRect(220 + dx, 108 + dy, 1, 1); } }
+  // roads
+  b.fillStyle = '#575e6c'; for (const ry of RH) b.fillRect(0, ry, W, 16); for (const rx of RV) b.fillRect(rx, 0, 16, 152);
+  b.fillStyle = '#9aa0ab'; for (const ry of RH) { b.fillRect(0, ry - 1, W, 1); b.fillRect(0, ry + 16, W, 1); } for (const rx of RV) { b.fillRect(rx - 1, 0, 1, 152); b.fillRect(rx + 16, 0, 1, 152); }
+  b.fillStyle = '#575e6c'; for (const rx of RV) for (const ry of RH) b.fillRect(rx - 1, ry - 1, 18, 18);
+  const inV = x => RV.some(r => x >= r - 1 && x < r + 17), inH = y => RH.some(r => y >= r - 1 && y < r + 17);
+  b.fillStyle = '#e8d36a';
+  for (let x = 0; x < W; x += 8) if (!inV(x) && !inV(x + 4)) for (const ry of RH) b.fillRect(x, ry + 7, 4, 1);
+  for (const rx of RV) for (let y = 0; y < 152; y += 8) if (!inH(y) && !inH(y + 4)) b.fillRect(rx + 7, y, 1, 4);
+  // drag strip
+  b.fillStyle = '#4a4f5c'; b.fillRect(0, 158, W, 26); b.fillStyle = '#fff'; for (let x = 0; x < W; x += 10) b.fillRect(x, 170, 6, 1);
+  b.fillStyle = '#e9e9e9'; b.fillRect(0, 158, W, 1); b.fillRect(0, 183, W, 1);
+  for (let i = 0; i < 13; i++) { b.fillStyle = (i % 2) ? '#111' : '#fff'; b.fillRect(306, 159 + i * 2, 2, 2); b.fillStyle = (i % 2) ? '#fff' : '#111'; b.fillRect(308, 159 + i * 2, 2, 2); }
+  b.fillStyle = '#fff'; b.fillRect(14, 159, 1, 24);
+  b.fillStyle = '#8b6b4a'; for (let x = 0; x < W; x += 6) b.fillRect(x, 154, 1, 4); b.fillRect(0, 155, W, 1);
+  b.fillStyle = '#d8c58e'; b.fillRect(0, 184, W, 2); b.fillStyle = '#3d7fd1'; b.fillRect(0, 186, W, 14);
+  b.fillStyle = '#6aa7ec'; for (let x = 0; x < W; x += 7) { b.fillRect(x, 190, 3, 1); b.fillRect(x + 3, 195, 3, 1); }
+  b.fillStyle = '#2d2d33'; b.fillRect(6, 150, 1, 8); b.fillRect(5, 150, 3, 6);
+  [[12, 22], [36, 20], [154, 58], [192, 22], [262, 28], [252, 96], [258, 130], [205, 132], [240, 132], [30, 84], [150, 90]].forEach(([x, y]) => tree(x, y));
+  // buildings
+  for (const d of B) {
+    if (d.id === 'junk') {
+      b.fillStyle = '#a58c6a'; b.fillRect(d.x, d.y + 6, d.w, d.h - 6); b.fillStyle = '#6e5a42'; for (let x = d.x; x < d.x + d.w; x += 3) b.fillRect(x, d.y + d.h - 3, 1, 3);
+      b.fillRect(d.x, d.y + 6, d.w, 1); b.fillRect(d.x, d.y + 6, 1, d.h - 6); b.fillRect(d.x + d.w - 1, d.y + 6, 1, d.h - 6);
+      const wr = ['#7f8c8d', '#8a5a2b', '#5d6d7e', '#a04000', '#6c5b7b'];
+      for (let i = 0; i < 9; i++) { const wx = d.x + 3 + (i % 3) * 9, wy = d.y + 26 - Math.floor(i / 3) * 5; b.fillStyle = wr[i % 5]; b.fillRect(wx, wy, 8, 4); b.fillStyle = '#2b2b2b'; b.fillRect(wx + 1, wy + 4, 2, 1); b.fillRect(wx + 5, wy + 4, 2, 1); }
+      b.fillStyle = '#e1b12c'; b.fillRect(d.x + 25, d.y + 2, 2, 34); b.fillRect(d.x + 8, d.y + 2, 19, 2);
+      continue;
+    }
+    const rh = wall(d), by = d.y + d.h;
+    if (d.id === 'garage') { b.fillStyle = '#5d6577'; b.fillRect(d.x + 1, d.y + rh + 1, d.w - 2, 4); b.fillStyle = '#ffc83d'; b.fillRect(d.x + 8, d.y + rh + 2, 24, 2); }
+    else if (d.id === 'show') { b.fillStyle = '#9fd3f0'; b.fillRect(d.x + 3, d.y + rh + 3, d.w - 6, d.h - rh - 6); b.fillStyle = '#d4ecf7'; for (let i = 0; i < 4; i++) b.fillRect(d.x + 8 + i * 11, d.y + rh + 4, 2, d.h - rh - 9); b.fillStyle = '#c8ced8'; b.fillRect(d.x + 14, by - 12, 24, 6); }
+    else if (d.id === 'gas') { b.fillStyle = '#d63031'; b.fillRect(d.x + 6, by - 9, 4, 7); b.fillRect(d.x + 20, by - 9, 4, 7); b.fillStyle = '#fff'; b.fillRect(d.x + 7, by - 8, 2, 2); b.fillRect(d.x + 21, by - 8, 2, 2); b.fillStyle = '#2d3436'; b.fillRect(d.x + 12, d.y + rh + 2, 8, 5); }
+    else if (d.id === 'parts') { win(d.x + 4, d.y + rh + 4, 8, 6); win(d.x + 21, d.y + rh + 4, 8, 6); b.fillStyle = '#2d3436'; b.fillRect(d.x + 2, by - 6, 4, 6); b.fillRect(d.x + 28, by - 9, 4, 9); b.fillStyle = '#636e72'; b.fillRect(d.x + 3, by - 5, 2, 1); b.fillRect(d.x + 29, by - 8, 2, 1); b.fillStyle = '#4a2f1d'; b.fillRect(d.door - 3, by - 9, 6, 9); }
+    else if (d.id === 'hall') { b.fillStyle = '#c4cbd8'; for (let cx2 = d.x + 4; cx2 < d.x + d.w - 3; cx2 += 9) b.fillRect(cx2, d.y + rh + 2, 3, d.h - rh - 3); b.fillStyle = '#d63031'; b.fillRect(d.x + 10, d.y + rh + 8, d.w - 20, 7); b.fillStyle = '#fff'; for (let i = 0; i < 9; i++) b.fillRect(d.x + 13 + i * 5, d.y + rh + 10, 3, 3); }
+    else {
+      for (let wy = d.y + rh + 4; wy + 5 < by - 10; wy += 9) for (let wx = d.x + 4; wx + 5 < d.x + d.w - 2; wx += 9) win(wx, wy);
+      b.fillStyle = '#4a2f1d'; b.fillRect(d.door - 3, by - 9, 6, 9);
+      if (d.id === 'diner') { for (let i = 0; i < d.w; i += 4) { b.fillStyle = i % 8 ? '#fff' : '#c0392b'; b.fillRect(d.x + i, d.y + rh, 4, 3); } }
+      if (d.id === 'pizza') { b.fillStyle = '#f39c12'; b.fillRect(d.x + 12, d.y - 6, 9, 6); b.fillStyle = '#c0392b'; b.fillRect(d.x + 14, d.y - 5, 2, 2); b.fillRect(d.x + 17, d.y - 3, 2, 2); }
+      if (d.id === 'news') { b.fillStyle = '#fff'; b.fillRect(d.x + 30, by - 8, 8, 6); b.fillStyle = '#555'; for (let i = 0; i < 3; i++) b.fillRect(d.x + 31, by - 7 + i * 2, 6, 1); }
+    }
+  }
+}
+drawBG();
+const BAYS = [9, 19, 29, 39].map(x => ({ x, y: 122 }));
+
+// ---------- ui: hud, paper, toast, card, build ----------
+const old = [];
+function news(head, sub) {
+  const ph = $('pHead'); old.unshift(ph.textContent); if (old.length > 5) old.pop();
+  ph.textContent = head; $('pSub').textContent = sub || '';
+  ph.classList.remove('flash'); void ph.offsetWidth; ph.classList.add('flash');
+  const ul = $('pOld'); ul.textContent = ''; old.forEach(h => { const li = document.createElement('li'); li.textContent = h; ul.appendChild(li); });
+}
+let toastT = 0;
+function toast(t) { $('toast').textContent = t; $('toast').classList.add('show'); toastT = 2.6; }
+let card = null;
+function showCard(from, text, yes, onYes, onNo) {
+  if (card) return false;
+  card = { onYes, onNo, t: 16 }; $('cFrom').textContent = from; $('cTxt').textContent = text; $('cYes').textContent = yes || 'Accept';
+  $('card').classList.add('show'); return true;
+}
+function endCard(ok) { if (!card) return; const c = card; card = null; $('card').classList.remove('show'); (ok ? c.onYes : c.onNo)(); hud(); renderGarage(); }
+$('cYes').onclick = () => endCard(true); $('cNo').onclick = () => endCard(false);
+let build = null;
+function startBuild(file, code, done) { build = { code, done, p: 0, shown: 0 }; $('bTitle').textContent = '⚙ Codex is building ' + file; $('bCode').textContent = ''; $('build').classList.add('show'); }
+function hud() {
+  $('hCoins').textContent = Math.floor(state.coins).toLocaleString(); $('hFuelN').textContent = state.fuel;
+  $('hFuel').style.width = state.fuel / ECO.fuelMax * 100 + '%';
+  $('hFuelT').textContent = state.fuel < ECO.fuelMax ? ` +1 in ${Math.ceil(ECO.refill - state.fuelT)}s` : '';
+  $('hLvl').textContent = state.lvl; $('hXp').style.width = Math.min(100, state.xp / ECO.xpNeed(state.lvl) * 100) + '%';
+  $('hTro').textContent = state.tro; $('hRep').textContent = state.rep;
+  const bf = []; if (state.frogs > 0) bf.push(`🐸 Jobs ×2 (${Math.ceil(state.frogs)}s)`); if (state.sponsor) bf.push(`🥧 Sponsor +${state.sponsor}/win`);
+  $('hBuff').hidden = !bf.length; $('hBuff').textContent = bf.join(' · ');
+}
+function earn(coins, xp) {
+  state.coins = Math.max(0, state.coins + coins); state.xp += xp || 0;
+  while (state.xp >= ECO.xpNeed(state.lvl)) { state.xp -= ECO.xpNeed(state.lvl); state.lvl++;
+    const un = Object.entries(CARS).find(([, c]) => c.unlock === state.lvl); toast(`⭐ Level ${state.lvl}!` + (un ? ` ${un[1].name} unlocked` : '')); }
+  hud();
+}
+const spend = n => { if (state.coins < n) { toast('Not enough coins'); return false; } state.coins -= n; hud(); return true; };
+
+// ---------- garage panel ----------
+function miniCar(c, w, h, k) {
+  const m = document.createElement('canvas'); m.width = w; m.height = h; const mc = m.getContext('2d');
+  carTop(mc, w / 2, h / 2, 'E', CARS[c.model].shape, c.paint, c.cond ?? 100); return m;
+}
+const STATUS = { home: 'In the garage', drive: 'Driving', job: 'Working a job', race: 'Racing', back: 'Heading home', broken: 'Broken down, towing' };
+function bar(label, v, max, col, txt) {
+  const r = document.createElement('div'); r.className = 'stat';
+  const l = document.createElement('span'); l.textContent = label; const bb = document.createElement('span'); bb.className = 'bar';
+  const i = document.createElement('i'); i.style.width = Math.min(100, v / max * 100) + '%'; i.style.background = col; bb.appendChild(i);
+  const t = document.createElement('span'); t.textContent = txt; r.append(l, bb, t); return r;
+}
+function btn(text, on, dis) { const x = document.createElement('button'); x.textContent = text; x.disabled = !!dis; x.onclick = on; return x; }
+function renderGarage() {
+  const box = $('cards'); box.textContent = '';
+  $('slots').textContent = `${mine().length}/${ECO.slots} bays`;
+  for (const c of mine()) {
+    const base = CARS[c.model], s = stats(c), home = c.st === 'home';
+    const el = document.createElement('div'); el.className = 'car';
+    el.appendChild(miniCar(c, 16, 10));
+    const r = document.createElement('div');
+    const n = document.createElement('div'); n.className = 'n'; n.textContent = base.name; const sm = document.createElement('small'); sm.textContent = `Class ${base.cls}`; n.appendChild(sm);
+    const st = document.createElement('div'); st.className = 'st'; st.textContent = STATUS[c.st] || c.st;
+    r.append(n, st, bar('Power', s.power, 500, '#ff9f43', Math.round(s.power)), bar('Grip', s.grip, 14, '#48dbfb', s.grip),
+      bar('Condition', c.cond, 100, c.cond > 60 ? '#3ecf8e' : c.cond > 30 ? '#f5a524' : '#ff6b6b', c.cond + '%'));
+    const a = document.createElement('div'); a.className = 'acts';
+    const rc = ECO.repair(c), ec = ECO.upCost('engine', c.up.engine), tc = ECO.upCost('tires', c.up.tires);
+    a.append(
+      btn('💼 Job', () => { picking = c; $('hint').textContent = `Pick a shop with a $ sign for your ${base.name}. (Esc cancels)`; }, !home || state.fuel < 1),
+      btn('🏁 Race', () => startRace(c, bestRival(c)), !home || state.fuel < 1),
+      btn(`🔧 $${rc}`, () => { if (spend(rc)) { c.cond = 100; sparks(BAYS[mine().indexOf(c)]); toast(`${base.name} fixed!`); renderGarage(); } }, !home || c.cond >= 100 || state.coins < rc),
+      btn(`⚙ Engine $${ec}`, () => { if (spend(ec)) { c.up.engine++; sparks(BAYS[mine().indexOf(c)]); toast(`Engine level ${c.up.engine}`); renderGarage(); } }, !home || c.up.engine >= 5 || state.coins < ec),
+      btn(`🛞 Tires $${tc}`, () => { if (spend(tc)) { c.up.tires++; sparks(BAYS[mine().indexOf(c)]); toast(`Tires level ${c.up.tires}`); renderGarage(); } }, !home || c.up.tires >= 5 || state.coins < tc));
+    r.appendChild(a); el.appendChild(r); box.appendChild(el);
+  }
+}
+
+// ---------- actions ----------
+let picking = null;
+function leaveGarage(c) { const bay = BAYS[mine().indexOf(c)]; const dn = doorNode(BB.garage); c.x = bay.x; c.y = bay.y; c.dir = 'S'; c.path = [{ x: bay.x, y: nodes[dn].y, n: -1 }, ...route(dn, dn)]; }
+function dispatch(c, bd) {
+  if (state.fuel < 1) return toast('Out of fuel. Wait, or fill up at the Gas station.');
+  state.fuel--; leaveGarage(c);
+  c.path.push(...route(doorNode(BB.garage), doorNode(bd)).slice(1)); c.st = 'drive'; c.task = { kind: 'job', bd };
+  bd.job = { st: 'busy', t: 0, dur: ECO.jobTime(bd.biz), car: c }; picking = null; $('hint').textContent = `${CARS[c.model].name} is on its way to ${bd.name}.`;
+  hud(); renderGarage();
+}
+function sendHome(c) { c.path = route(nearest(c.x, c.y), doorNode(BB.garage)).slice(1); c.st = 'back'; c.task = { kind: 'home' }; }
+function arrive(c) {
+  if (c.owner !== 'me') { c.st = 'idle'; c.wait = rand(1, 4); return; }
+  if (c.task && c.task.kind === 'job') { c.st = 'job'; return; }
+  c.st = 'home'; c.task = null; renderGarage();
+}
+function collect(bd) {
+  const j = bd.job; if (!j || j.st !== 'done') return;
+  earn(j.pay, ECO.jobXp(bd.biz)); coinBurst(bd.door, bd.y + bd.h - 10);
+  toast(`+${j.pay} coins from ${bd.name}`); bd.job = { st: 'cool', t: 4 };
+}
+function rescue(free) {
+  if (mine().length >= ECO.slots) return toast('Garage is full');
+  if (!free && !spend(ECO.rescue)) return;
+  crane = 2.2; const r = Math.random(), pool = Object.entries(CARS).filter(([, c]) => !c.locked);
+  const tier = r < .05 ? 'legendary' : r < .3 ? 'rare' : 'common';
+  let opts = pool.filter(([, c]) => c.rarity === tier); if (!opts.length) opts = pool.filter(([, c]) => c.rarity === 'rare');
+  const [model] = pick(opts), c = mk(model, 'me', pick(['#7f8c8d', '#c46b2d', '#2980b9', '#16a085', '#d35400', '#f1c40f']), Math.round(rand(15, 35)));
+  setTimeout(() => {
+    cars.push(c); const rv = $('revCv'), rc = rv.getContext('2d'); rc.clearRect(0, 0, 80, 50);
+    rc.fillStyle = { common: '#2a3147', rare: '#1f3b63', legendary: '#5a3f0a' }[CARS[model].rarity]; rc.fillRect(0, 0, 80, 50);
+    rc.save(); rc.scale(4, 4); carTop(rc, 10, 6.5, 'E', CARS[model].shape, c.paint, c.cond); rc.restore();
+    $('revR').textContent = CARS[model].rarity; $('revR').style.color = { common: '#c8d0e0', rare: '#5dade2', legendary: '#ffc83d' }[CARS[model].rarity];
+    $('revT').textContent = `${CARS[model].name} · Class ${CARS[model].cls} · condition ${c.cond}%`;
+    $('revM').classList.add('show'); renderGarage();
+  }, reduce ? 0 : 1800);
+}
+$('revClose').onclick = () => $('revM').classList.remove('show');
+function openShop() {
+  const box = $('shop'); box.textContent = '';
+  for (const [id, m] of Object.entries(CARS)) {
+    if (!m.price) continue;
+    const it = document.createElement('div'); it.className = 'item';
+    it.appendChild(miniCar({ model: id, paint: '#e74c3c', cond: 100 }, 20, 12));
+    const n = document.createElement('div'); n.style.fontWeight = '800'; n.textContent = m.name;
+    const s = document.createElement('small'); s.textContent = `Class ${m.cls} · ${m.power} hp · ${m.weight} kg`;
+    const p = document.createElement('div'); p.className = 'p'; p.textContent = `🪙 ${m.price.toLocaleString()}`;
+    const lock = m.locked ? 'Not invented yet' : state.lvl < m.unlock ? `🔒 Level ${m.unlock}` : null;
+    const bt = btn(lock || 'Buy', () => { if (mine().length >= ECO.slots) return toast('Garage is full');
+      if (spend(m.price)) { cars.push(mk(id, 'me', pick(['#e74c3c', '#3498db', '#f1c40f', '#1abc9c', '#9b59b6']), 100)); toast(`You bought a ${m.name}!`); renderGarage(); openShop(); } },
+      !!lock || state.coins < m.price || mine().length >= ECO.slots);
+    it.append(n, s, p, bt); box.appendChild(it);
+  }
+  $('shopM').classList.add('show');
+}
+$('shopClose').onclick = () => $('shopM').classList.remove('show');
+
+// ---------- player race (big screen) ----------
+const rcv = $('raceCv'); rcv.width = 960; rcv.height = 330; const rx = rcv.getContext('2d');
+const rlow = document.createElement('canvas'); rlow.width = 320; rlow.height = 110; const rg = rlow.getContext('2d');
+let R = null;
+function bestRival(c) {
+  const mineT = raceRun(c, P.skill, .5).time;
+  return Object.keys(DRIVERS).map(id => rivalCar(id)).filter(x => x && x.st !== 'race' && x.st !== 'gone')
+    .sort((p, q) => Math.abs(raceRun(p, DRIVERS[p.owner].skill, .5).time - mineT) - Math.abs(raceRun(q, DRIVERS[q.owner].skill, .5).time - mineT))[0];
+}
+function startRace(c, rv, stake) {
+  if (!rv) return toast('No rival free right now');
+  if (state.fuel < 1) return toast('Out of fuel');
+  state.fuel--; c.st = 'race'; const prev = rv.st; rv.st = 'race';
+  const [me, them] = race(c, P.skill, rv, DRIVERS[rv.owner].skill);
+  R = { c, rv, prev, me, them, t: 0, stake, done: false, crowd: Array.from({ length: 70 }, () => [rand(0, 320) | 0, rand(31, 50) | 0, pick(['#ff6b6b', '#feca57', '#48dbfb', '#ff9ff3', '#fff', '#1dd1a1'])]) };
+  $('rres').textContent = `${CARS[c.model].name} vs ${DRIVERS[rv.owner].name}'s ${CARS[rv.model].name}`; $('raceClose').disabled = true;
+  $('race').classList.add('show'); renderGarage(); hud();
+  if (reduce) { R.t = 99; }
+}
+function finishRace() {
+  const { c, rv, me, them, stake } = R; R.done = true;
+  const won = me.time < them.time, d = DRIVERS[rv.owner];
+  if (won) { const pay = (stake || ECO.winPay(d.tier)) + state.sponsor; earn(pay, 20); state.tro++; state.rep += 3; c.cond = Math.max(0, c.cond - 5); c.wins++;
+    $('rres').textContent = `🏆 You win! +${pay} coins · ${me.time.toFixed(2)}s vs ${them.time.toFixed(2)}s`; say(rv, pick(['Rematch. Tomorrow.', 'My car was… tired.', 'Lucky.']));
+    news(`${d.name.toUpperCase()} LOSES TO THE NEW GARAGE`, `Your ${CARS[c.model].name} ran ${me.time.toFixed(2)} seconds. ${d.name} demands a rematch.`); }
+  else { earn(ECO.losePay, 5); c.cond = Math.max(0, c.cond - 8);
+    $('rres').textContent = `${d.name} wins · ${them.time.toFixed(2)}s vs ${me.time.toFixed(2)}s · +${ECO.losePay} coins for trying`; say(rv, pick(d.lines));
+    news(`${d.name.toUpperCase()} SMOKES THE NEW KID`, `Tip from the pits: upgrade the engine, and fix that car.`); }
+  $('raceClose').disabled = false;
+}
+$('raceClose').onclick = () => { $('race').classList.remove('show'); R.c.st = 'home'; R.rv.st = R.prev === 'race' ? 'idle' : R.prev; R = null; renderGarage(); hud(); };
+function drawRace(dt) {
+  const r = R; r.t += dt;
+  rg.fillStyle = '#7ec8f2'; rg.fillRect(0, 0, 320, 30); rg.fillStyle = '#a8dcf5'; rg.fillRect(0, 18, 320, 12);
+  rg.fillStyle = '#6e8fa8'; for (let x = 0; x < 320; x += 40) { rg.fillRect(x, 22, 30, 8); rg.fillRect(x + 8, 18, 14, 4); }
+  rg.fillStyle = '#5d6577'; rg.fillRect(0, 30, 320, 22); rg.fillStyle = '#4b5263'; for (let y = 33; y < 52; y += 4) rg.fillRect(0, y, 320, 1);
+  for (const [x, y, col] of r.crowd) { rg.fillStyle = col; rg.fillRect(x, y - (Math.sin(r.t * 9 + x) > .6 && r.t > 2.4 ? 1 : 0), 2, 2); }
+  rg.fillStyle = '#3f9b4a'; rg.fillRect(0, 52, 320, 4); rg.fillStyle = '#4a4f5c'; rg.fillRect(0, 56, 320, 50); rg.fillStyle = '#3f9b4a'; rg.fillRect(0, 106, 320, 4);
+  rg.fillStyle = '#fff'; for (let x = 0; x < 320; x += 14) rg.fillRect(x, 81, 8, 1); rg.fillRect(20, 56, 1, 50);
+  for (let i = 0; i < 25; i++) { rg.fillStyle = (i % 2) ? '#111' : '#fff'; rg.fillRect(300, 56 + i * 2, 2, 2); rg.fillStyle = (i % 2) ? '#fff' : '#111'; rg.fillRect(302, 56 + i * 2, 2, 2); }
+  rg.fillStyle = '#ddd'; for (const [m, x] of [[100, 90], [200, 160], [300, 230]]) { rg.fillRect(x, 50, 9, 5); rg.fillStyle = '#333'; rg.fillRect(x + 2, 52, 5, 1); rg.fillStyle = '#ddd'; }
+  // start tree
+  rg.fillStyle = '#2d3436'; rg.fillRect(6, 34, 6, 22); const lit = Math.floor(r.t / .6);
+  for (let i = 0; i < 3; i++) { rg.fillStyle = r.t < 2.4 && lit > i ? '#ffb300' : '#4a3a00'; rg.fillRect(7, 35 + i * 5, 4, 4); }
+  rg.fillStyle = r.t >= 2.4 ? '#2ecc71' : '#0d3b20'; rg.fillRect(7, 50, 4, 4);
+  const PLAY = 2.6, tau = (r.t - 2.4) * PLAY;
+  const pos = run => tau <= run.reaction ? 0 : Math.min(400, .5 * run.accel * (tau - run.reaction) ** 2);
+  const lanes = [[r.rv, r.them, 80], [r.c, r.me, 102]];
+  for (const [car, run, gy] of lanes) {
+    const m = pos(run), fx = 21 + m / 400 * 281 + (m === 0 ? SIDE_L[CARS[car.model].shape] : 0) * 0 ;
+    const front = Math.max(fx, 21 + SIDE_L[CARS[car.model].shape]);
+    if (m > 0 && m < 400) { rg.fillStyle = 'rgba(255,255,255,.5)'; for (let i = 0; i < 4; i++) rg.fillRect(front - SIDE_L[CARS[car.model].shape] - 8 - i * 9 - (r.t * 80 % 9), gy - 6 - i * 2, 6, 1); }
+    carSide(rg, Math.min(front, 318), gy, CARS[car.model].shape, car.paint, tau * 6);
+  }
+  rx.imageSmoothingEnabled = false; rx.drawImage(rlow, 0, 0, 960, 330);
+  rx.font = '800 15px system-ui, sans-serif'; rx.fillStyle = '#fff'; rx.strokeStyle = 'rgba(0,0,0,.7)'; rx.lineWidth = 4;
+  const label = (t, x, y) => { rx.strokeText(t, x, y); rx.fillText(t, x, y); };
+  label(`${DRIVERS[r.rv.owner].name} · ${CARS[r.rv.model].name}`, 70, 186); label(`You · ${CARS[r.c.model].name}`, 70, 252);
+  if (r.t >= 2.4 && r.t < 3.2) { rx.font = '900 64px system-ui, sans-serif'; rx.fillStyle = '#2ecc71'; label('GO!', 420, 140); }
+  if (!r.done && tau >= Math.max(r.me.time, r.them.time) + .2) finishRace();
+}
+
+// ---------- town fx + NPC strip races ----------
+let particles = [], craters = [], meteor = null, tornado = null, crane = 0, strip = null, frogsArr = [];
+const burst = (x, y, n, cols, sp, life, grav, sz) => { for (let i = 0; i < n; i++) { const a = rand(0, 6.28), v = rand(sp * .3, sp); particles.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: rand(life * .6, life), grav, c: pick(cols), s: sz || 1 }); } };
+const coinBurst = (x, y) => burst(x, y, 18, ['#ffd54f', '#ffb300', '#fff3b0'], 40, .9, 60);
+const sparks = bay => bay && burst(bay.x, bay.y, 22, ['#ffe066', '#fff', '#ff9f43'], 35, .6, 40);
+function say(c, text, d = 3.6) { if (c) c.bubble = { text, t: d }; }
+function stripRace(a, b2) {
+  if (strip || !a || !b2 || a.st === 'race' || b2.st === 'race') return false;
+  const [ra, rb] = race(a, DRIVERS[a.owner].skill, b2, DRIVERS[b2.owner].skill);
+  strip = { a, b: b2, ra, rb, t: 0, sa: a.st, sb: b2.st }; a.st = b2.st = 'race';
+  news(`${DRIVERS[a.owner].name.toUpperCase()} VS ${DRIVERS[b2.owner].name.toUpperCase()} AT THE STRIP`, 'Grandstand sold out. Sarah is taking bets.');
+  return true;
+}
+function endStrip() {
+  const { a, b: b2, ra, rb } = strip, [w, l] = ra.time < rb.time ? [a, b2] : [b2, a];
+  say(w, 'TOO EASY!', 4); say(l, 'Rigged!', 4); w.wins++;
+  news(`${DRIVERS[w.owner].name.toUpperCase()} WINS BY ${Math.abs(ra.time - rb.time).toFixed(2)}s`, `${DRIVERS[l.owner].name} blames the tires. And the weather. And you.`);
+  for (const c of [a, b2]) { const n = nearest(rand(40, 280), 144); c.x = nodes[n].x; c.y = nodes[n].y; c.path = []; c.st = 'idle'; c.wait = rand(1, 3); }
+  strip = null;
+}
+
+// ---------- storylets ----------
+const story = [
+  () => { const gc = rivalCar('gus'); goTo(gc, doorNode(BB.garage)); setTimeout(() => say(gc, 'Nice shack. It won\'t last a week.'), 2500); return true; },
+  () => { const c = mine().find(x => x.st === 'home'), lc = rivalCar('mina'); if (!c || !lc || lc.st === 'race' || state.fuel < 1) return false;
+    say(lc, 'Hey, new kid!'); return showCard('🏁 Lisa challenges you', 'Race my Comet GT for 120 coins. Unless you\'re scared.', 'Race her',
+      () => startRace(c, lc, 120), () => { say(lc, 'Chicken. 🐔'); news('NEW GARAGE DUCKS LISA', 'Lisa: "They know."'); }); },
+  () => stripRace(rivalCar('dex'), rivalCar('gus')),
+  () => { const lc = rivalCar('gus'); if (!lc || lc.st === 'race') return false; meteor = { x: lc.x + 60, y: -10, tx: lc.x, ty: lc.y, t: 0, car: lc }; return true; },
+  () => showCard('🥧 Rose wants to sponsor you', 'Rose\'s Diner pays you +40 coins for every race you win today.', 'Deal',
+    () => { state.sponsor = 40; say(rivalCar('rosa'), 'Win one for the pies!'); news('ROSE SPONSORS THE NEW GARAGE', 'George: "That\'s a betrayal of pie."'); }, () => say(rivalCar('rosa'), 'Your loss. Literally.')),
+  () => { state.frogs = 30; news('IT IS RAINING FROGS', 'Everyone wants a ride. Every job pays double for a while.'); say(rivalCar('rosa'), 'FROGS ON THE WINDSHIELD!'); return true; },
+  () => { say(rivalCar('dex'), 'I\'m building the fastest car alive.'); startBuild('thunder-x.js', ["CARS['thunder-x'] = {", "  class: 'S', power: 480,", "  grip: 9, weight: 1150,", "  shape: 'super' };", 'balance: price/hp ok ✓', 'tests: 41 passed ✓'],
+      () => { CARS['thunder-x'].locked = false; news('JAKE BUILDS A CAR FASTER THAN PHYSICS', 'The Thunder X is in the Showroom now. It costs 15,000 coins.'); toast('New car in the Showroom: Thunder X'); }); return true; },
+  () => { if (mine().length >= ECO.slots) return false; tornado = { x: 300, y: 50, t: 0 }; news('TORNADO TEARS THROUGH THE JUNKYARD', 'Witnesses saw a pickup truck flying west.'); return true; },
+  () => stripRace(rivalCar('mina'), rivalCar('rosa')),
+  () => { const c = mine().filter(x => x.st === 'home').sort((p, q) => q.cond - p.cond)[0]; if (!c || mine().length < 2) return false;
+    const price = Math.round(CARS[c.model].price * (0.4 + 0.6 * c.cond / 100) * 1.5 + 200);
+    return showCard('💰 Dr. Emily makes an offer', `I'll buy your ${CARS[c.model].name} for ${price} coins. For science.`, 'Sell it',
+      () => { cars.splice(cars.indexOf(c), 1); earn(price, 0); toast(`Sold for ${price} coins`); news('DR. EMILY BUYS A CAR "FOR SCIENCE"', 'She has been seen driving it toward the edge of the map.'); }, () => {}); },
+];
+let si = 0, nextStory = 5;
+const randomBeats = [
+  () => { const ids = Object.keys(DRIVERS).sort(() => Math.random() - .5); return stripRace(rivalCar(ids[0]), rivalCar(ids[1])); },
+  () => { const c = mine().find(x => x.st === 'home'), id = pick(Object.keys(DRIVERS)), rc = rivalCar(id); if (!c || !rc || rc.st === 'race' || state.fuel < 1) return false;
+    const stake = ECO.winPay(DRIVERS[id].tier); return showCard(`🏁 ${DRIVERS[id].name} challenges you`, `My ${CARS[rc.model].name} against your garage. ${stake} coins.`, 'Race', () => startRace(c, rc, stake), () => say(rc, 'Thought so.')); },
+  () => { state.frogs = 20; news('FROGS AGAIN', 'Jobs pay double. Nobody knows why.'); return true; },
+  () => { const id = pick(Object.keys(DRIVERS)); say(rivalCar(id), pick(DRIVERS[id].lines)); return true; },
+];
+
+// ---------- update ----------
+const DAY = 120;
+let t = 0, speed = 1, paused = false, day = 1, hover = null, hudT = 0;
+function moveCar(c, dt) {
+  const sp = (26 + stats(c).power / 12) * (c.cond < 20 ? .6 : 1) * dt;
+  const p = c.path[0]; if (!p) return true;
+  const dx = p.x - c.x, dy = p.y - c.y, d = Math.hypot(dx, dy);
+  if (Math.abs(dx) > Math.abs(dy)) c.dir = dx > 0 ? 'E' : 'W'; else if (d > 0) c.dir = dy > 0 ? 'S' : 'N';
+  if (d <= sp) { c.x = p.x; c.y = p.y; c.path.shift(); } else { c.x += dx / d * sp; c.y += dy / d * sp; }
+  if (Math.random() < dt * 8) particles.push({ x: c.x - (c.dir === 'E' ? 6 : c.dir === 'W' ? -6 : 0), y: c.y - (c.dir === 'S' ? 6 : c.dir === 'N' ? -6 : 0), vx: rand(-4, 4), vy: rand(-8, -3), life: .6, grav: 0, c: 'rgba(200,200,210,.7)', s: 1 });
+  return c.path.length === 0;
+}
+function update(dt) {
+  t += dt; const d = Math.floor(t / DAY) + 1; if (d !== day) { day = d; $('pDay').textContent = `Day ${day} · 1 coin`; state.sponsor = 0; }
+  state.fuelT += dt; if (state.fuel >= ECO.fuelMax) state.fuelT = 0; else if (state.fuelT >= ECO.refill) { state.fuelT = 0; state.fuel++; renderGarage(); }
+  if (state.frogs > 0) { state.frogs -= dt; if (Math.random() < dt * 25) frogsArr.push({ x: rand(0, W), y: -4, vy: rand(50, 80), life: 3 }); }
+  for (const c of cars) {
+    if (c.bubble && (c.bubble.t -= dt) <= 0) c.bubble = null;
+    if (['drive', 'back'].includes(c.st)) {
+      if (c.owner === 'me' && c.cond < 20 && Math.random() < dt * .05) { c.st = 'broken'; c.brokenT = 3; toast(`Your ${CARS[c.model].name} broke down! Tow: ${ECO.tow} coins`); state.coins = Math.max(0, state.coins - ECO.tow);
+        if (c.task && c.task.bd) c.task.bd.job = { st: 'ready', t: 0 }; renderGarage(); continue; }
+      if (moveCar(c, dt)) arrive(c);
+    } else if (c.st === 'broken') { burst(c.x, c.y - 2, 1, ['#555', '#777'], 8, 1, -10, 2); if ((c.brokenT -= dt) <= 0) { c.st = 'home'; c.task = null; renderGarage(); } }
+    else if (c.st === 'idle' && c.owner !== 'me') { if ((c.wait -= dt) <= 0) { goTo(c, pick([...B.map(doorNode), ...B.map(doorNode), nearest(rand(0, W), pick(CY))])); } }
+    else if (c.st === 'home' && c.owner !== 'me') c.st = 'idle';
+    if (c.owner !== 'me' && c.cond < 40 && Math.random() < dt * 2) burst(c.x, c.y - 2, 1, ['#666', '#888'], 6, 1, -8, 1);
+  }
+  for (const bd of B) if (bd.job) {
+    const j = bd.job;
+    if (j.st === 'busy' && j.car.st === 'job') { j.t += dt; if (j.t >= j.dur) { j.st = 'done'; j.auto = 8; j.pay = ECO.jobPay(bd.biz) * (state.frogs > 0 ? 2 : 1); j.car.cond = Math.max(0, j.car.cond - ECO.jobWear); sendHome(j.car); renderGarage(); } }
+    else if (j.st === 'done' && (j.auto -= dt) <= 0) collect(bd);
+    else if (j.st === 'cool' && (j.t -= dt) <= 0) bd.job = { st: 'ready', t: 0 };
+  }
+  if (t >= nextStory && !R) {
+    let ok = false;
+    if (si < story.length) { ok = story[si](); si++; } else ok = pick(randomBeats)();
+    nextStory = t + (ok ? rand(10, 15) : 2);
+  }
+  if (Math.random() < dt * .3) { const id = pick(Object.keys(DRIVERS)), c = rivalCar(id); if (c && !c.bubble && c.st !== 'race') say(c, pick(DRIVERS[id].lines)); }
+  if (strip) { strip.t += dt; const tau = (strip.t - 1.2) * 2.6; if (tau > Math.max(strip.ra.time, strip.rb.time) + 2) endStrip(); }
+  if (meteor) { meteor.t += dt; if (meteor.t >= 1) { const m = meteor; meteor = null; burst(m.tx, m.ty, 40, ['#ff5a1f', '#ffb01f', '#fff3b0', '#555'], 50, 1, 20, 2); craters.push({ x: m.tx, y: m.ty });
+    m.car.cond = Math.max(0, m.car.cond - 30); say(m.car, 'MY LIMO!!'); flash = 1; news('METEOR HITS BIG GEORGE\'S LIMO', 'George: "This is sabotage." Scientists: "It is a meteor."'); } }
+  if (tornado) { tornado.t += dt; const k = Math.min(1, tornado.t / 4); tornado.x = 300 - 276 * k; tornado.y = 50 + 70 * k + Math.sin(tornado.t * 3) * 6;
+    if (tornado.t >= 4) { tornado = null; rescue(true); } }
+  if (crane > 0) crane -= dt;
+  if (card && (card.t -= dt) <= 0) endCard(false);
+  if (build) { build.p += dt / 6; const want = Math.floor(build.p * build.code.length);
+    if (want > build.shown && build.shown < build.code.length) { build.shown++; $('bCode').textContent = build.code.slice(Math.max(0, build.shown - 5), build.shown).join('\n'); }
+    $('bBar').style.width = Math.min(100, build.p * 100) + '%'; $('bPct').textContent = Math.min(100, build.p * 100 | 0) + '%';
+    if (build.p >= 1) { const done = build.done; build = null; setTimeout(() => $('build').classList.remove('show'), 700); done(); } }
+  if (toastT > 0 && (toastT -= dt) <= 0) $('toast').classList.remove('show');
+  for (const p of particles) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += p.grav * dt; p.life -= dt; } particles = particles.filter(p => p.life > 0);
+  for (const f of frogsArr) { f.y += f.vy * dt; f.life -= dt; if (f.y > 150) { f.vy = -f.vy * .4; f.y = 150; } } frogsArr = frogsArr.filter(f => f.life > 0);
+  flash = Math.max(0, flash - dt * 2.5);
+  if ((hudT += dt) > .5) { hudT = 0; hud(); }
+}
+let flash = 0;
+
+// ---------- render ----------
+const laneOff = c => c.dir === 'E' ? [0, 3] : c.dir === 'W' ? [0, -3] : c.dir === 'S' ? [-3, 0] : [3, 0];
+function rr(c2, x, y, w, h, r) { c2.beginPath(); c2.moveTo(x + r, y); c2.arcTo(x + w, y, x + w, y + h, r); c2.arcTo(x + w, y + h, x, y + h, r); c2.arcTo(x, y + h, x, y, r); c2.arcTo(x, y, x + w, y, r); c2.closePath(); }
+function wrap(text, max) { const out = []; let line = ''; for (const w of text.split(' ')) { const tt = line ? line + ' ' + w : w; if (ctx.measureText(tt).width > max && line) { out.push(line); line = w; } else line = tt; } if (line) out.push(line); return out; }
+function render() {
+  g.drawImage(bgc, 0, 0);
+  for (const c2 of craters) { g.fillStyle = '#3b3b3b'; g.fillRect(c2.x - 4, c2.y - 2, 9, 5); g.fillStyle = '#222'; g.fillRect(c2.x - 2, c2.y - 1, 5, 3); }
+  // garage bays
+  const mc = mine();
+  BAYS.forEach((bay, i) => { const c = mc[i];
+    g.fillStyle = c && c.st === 'home' ? '#1f232c' : '#aab2c0'; g.fillRect(bay.x - 4, 104, 9, 29);
+    if (!(c && c.st === 'home')) { g.fillStyle = '#8e98ab'; for (let y = 105; y < 133; y += 3) g.fillRect(bay.x - 4, y, 9, 1); }
+    else carTop(g, bay.x, bay.y, 'S', CARS[c.model].shape, c.paint, c.cond); });
+  // showroom car spins
+  const sdir = ['E', 'S', 'W', 'N'][Math.floor(t / .8) % 4]; carTop(g, 94, 117, sdir, 'coupe', '#ffc83d', 100);
+  // crane hook
+  const jx = BB.junk.x + 10, hy = BB.junk.y + 4 + (crane > 0 ? Math.sin((2.2 - crane) / 2.2 * Math.PI) * 18 : 2);
+  g.fillStyle = '#333'; g.fillRect(jx, BB.junk.y + 4, 1, hy - BB.junk.y - 4); g.fillStyle = '#e1b12c'; g.fillRect(jx - 2, hy, 5, 2);
+  if (crane > 0 && crane < 1.1) { g.fillStyle = '#8a5a2b'; g.fillRect(jx - 4, hy + 2, 9, 4); }
+  // job rings
+  for (const bd of B) if (bd.job && bd.job.st === 'busy' && bd.job.car.st === 'job') { const k = bd.job.t / bd.job.dur, cx = bd.x + bd.w / 2, cy = bd.y + 14;
+    g.fillStyle = 'rgba(0,0,0,.5)'; g.fillRect(cx - 9, cy, 18, 3); g.fillStyle = '#3ecf8e'; g.fillRect(cx - 9, cy, Math.round(18 * k), 3); }
+  // town cars
+  const order = cars.filter(c => !['home', 'race', 'gone'].includes(c.st)).sort((p, q) => p.y - q.y);
+  for (const c of order) { const [ox, oy] = laneOff(c); carTop(g, c.x + ox, c.y + oy, c.dir, CARS[c.model].shape, c.paint, c.cond); }
+  // strip race
+  if (strip) { const tau = (strip.t - 1.2) * 2.6;
+    const pos = run => tau <= run.reaction ? 0 : Math.min(400, .5 * run.accel * (tau - run.reaction) ** 2);
+    g.fillStyle = strip.t < 1.2 ? (Math.floor(strip.t / .4) % 2 ? '#ffb300' : '#4a3a00') : '#2ecc71'; g.fillRect(5, 151, 3, 3);
+    [[strip.a, strip.ra, 165], [strip.b, strip.rb, 177]].forEach(([c, run, y]) => { const m = pos(run); carTop(g, 20 + m / 400 * 282, y, 'E', CARS[c.model].shape, c.paint, c.cond);
+      if (m > 0 && m < 400) particles.push({ x: 14 + m / 400 * 282, y: y + rand(-1, 1), vx: -20, vy: 0, life: .3, grav: 0, c: 'rgba(255,255,255,.6)', s: 1 }); }); }
+  if (tornado) for (let i = 0; i < 7; i++) { g.fillStyle = `rgba(160,165,175,${.75 - i * .07})`; const w = 3 + i * 2; g.fillRect(Math.round(tornado.x + Math.sin(t * 9 + i) * 2 - w / 2), Math.round(tornado.y - i * 3), w, 3); }
+  if (meteor) { const k = meteor.t, x = meteor.x + (meteor.tx - meteor.x) * k, y = meteor.y + (meteor.ty - meteor.y) * k; g.fillStyle = '#ff7b00'; g.fillRect(x - 2, y - 2, 4, 4); g.fillStyle = '#ffe066'; g.fillRect(x - 1, y - 1, 2, 2);
+    for (let i = 1; i < 6; i++) { g.fillStyle = `rgba(255,140,0,${.6 - i * .1})`; g.fillRect(x + i * 3, y - i * 4, 2, 2); } }
+  for (const f of frogsArr) { g.fillStyle = '#4cd137'; g.fillRect(f.x, f.y, 2, 2); g.fillStyle = '#1e5b14'; g.fillRect(f.x, f.y, 1, 1); }
+  for (const p of particles) { g.fillStyle = p.c; g.fillRect(Math.round(p.x), Math.round(p.y), p.s, p.s); }
+  ctx.imageSmoothingEnabled = false; ctx.drawImage(low, 0, 0, W * S, H * S);
+
+  // labels
+  ctx.textAlign = 'center'; ctx.font = '800 11px system-ui, sans-serif';
+  for (const d of B) { const x = (d.x + d.w / 2) * S, y = (d.y + 8) * S; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,.75)'; ctx.strokeText(d.name.toUpperCase(), x, y); ctx.fillStyle = '#fff'; ctx.fillText(d.name.toUpperCase(), x, y); }
+  ctx.font = '800 10px system-ui, sans-serif'; ctx.strokeText('DRAG STRIP', 160 * S, 162 * S); ctx.fillStyle = '#ffe08a'; ctx.fillText('DRAG STRIP', 160 * S, 162 * S);
+  // pick mode + job markers
+  for (const bd of B) {
+    if (picking && bd.biz && bd.job.st === 'ready') { ctx.strokeStyle = '#ffc83d'; ctx.lineWidth = 3; ctx.setLineDash([8, 6]); ctx.lineDashOffset = -t * 30; ctx.strokeRect(bd.x * S - 4, bd.y * S - 4, bd.w * S + 8, bd.h * S + 8); ctx.setLineDash([]); }
+    if (hover === bd && !picking) { ctx.strokeStyle = 'rgba(255,255,255,.6)'; ctx.lineWidth = 2; ctx.strokeRect(bd.x * S - 3, bd.y * S - 3, bd.w * S + 6, bd.h * S + 6); }
+    if (!bd.biz) continue; const j = bd.job, x = (bd.x + bd.w / 2) * S, y = (bd.y - 2) * S + Math.sin(t * 4 + bd.x) * 4;
+    if (j.st === 'ready') { ctx.fillStyle = '#2ecc71'; ctx.beginPath(); ctx.arc(x, y - 8, 12, 0, 7); ctx.fill(); ctx.fillStyle = '#fff'; ctx.font = '900 15px system-ui'; ctx.fillText('$', x, y - 3); }
+    if (j.st === 'done') { ctx.fillStyle = '#ffc83d'; ctx.beginPath(); ctx.arc(x, y - 10, 16, 0, 7); ctx.fill(); ctx.strokeStyle = '#8a5a00'; ctx.lineWidth = 2; ctx.stroke(); ctx.fillStyle = '#5a3a00'; ctx.font = '900 12px system-ui'; ctx.fillText('+' + j.pay, x, y - 6); }
+  }
+  // bubbles
+  ctx.textAlign = 'left';
+  for (const c of cars) if (c.bubble && !['race', 'home', 'gone'].includes(c.st)) {
+    const dname = DRIVERS[c.owner] ? DRIVERS[c.owner].name : 'You';
+    ctx.font = '600 13px system-ui, sans-serif'; const lines = wrap(c.bubble.text, 170);
+    const w = Math.max(...lines.map(l => ctx.measureText(l).width), 50) + 18, h = lines.length * 16 + 24, ax = c.x * S, ay = (c.y - 6) * S;
+    const x = Math.max(4, Math.min(cv.width - w - 4, ax - w / 2)), y = Math.max(4, ay - h - 8);
+    ctx.fillStyle = 'rgba(0,0,0,.35)'; rr(ctx, x + 2, y + 3, w, h, 10); ctx.fill(); ctx.fillStyle = '#fffdf6'; rr(ctx, x, y, w, h, 10); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(Math.max(x + 10, Math.min(x + w - 10, ax)) - 6, y + h - 1); ctx.lineTo(ax, y + h + 8); ctx.lineTo(Math.max(x + 10, Math.min(x + w - 10, ax)) + 6, y + h - 1); ctx.fill();
+    ctx.fillStyle = DRIVERS[c.owner] ? DRIVERS[c.owner].tag : '#333'; ctx.font = '800 11px system-ui'; ctx.fillText(dname.toUpperCase(), x + 9, y + 15);
+    ctx.fillStyle = '#1d1d24'; ctx.font = '600 13px system-ui, sans-serif'; lines.forEach((l, i) => ctx.fillText(l, x + 9, y + 31 + i * 16));
+  }
+  if (flash > 0) { ctx.fillStyle = `rgba(255,255,255,${flash * .6})`; ctx.fillRect(0, 0, cv.width, cv.height); }
+  const h = (7 + (t % DAY) / DAY * 24) % 24, hh = Math.floor(h), mm = Math.floor((h - hh) * 6) * 10;
+  $('hDay').textContent = `Day ${day} · ${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}${paused ? ' · paused' : ''}`;
+}
+
+// ---------- input + loop ----------
+const at = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * W, (e.clientY - r.top) / r.height * H]; };
+const bAt = (x, y) => B.find(d => x >= d.x && x < d.x + d.w && y >= d.y - 12 && y < d.y + d.h);
+cv.addEventListener('mousemove', e => { const [x, y] = at(e); hover = bAt(x, y) || null; cv.style.cursor = hover ? 'pointer' : 'default'; });
+cv.addEventListener('click', e => {
+  const [x, y] = at(e), bd = bAt(x, y); if (!bd) return;
+  if (bd.biz && bd.job.st === 'done') return collect(bd);
+  if (picking) { if (bd.biz && bd.job.st === 'ready') dispatch(picking, bd); else toast('Pick a shop with a $ sign'); return; }
+  if (bd.id === 'show') return openShop();
+  if (bd.id === 'junk') return rescue(false);
+  if (bd.id === 'gas') { if (state.fuel >= ECO.fuelMax) return toast('Tank is full'); if (spend(ECO.fill)) { state.fuel = ECO.fuelMax; toast('⛽ Filled up'); renderGarage(); } return; }
+  if (bd.id === 'parts') return toast('Upgrade engines and tires from a car card →');
+  if (bd.biz) return toast('Press Job on a car first');
+});
+addEventListener('keydown', e => { if (e.key === 'Escape') { picking = null; $('hint').textContent = 'Tip: press Job on a car, then click a shop with a $ sign.'; } });
+$('pause').onclick = () => { paused = !paused; $('pause').textContent = paused ? '▶ Play' : '⏸ Pause'; };
+$('speed').onclick = () => { speed = speed === 1 ? 2 : speed === 2 ? 4 : 1; $('speed').textContent = `⏩ ${speed}×`; };
+
+// rivals start on the roads
+for (const c of cars) if (c.owner !== 'me') { const n = nearest(rand(0, W), pick(CY)); c.x = nodes[n].x; c.y = nodes[n].y; c.st = 'idle'; }
+renderGarage(); hud();
+let last = performance.now();
+function loop(now) {
+  const dt = Math.min(.05, (now - last) / 1000) * speed; last = now;
+  if (!paused) update(dt);
+  render(); if (R) drawRace(paused ? 0 : dt);
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
