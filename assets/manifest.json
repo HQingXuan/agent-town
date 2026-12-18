@@ -1,4 +1,57 @@
 {
   "note": "Car Town art. Each body shape lists a top-down sheet (4 frames N E S W, 48x48 each, 192x48) and a side sheet (2 frames, 128x64 each, 256x64). Shapes with no entry are drawn with code. See docs/art-brief.md.",
-  "cars": {}
+  "cars": {
+    "kei": {
+      "top": "cars/kei.png",
+      "side": "cars/kei_side.png"
+    },
+    "pickup": {
+      "top": "cars/pickup.png",
+      "side": "cars/pickup_side.png"
+    },
+    "limo": {
+      "top": "cars/limo.png",
+      "side": "cars/limo_side.png"
+    },
+    "van": {
+      "top": "cars/van.png",
+      "side": "cars/van_side.png"
+    },
+    "coupe": {
+      "top": "cars/coupe.png",
+      "side": "cars/coupe_side.png"
+    },
+    "bus": {
+      "top": "cars/bus.png",
+      "side": "cars/bus_side.png"
+    },
+    "semi": {
+      "top": "cars/semi.png",
+      "side": "cars/semi_side.png"
+    },
+    "sedan": {
+      "top": "cars/sedan.png",
+      "side": "cars/sedan_side.png"
+    },
+    "suv": {
+      "top": "cars/suv.png",
+      "side": "cars/suv_side.png"
+    },
+    "hatch": {
+      "top": "cars/hatch.png",
+      "side": "cars/hatch_side.png"
+    },
+    "muscle": {
+      "top": "cars/muscle.png",
+      "side": "cars/muscle_side.png"
+    },
+    "super": {
+      "top": "cars/super.png",
+      "side": "cars/super_side.png"
+    },
+    "monster": {
+      "top": "cars/monster.png",
+      "side": "cars/monster_side.png"
+    }
+  }
 }
