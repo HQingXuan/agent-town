@@ -38,7 +38,7 @@ const $ = id => document.getElementById(id);
 const click = (x, y) => $('town').listeners.click({ clientX: x, clientY: y });
 const headlines = new Set();
 const save = () => JSON.parse(store['car-town-save-v1']).world;
-for (let i = 0; i < 60 * 370; i++) {
+for (let i = 0; i < 60 * 480; i++) {
   now += 1000 / 60;
   frame(now);
   if (i % 60 === 0 && $('cYes').onclick) $('cYes').onclick();                       // accept every card
@@ -56,5 +56,7 @@ for (let i = 0; i < 60 * 370; i++) {
 for (const h of ['JAKE VS GEORGE AT THE STRIP', "METEOR HITS BIG GEORGE'S LIMO", 'WHO IS THE GHOST RACER?'])
   assert(headlines.has(h), `missing headline from events.json: ${h}`);
 assert(headlines.size >= 12, `expected the story to move, saw ${headlines.size} headlines`);
-assert.equal(save().day, 4, 'new days keep coming after events.json ends');
-console.log(`ok: 370s simulated, ${headlines.size} headlines, ${save().garage.length} cars, ${save().player.coins} coins`);
+assert(save().day >= 4, `new days keep coming after events.json ends (day ${save().day})`);
+assert(save().gp && save().gp.day === 3, 'entered the Grand Prix on day 3');
+assert([...headlines].some(h => /NEW GARAGE|NEW KID/.test(h)), 'the player raced');
+console.log(`ok: 480s simulated, ${headlines.size} headlines, ${save().garage.length} cars, ${save().player.coins} coins`);

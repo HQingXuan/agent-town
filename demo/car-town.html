@@ -53,7 +53,7 @@
   .gh h3 { margin:0; font-size:16px; }
   .cards { display:flex; flex-direction:column; gap:8px; }
   .car { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:9px 10px; display:grid; grid-template-columns:72px 1fr; gap:10px; }
-  .car canvas { width:72px; height:36px; background:#2a3147; border-radius:8px; }
+  .car canvas { width:72px; height:40px; background:#2a3147; border-radius:8px; object-fit:contain; padding:3px; }
   .car .n { font-weight:800; } .car .n small { color:var(--muted); font-weight:600; margin-left:4px; }
   .stat { display:grid; grid-template-columns:62px 1fr 30px; gap:6px; align-items:center; font-size:11.5px; color:var(--muted); }
   .stat .bar { width:100%; height:6px; }
@@ -80,10 +80,12 @@
   .box { background:#161a26; border:1px solid #3b4562; border-radius:16px; padding:14px; width:min(940px,96%); box-shadow:0 20px 60px rgba(0,0,0,.6); }
   .box h3 { margin:0 0 8px; }
   #raceCv { width:100%; display:block; border-radius:10px; }
+  .rbtns { display:flex; gap:10px; justify-content:center; } .rbtns button { font-size:18px; padding:10px 22px; font-weight:900; }
+  .pedal { background:linear-gradient(#2ecc71,#1f9d55); border-color:#7bed9f; color:#062b14; } .nitro { background:linear-gradient(#48dbfb,#1e90c8); border-color:#a8ecff; color:#041d2b; }
   .rres { min-height:30px; font-size:18px; font-weight:800; margin:10px 0 8px; text-align:center; }
   .shop { display:grid; grid-template-columns:repeat(auto-fill,minmax(200px,1fr)); gap:10px; max-height:60vh; overflow:auto; }
   .item { background:#1e2333; border:1px solid #2f3650; border-radius:12px; padding:10px; text-align:center; }
-  .item canvas { width:120px; height:60px; } .item .p { color:var(--gold); font-weight:800; margin:4px 0; } .item small { color:var(--muted); display:block; }
+  .item canvas { width:150px; height:60px; object-fit:contain; } .item .p { color:var(--gold); font-weight:800; margin:4px 0; } .item small { color:var(--muted); display:block; }
   .reveal { text-align:center; } .reveal canvas { width:240px; height:150px; border-radius:14px; }
   .rar { font-weight:900; font-size:20px; letter-spacing:1px; text-transform:uppercase; }
 
@@ -106,7 +108,7 @@
     <span class="chip">📣 Rep <span id="hRep">10</span></span>
     <span class="chip">🕒 <span id="hDay"></span></span>
     <span class="chip buff" id="hBuff" hidden></span>
-    <span style="margin-left:auto;display:flex;gap:6px"><button id="speed">⏩ 1×</button><button id="pause">⏸ Pause</button><button id="reset" title="Start a new town">🔄 New town</button></span>
+    <span style="margin-left:auto;display:flex;gap:6px"><button id="speed">⏩ 1×</button><button id="pause">⏸ Pause</button><button id="mute" title="Sound on/off">🔊</button><button id="reset" title="Start a new town">🔄 New town</button></span>
   </div>
   <div class="layout">
     <div>
@@ -119,7 +121,7 @@
         <div class="build" id="build"><div class="h"><span id="bTitle"></span><span id="bPct">0%</span></div><div class="bar"><i id="bBar"></i></div><pre id="bCode"></pre></div>
         <div class="toast" id="toast"></div>
         <div class="modal" id="race"><div class="box"><canvas id="raceCv"></canvas><div class="rres" id="rres"></div>
-          <div style="text-align:center"><button class="gold" id="raceClose" disabled>Back to town</button></div></div></div>
+          <div class="rbtns"><button class="pedal" id="rShift">🚦 LAUNCH</button><button class="nitro" id="rNitro">🔥 NITRO</button><button class="gold" id="raceClose" disabled>Back to town</button></div></div></div>
         <div class="modal" id="shopM"><div class="box"><div class="gh"><h3>🚘 Showroom</h3><button id="shopClose">Close</button></div><div class="shop" id="shop"></div></div></div>
         <div class="modal" id="revM"><div class="box reveal" style="width:min(420px,92%)"><h3 id="revH">Junkyard rescue</h3><canvas id="revCv" width="240" height="150"></canvas>
           <div class="rar" id="revR"></div><div id="revT" style="margin:6px 0 12px"></div><button class="gold" id="revClose">Tow it home</button></div></div>

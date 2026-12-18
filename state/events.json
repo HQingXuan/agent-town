@@ -41,21 +41,21 @@
     {
       "at": 0.14,
       "type": "drive",
-      "who": "mina",
+      "who": "pip",
       "to": "track"
     },
     {
       "at": 0.17,
       "type": "say",
-      "who": "mina",
-      "text": "Hey, new kid!"
+      "who": "pip",
+      "text": "Hey, new kid! Fancy a scoop\u2026 I mean a race?"
     },
     {
       "at": 0.18,
       "type": "challenge",
-      "who": "mina",
+      "who": "pip",
       "stake": 120,
-      "text": "Race my Comet GT for 120 coins. Unless you're scared."
+      "text": "Kei car vs kei car, new kid. 120 coins says I'm faster. Lisa says you'll cry."
     },
     {
       "at": 0.24,

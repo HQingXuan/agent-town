@@ -44,10 +44,12 @@ function tint(img, paint) {
 }
 
 // ---------- top-down ----------
-export function carTop(c2, cx, cy, dir, shape, paint, cond = 100) {
+// Art is drawn at 1.5x in town so the little cars read well (1 art px = 1 town px).
+export const TOP_ZOOM = 1.5;
+export function carTop(c2, cx, cy, dir, shape, paint, cond = 100, zoom = TOP_ZOOM) {
   const a = art[shape] && art[shape].top;
   if (a) { // 4 frames N E S W, each 48x48 art px = 24x24 town px
-    const f = 'NESW'.indexOf(dir); c2.drawImage(tint(a, paint), f * 48, 0, 48, 48, Math.round(cx) - 12, Math.round(cy) - 12, 24, 24); return;
+    const f = 'NESW'.indexOf(dir); c2.drawImage(tint(a, paint), f * 48, 0, 48, 48, Math.round(cx) - 12 * zoom, Math.round(cy) - 12 * zoom, 24 * zoom, 24 * zoom); return;
   }
   const { L, w } = SHAPE[shape] || SHAPE.sedan, hw = Math.floor(w / 2), f0 = -Math.floor(L / 2); cx = Math.round(cx); cy = Math.round(cy);
   const R = (f, s, fl, sl, col) => { c2.fillStyle = col;

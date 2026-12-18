@@ -256,14 +256,14 @@
       "model": "mochi-mini",
       "paint": "#f1c40f",
       "tag": "#c0392b",
-      "cond": 85,
+      "cond": 70,
       "up": {
         "engine": 0,
         "turbo": 0,
         "tires": 0,
         "weight": 0
       },
-      "skill": 0.5,
+      "skill": 0.4,
       "tier": 1,
       "mood": 70,
       "home": "news",

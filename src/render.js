@@ -2,7 +2,7 @@
 // Rules and money live in engine.js (act, race, apply); this file only animates what the engine decides.
 import { CARS } from './data/cars.js';
 import { ECO } from './data/economy.js';
-import { validate, apply, act, race, grandPrix, stats } from './engine.js';
+import { validate, apply, act, race, grandPrix, stats, makeSim, autoDriver, DT, STRIP, SHIFT_ZONE } from './engine.js';
 import { storyDay, rng } from './storyteller.js';
 import { carTop, carSide, SIDE_L, GLASS, loadArt } from './sprites.js';
 
@@ -185,8 +185,9 @@ function doAct(a, ok) {
 }
 
 // ---------- garage panel ----------
-function miniCar(c, w = 24, h = 12) {
-  const [m, mc] = mkCanvas(w, h); carTop(mc, w / 2, h / 2, 'E', CARS[c.model].shape, c.paint, c.cond ?? 100); return m;
+function miniCar(c) { // side view, cropped to the car: the art reads best this way
+  const sh = CARS[c.model].shape, w = SIDE_L[sh] + 4, h = ['bus', 'semi'].includes(sh) ? 27 : 19;
+  const [m, mc] = mkCanvas(w, h); carSide(mc, w - 2, h - 1, sh, c.paint, .6); return m;
 }
 const STATUS = { drive: 'Driving', job: 'Working a job', race: 'Racing', back: 'Heading home', broken: 'Broken down, towing' };
 function bar(label, v, max, col, txt) {
@@ -242,13 +243,14 @@ function arrive(c) {
 }
 function collect(bd) {
   const j = bd.job; if (!j || j.st !== 'done') return;
-  doAct({ type: 'job', car: j.car.id, tier: bd.biz, double: j.double }, r => { coinBurst(bd.door, bd.y + bd.h - 10); toast(`+${r.coins} coins from ${bd.name}`); });
+  doAct({ type: 'job', car: j.car.id, tier: bd.biz, double: j.double }, r => { coinBurst(bd.door, bd.y + bd.h - 10); ding(); toast(`+${r.coins} coins from ${bd.name}`); });
   bd.job = { st: 'cool', t: 4 };
 }
 function reveal(c, title) {
   const rv = $('revCv'), rc = rv.getContext('2d'); rc.setTransform(1, 0, 0, 1, 0, 0); rc.clearRect(0, 0, rv.width, rv.height);
   const m = CARS[c.model]; rc.fillStyle = { common: '#2a3147', rare: '#1f3b63', legendary: '#5a3f0a' }[m.rarity]; rc.fillRect(0, 0, rv.width, rv.height);
-  rc.imageSmoothingEnabled = false; rc.drawImage(miniCar(c, 24, 15), 0, 0, rv.width, rv.height);
+  rc.imageSmoothingEnabled = false; const mm = miniCar(c), k = Math.min(rv.width * .9 / mm.width, rv.height * .8 / mm.height);
+  rc.drawImage(mm, (rv.width - mm.width * k) / 2, (rv.height - mm.height * k) / 2, mm.width * k, mm.height * k);
   $('revH').textContent = title; $('revR').textContent = m.rarity; $('revR').style.color = { common: '#c8d0e0', rare: '#5dade2', legendary: '#ffc83d' }[m.rarity];
   $('revT').textContent = `${m.name} · Class ${m.class} · condition ${c.cond}%`; $('revM').classList.add('show');
 }
@@ -276,64 +278,155 @@ function openShop() {
 }
 $('shopClose').onclick = () => $('shopM').classList.remove('show');
 
-// ---------- player race (big screen) ----------
-const rcv = $('raceCv'); rcv.width = 1280; rcv.height = 440; const rx = rcv.getContext('2d');
-const [rlow, rg] = mkCanvas(320, 110);
+// ---------- sound (tiny synth, no files) ----------
+const audio = { ctx: null, on: (() => { try { return localStorage.getItem('car-town-sound') !== 'off'; } catch { return true; } })(), hum: null };
+function snd() {
+  if (!audio.on || typeof AudioContext === 'undefined') return null;
+  try { audio.ctx = audio.ctx || new AudioContext(); if (audio.ctx.state === 'suspended') audio.ctx.resume(); } catch { return null; }
+  return audio.ctx;
+}
+function beep(freq, dur = .1, type = 'square', vol = .06, at = 0) {
+  const a = snd(); if (!a) return;
+  const o = a.createOscillator(), gn = a.createGain(), t0 = a.currentTime + at;
+  o.type = type; o.frequency.setValueAtTime(freq, t0); gn.gain.setValueAtTime(vol, t0); gn.gain.exponentialRampToValueAtTime(.0001, t0 + dur);
+  o.connect(gn).connect(a.destination); o.start(t0); o.stop(t0 + dur + .02);
+}
+const ding = () => { beep(1320, .08, 'triangle', .08); beep(1760, .14, 'triangle', .08, .07); };
+function hum(rpm, gear, on) {
+  const a = snd();
+  if (!a || !on) { if (audio.hum) { try { audio.hum.o.stop(); } catch { /* already stopped */ } audio.hum = null; } return; }
+  if (!audio.hum) { const o = a.createOscillator(), f = a.createBiquadFilter(), gn = a.createGain(); o.type = 'sawtooth'; f.type = 'lowpass'; f.frequency.value = 900; gn.gain.value = .045; o.connect(f).connect(gn).connect(a.destination); o.start(); audio.hum = { o }; }
+  audio.hum.o.frequency.setTargetAtTime(45 + rpm * 190 + gear * 14, a.currentTime, .03);
+}
+$('mute').textContent = audio.on ? '🔊' : '🔇';
+$('mute').onclick = () => { audio.on = !audio.on; $('mute').textContent = audio.on ? '🔊' : '🔇'; try { localStorage.setItem('car-town-sound', audio.on ? 'on' : 'off'); } catch { /* private mode */ } if (!audio.on) hum(0, 0, false); };
+
+// ---------- player race (big screen, you drive) ----------
+// Space / tap = launch on green, then shift in the green zone. N = nitro. The engine replays your inputs to decide the winner.
+const rcv = $('raceCv'); rcv.width = 1280; rcv.height = 560; const rx = rcv.getContext('2d');
+const [rlow, rg] = mkCanvas(320, 140); // track on top, dashboard below y = 110
+const PLAY = 2.2, GREEN = 2.4;
 let RC = null;
+// For tests and bots: a read-only peek at the live race.
+globalThis.__race = () => RC && { green: RC.t >= GREEN, launched: RC.me.launchAt != null, gear: RC.me.gear, rpm: RC.me.rpm(), nitroUsed: RC.me.nitroUsed, nitroLeft: RC.me.nitroLeft };
 function bestRival(c) {
-  const mineT = race({ ...c, skill: .5 }, { ...c, skill: .5 }, 1).a.time;
+  const mineT = race(c, c, 1).a.time;
   return R().filter(x => !busy(x)).sort((p, q) => Math.abs(race(p, p, 1).a.time - mineT) - Math.abs(race(q, q, 1).a.time - mineT))[0];
 }
-function startRace(c, rv, stake) {
-  if (!c) return toast('No car free in the garage');
+function startRace(c, rv, stake, gp = false) {
+  if (!c || !home(c)) return toast('No car free in the garage');
   if (!rv || busy(rv)) return toast('No rival free right now');
-  const r = doAct({ type: 'race', car: c.id, rival: rv.id, stake });
-  if (!r) return;
+  if (!gp && P.fuel < 1) return toast('Out of fuel');
+  const sd = seed(), me = makeSim(c), them = makeSim(rv), drive = autoDriver(them, rv.skill ?? .5, rng(sd));
   c.st = 'race'; rv.prev = rv.st; rv.st = 'race';
-  RC = { c, rv, res: r.result, t: 0, done: false, crowd: Array.from({ length: 70 }, () => [rand(0, 320) | 0, rand(31, 50) | 0, pick(['#ff6b6b', '#feca57', '#48dbfb', '#ff9ff3', '#fff', '#1dd1a1'])]) };
-  $('rres').textContent = `Your ${CARS[c.model].name} vs ${rv.name} the ${CARS[rv.model].name}`; $('raceClose').disabled = true;
-  $('race').classList.add('show'); renderGarage();
-  if (reduce) RC.t = 99;
+  RC = { c, rv, stake, gp, seed: sd, me, them, drive, inputs: { launch: -1, shifts: [], nitro: -1 }, t: 0, acc: 0, done: false, pops: [], flames: [], shake: 0,
+    crowd: Array.from({ length: 70 }, () => [rand(0, 320) | 0, rand(31, 50) | 0, pick(['#ff6b6b', '#feca57', '#48dbfb', '#ff9ff3', '#fff', '#1dd1a1'])]) };
+  const round = gp && world.gp ? `🏆 GRAND PRIX · ROUND ${world.gp.round + 1} OF 3 · ` : '';
+  $('rres').textContent = `${round}Your ${CARS[c.model].name} vs ${rv.name} the ${CARS[rv.model].name}`; $('raceClose').disabled = true;
+  $('race').classList.add('show'); $('rShift').disabled = false; $('rNitro').disabled = false; $('rShift').textContent = '🚦 LAUNCH';
+  renderGarage(); [0, .6, 1.2].forEach(d => beep(440, .12, 'square', .05, d)); beep(880, .3, 'square', .06, 1.8);
+  if (reduce) { RC.inputs.launch = 18; }
 }
+function pop(text, col = '#fff') { if (RC) RC.pops.push({ text, col, t: 1.1 }); }
+function pedal() { // launch, then shift
+  const r = RC; if (!r || r.done) return;
+  if (r.t < GREEN) { if (r.inputs.launch < 0) { r.inputs.launch = Math.round(.45 / DT); pop('JUMP START!', '#ff6b6b'); beep(180, .2, 'sawtooth', .06); } return; }
+  if (r.me.launchAt == null) { r.inputs.launch = r.me.steps; r.me.launch(); const rt = (r.me.steps * DT).toFixed(2); pop(rt < .25 ? `LIGHTNING LAUNCH ${rt}s!` : `Launch ${rt}s`, rt < .25 ? '#ffe066' : '#fff'); $('rShift').textContent = '⬆ SHIFT'; return; }
+  const step = r.me.steps; if (r.inputs.shifts.at(-1) === step) return;
+  const q = r.me.shift(); if (q == null) return;
+  r.inputs.shifts.push(step); beep(q === 1 ? 980 : 260, .08, 'square', .05);
+  pop(q === 1 ? 'PERFECT SHIFT!' : q >= .7 ? 'Late shift' : q >= .5 ? 'Good shift' : 'Too early!', q === 1 ? '#2ecc71' : q >= .5 ? '#feca57' : '#ff6b6b');
+}
+function nitro() {
+  const r = RC; if (!r || r.done || r.me.launchAt == null) return;
+  const step = r.me.steps; if (!r.me.nitro()) return;
+  r.inputs.nitro = step; r.shake = 1.4; pop('NITRO!!!', '#48dbfb'); beep(120, .5, 'sawtooth', .07); $('rNitro').disabled = true;
+}
+$('rShift').onclick = pedal; $('rNitro').onclick = nitro;
+addEventListener('keydown', e => { if (!RC) return; if (e.code === 'Space' || e.code === 'ArrowUp') { e.preventDefault(); if (!e.repeat) pedal(); } if (e.code === 'KeyN' && !e.repeat) nitro(); });
 function finishRace() {
-  const { c, rv, res } = RC; RC.done = true;
-  if (res.won) {
-    $('rres').textContent = `🏆 You win! +${res.coins} coins · ${res.me.time.toFixed(2)}s vs ${res.them.time.toFixed(2)}s`; say(rv, pick(['Rematch. Tomorrow.', 'My engine was… tired.', 'Lucky.']));
-    news(`${rv.name.toUpperCase()} LOSES TO THE NEW GARAGE`, `Your ${CARS[c.model].name} ran ${res.me.time.toFixed(2)} seconds. ${rv.name} demands a rematch.`);
-    world.pending.push({ raced: rv.id, won: true });
-  } else {
-    $('rres').textContent = `${rv.name} wins · ${res.them.time.toFixed(2)}s vs ${res.me.time.toFixed(2)}s · +${res.coins} coins for trying`; say(rv, pick(rv.lines));
-    news(`${rv.name.toUpperCase()} SMOKES THE NEW KID`, 'Tip from the pits: upgrade the engine, and fix that car.');
-    world.pending.push({ raced: rv.id, won: false });
-  }
-  $('raceClose').disabled = false; hud(); save();
+  const r = RC; r.done = true; hum(0, 0, false); $('rShift').disabled = $('rNitro').disabled = true;
+  const res = act(world, { type: 'race', car: r.c.id, rival: r.rv.id, stake: r.stake, inputs: r.inputs, gp: r.gp }, r.seed);
+  if (!res.ok) { $('rres').textContent = res.reason; $('raceClose').disabled = false; return; }
+  const { won, coins, me, them, gp } = res.result, rv = r.rv;
+  for (const lvl of res.result.levels || []) toast(`⭐ Level ${lvl}!`);
+  r.result = res.result; r.gpAfter = gp;
+  if (won) { beep(660, .12, 'triangle', .08); beep(880, .12, 'triangle', .08, .12); beep(1320, .3, 'triangle', .08, .24); }
+  else beep(220, .4, 'triangle', .07);
+  $('rres').textContent = won ? `🏆 You win! +${coins} coins · ${me.time.toFixed(2)}s vs ${them.time.toFixed(2)}s`
+    : `${rv.name} wins · ${them.time.toFixed(2)}s vs ${me.time.toFixed(2)}s · +${coins} coins for trying`;
+  if (gp && gp.won) news('THE NEW GARAGE WINS THE GRAND PRIX!', `Founding rule: you run Car Town now. ${rv.name} demands a recount.`);
+  else if (gp && gp.out) news(`${rv.name.toUpperCase()} KNOCKS YOU OUT OF THE GRAND PRIX`, `${rv.name} wins the crown and runs the town. For now.`);
+  else if (won) news(`${rv.name.toUpperCase()} LOSES TO THE NEW GARAGE`, `Your ${CARS[r.c.model].name} ran ${me.time.toFixed(2)} seconds. ${rv.name} demands a rematch.`);
+  else news(`${rv.name.toUpperCase()} SMOKES THE NEW KID`, 'Tip from the pits: launch on green, shift in the green zone, save nitro for top gear.');
+  say(rv, won ? pick(['Rematch. Tomorrow.', 'My engine was… tired.', 'Lucky.', 'How did you SHIFT like that?']) : pick(rv.lines));
+  world.pending.push({ raced: rv.id, won, gp: !!gp });
+  $('raceClose').disabled = false; hud(); renderGarage(); save();
 }
-$('raceClose').onclick = () => { if (!RC) return; $('race').classList.remove('show'); RC.c.st = 'home'; RC.rv.st = 'idle'; RC.rv.wait = 1; RC = null; renderGarage(); hud(); };
+$('raceClose').onclick = () => {
+  if (!RC || !RC.done) return; const r = RC;
+  $('race').classList.remove('show'); r.c.st = 'home'; r.rv.st = 'idle'; r.rv.wait = 1; RC = null; renderGarage(); hud();
+  const gp = r.gpAfter;
+  if (gp && gp.won) { party = 10; flash = 1; toast('👑 You run Car Town now!'); R().forEach(c => say(c, pick(['All hail the new garage!', 'Rigged. Probably.', 'Long live the boss!', 'HONK HONK HONK!']), 5)); }
+  else if (gp && !gp.out) setTimeout(() => { const g2 = world.gp; toast(`Grand Prix round ${g2.round + 1} of 3!`); startRace(mine().find(c => c.id === g2.car), C(g2.field[g2.round]), null, true); }, reduce ? 0 : 900);
+};
 function drawRace(dt) {
   const r = RC; r.t += dt;
+  if (r.t >= GREEN && !r.done) {
+    r.acc += dt * (r.me.time != null ? 7 : PLAY);
+    while (r.acc >= DT && (r.me.time == null || r.them.time == null)) {
+      r.acc -= DT;
+      if (r.me.steps === r.inputs.launch) r.me.launch();
+      r.drive(); r.me.step(); r.them.step();
+    }
+    if (r.me.launchAt == null && r.me.steps > 1 / DT && r.inputs.launch < 0) { r.inputs.launch = r.me.steps; r.me.launch(); pop('Sleepy launch…'); }
+    hum(r.me.rpm(), r.me.gear, r.me.time == null);
+    if (r.me.time != null && r.them.time != null) finishRace();
+  }
+  // background
   rg.fillStyle = '#7ec8f2'; rg.fillRect(0, 0, 320, 30); rg.fillStyle = '#a8dcf5'; rg.fillRect(0, 18, 320, 12);
   rg.fillStyle = '#6e8fa8'; for (let x = 0; x < 320; x += 40) { rg.fillRect(x, 22, 30, 8); rg.fillRect(x + 8, 18, 14, 4); }
   rg.fillStyle = '#5d6577'; rg.fillRect(0, 30, 320, 22); rg.fillStyle = '#4b5263'; for (let y = 33; y < 52; y += 4) rg.fillRect(0, y, 320, 1);
-  for (const [x, y, col] of r.crowd) { rg.fillStyle = col; rg.fillRect(x, y - (Math.sin(r.t * 9 + x) > .6 && r.t > 2.4 ? 1 : 0), 2, 2); }
+  for (const [x, y, col] of r.crowd) { rg.fillStyle = col; rg.fillRect(x, y - (Math.sin(r.t * 9 + x) > .6 && r.t > GREEN ? 1 : 0), 2, 2); }
   rg.fillStyle = '#3f9b4a'; rg.fillRect(0, 52, 320, 4); rg.fillStyle = '#4a4f5c'; rg.fillRect(0, 56, 320, 50); rg.fillStyle = '#3f9b4a'; rg.fillRect(0, 106, 320, 4);
   rg.fillStyle = '#fff'; for (let x = 0; x < 320; x += 14) rg.fillRect(x, 81, 8, 1); rg.fillRect(20, 56, 1, 50);
   for (let i = 0; i < 25; i++) { rg.fillStyle = (i % 2) ? '#111' : '#fff'; rg.fillRect(300, 56 + i * 2, 2, 2); rg.fillStyle = (i % 2) ? '#fff' : '#111'; rg.fillRect(302, 56 + i * 2, 2, 2); }
   rg.fillStyle = '#2d3436'; rg.fillRect(6, 34, 6, 22); const lit = Math.floor(r.t / .6);
-  for (let i = 0; i < 3; i++) { rg.fillStyle = r.t < 2.4 && lit > i ? '#ffb300' : '#4a3a00'; rg.fillRect(7, 35 + i * 5, 4, 4); }
-  rg.fillStyle = r.t >= 2.4 ? '#2ecc71' : '#0d3b20'; rg.fillRect(7, 50, 4, 4);
-  const tau = (r.t - 2.4) * 2.6;
-  const pos = run => tau <= run.reaction ? 0 : Math.min(400, .5 * run.accel * (tau - run.reaction) ** 2);
-  for (const [car, run, gy] of [[r.rv, r.res.them, 80], [r.c, r.res.me, 102]]) {
-    const L = SIDE_L[CARS[car.model].shape], front = 21 + L + pos(run) / 400 * (281 - L);
-    if (pos(run) > 0 && pos(run) < 400) { rg.fillStyle = 'rgba(255,255,255,.5)'; for (let i = 0; i < 4; i++) rg.fillRect(front - L - 8 - i * 9 - (r.t * 80 % 9), gy - 6 - i * 2, 6, 1); }
-    carSide(rg, Math.min(front, 318), gy, CARS[car.model].shape, car.paint, tau * 6);
+  for (let i = 0; i < 3; i++) { rg.fillStyle = r.t < GREEN && lit > i ? '#ffb300' : '#4a3a00'; rg.fillRect(7, 35 + i * 5, 4, 4); }
+  rg.fillStyle = r.t >= GREEN ? '#2ecc71' : '#0d3b20'; rg.fillRect(7, 50, 4, 4);
+  // cars
+  for (const [car, sim, gy] of [[r.rv, r.them, 80], [r.c, r.me, 102]]) {
+    const L = SIDE_L[CARS[car.model].shape], front = 21 + L + Math.min(STRIP, sim.pos) / STRIP * (281 - L);
+    if (sim.v > 3 && sim.time == null) { rg.fillStyle = 'rgba(255,255,255,.5)'; for (let i = 0; i < 4; i++) rg.fillRect(front - L - 8 - i * 9 - (r.t * 80 % 9), gy - 6 - i * 2, 6, 1); }
+    if (sim.nitroLeft > 0) for (let i = 0; i < 3; i++) r.flames.push({ x: front - L - 1, y: gy - 5 + rand(-1, 1), vx: -rand(40, 90), life: .25, c: pick(['#48dbfb', '#ffffff', '#ff9f43']) });
+    carSide(rg, Math.min(front, 318), gy, CARS[car.model].shape, car.paint, sim.pos / 3);
   }
-  rx.imageSmoothingEnabled = false; rx.drawImage(rlow, 0, 0, rcv.width, rcv.height);
+  for (const f of r.flames) { f.x += f.vx * dt; f.life -= dt; rg.fillStyle = f.c; rg.fillRect(f.x, f.y, 2, 2); } r.flames = r.flames.filter(f => f.life > 0);
+  rx.imageSmoothingEnabled = false;
+  const sh = (r.shake = Math.max(0, r.shake - dt)) > 0 ? 6 : 0;
+  rg.fillStyle = '#10131c'; rg.fillRect(0, 110, 320, 30);
+  rx.fillStyle = '#000'; rx.fillRect(0, 0, rcv.width, rcv.height); rx.drawImage(rlow, rand(-sh, sh), rand(-sh, sh), rcv.width, rcv.height);
   rx.font = '800 20px system-ui, sans-serif'; rx.fillStyle = '#fff'; rx.strokeStyle = 'rgba(0,0,0,.7)'; rx.lineWidth = 5;
   const label = (t, x, y) => { rx.strokeText(t, x, y); rx.fillText(t, x, y); };
-  rx.textAlign = 'left'; label(`${r.rv.name} · ${CARS[r.rv.model].name}`, 90, 248); label(`You · ${CARS[r.c.model].name}`, 90, 336);
-  if (r.t >= 2.4 && r.t < 3.2) { rx.font = '900 84px system-ui, sans-serif'; rx.fillStyle = '#2ecc71'; rx.textAlign = 'center'; label('GO!', 640, 190); }
-  if (!r.done && tau >= Math.max(r.res.me.time, r.res.them.time) + .2) finishRace();
+  rx.textAlign = 'left'; label(`${r.rv.name} · ${CARS[r.rv.model].name}`, 90, 236); label(`You · ${CARS[r.c.model].name}`, 90, 324);
+  // tachometer: green zone = perfect shift
+  const m = r.me, tx = 440, ty = 520, tw = 560, rpm = m.rpm();
+  rx.fillStyle = '#2a3147'; rx.fillRect(tx, ty - 14, tw, 22);
+  rx.fillStyle = '#1f7a45'; rx.fillRect(tx + tw * SHIFT_ZONE[0], ty - 14, tw * (SHIFT_ZONE[1] - SHIFT_ZONE[0]), 22);
+  rx.fillStyle = '#7a1f1f'; rx.fillRect(tx + tw * SHIFT_ZONE[1], ty - 14, tw * (1 - SHIFT_ZONE[1]), 22);
+  const zone = rpm >= SHIFT_ZONE[0] && rpm <= SHIFT_ZONE[1] && m.gear < 3;
+  rx.fillStyle = zone ? '#2ecc71' : rpm > SHIFT_ZONE[1] ? '#ff6b6b' : '#ffc83d'; rx.fillRect(tx, ty - 10, tw * rpm, 14);
+  rx.font = '900 22px system-ui'; rx.fillStyle = zone ? '#2ecc71' : '#fff';
+  label(m.launchAt == null ? (r.t < GREEN ? 'WAIT FOR GREEN…' : 'GO! PRESS SPACE') : m.gear < 3 && zone ? `GEAR ${m.gear + 1} · SHIFT NOW!` : `GEAR ${m.gear + 1}`, tx, ty - 26);
+  rx.textAlign = 'right'; rx.fillStyle = '#fff'; label(`${Math.round(m.v * 3.6)} km/h`, tx + tw, ty - 26);
+  rx.textAlign = 'left'; rx.font = '700 16px system-ui'; rx.fillStyle = m.nitroUsed ? '#6b7280' : '#48dbfb';
+  label(m.nitroUsed ? (m.nitroLeft > 0 ? '🔥 NITRO BURNING' : 'nitro used') : '🔥 NITRO READY (N)', 1040, 520);
+  rx.fillStyle = '#9aa2b4'; label(`Shifts: ${m.shifts.map(q => q === 1 ? '★' : q >= .5 ? '●' : '○').join(' ') || '–'}`, 40, 520);
+  if (r.t < GREEN) { rx.textAlign = 'center'; rx.font = '700 20px system-ui'; rx.fillStyle = '#ffe08a'; label('SPACE or tap LAUNCH on green · SHIFT in the green zone · N for nitro', 640, 140); }
+  if (r.t >= GREEN && r.t < GREEN + .8) { rx.font = '900 84px system-ui, sans-serif'; rx.fillStyle = '#2ecc71'; rx.textAlign = 'center'; label('GO!', 640, 190); }
+  rx.textAlign = 'center';
+  r.pops = r.pops.filter(p => (p.t -= dt) > 0);
+  r.pops.slice(-1).forEach(p => { rx.font = `900 ${Math.round(40 + (1.1 - p.t) * 24)}px system-ui`; rx.fillStyle = p.col; rx.globalAlpha = Math.min(1, p.t * 2); label(p.text, 640, 120); rx.globalAlpha = 1; });
 }
 
 // ---------- town fx + NPC strip races ----------
@@ -343,12 +436,13 @@ const coinBurst = (x, y) => burst(x, y, 18, ['#ffd54f', '#ffb300', '#fff3b0'], 4
 const sparks = by => by && burst(by.x, by.y, 22, ['#ffe066', '#fff', '#ff9f43'], 35, .6, 40);
 const hearts = c => c && burst(c.x, c.y - 6, 14, ['#ff6b9d', '#ff4d6d', '#ffc2d1'], 18, 1.4, -12, 2);
 function say(c, text, d = 3.6) { if (c && c.st !== 'gone') c.bubble = { text, t: d }; }
-// NPC race: the engine already picked the winner (same seed as apply), the strip just shows it.
+// NPC race: the engine already picked the winner (same seed as apply), the strip just replays its trace.
 function stripRace(a, c2, res) {
   if (strip || busy(a) || busy(c2)) return false;
   strip = { a, b: c2, ra: res.a, rb: res.b, t: 0 }; a.st = c2.st = 'race';
   return true;
 }
+const tracePos = (run, tau) => { if (tau <= 0) return 0; const i = tau * 20, k = Math.floor(i); return k + 1 >= run.trace.length ? STRIP : run.trace[k] + (run.trace[k + 1] - run.trace[k]) * (i - k); };
 function endStrip() {
   const { a, b: c2, ra, rb } = strip, [w, l] = ra.time <= rb.time ? [a, c2] : [c2, a];
   say(w, 'TOO EASY!', 4); say(l, 'Rigged!', 4);
@@ -369,7 +463,7 @@ function play(e) {
     case 'headline': news(e.head, e.sub); break;
     case 'rumor': say(who(e.chain[0]), `Did you hear about ${who(e.about).name}?`); break;
     case 'race': { const a = who(e.a), b2 = who(e.b), res = race(a, b2, world.day * 1000 + Math.round(e.at * 999)); if (!dinoDay) stripRace(a, b2, res); break; }
-    case 'challenge': if (!dinoDay) showCard(`🏁 ${c.name} challenges you`, e.text.includes(String(e.stake)) ? e.text : `${e.text} Stake: ${e.stake} coins.`, 'Race',
+    case 'challenge': if (!dinoDay && !RC) showCard(`🏁 ${c.name} challenges you`, e.text.includes(String(e.stake)) ? e.text : `${e.text} Stake: ${e.stake} coins.`, 'Race',
       () => startRace(mine().filter(home).sort((p, q) => stats(q).power - stats(p).power)[0], c, e.stake), () => { say(c, 'Chicken. 🐔'); world.pending.push({ declined: 'challenge', who: c.id }); }); break;
     case 'offer': { const car = mine().filter(home).sort((p, q) => CARS[q.model].price - CARS[p.model].price)[0];
       if (car && mine().length > 1) showCard(`💰 ${c.name} makes an offer`, `${e.text} ${e.price} coins for your ${CARS[car.model].name}.`, 'Sell it',
@@ -379,9 +473,17 @@ function play(e) {
     case 'junk': toast(`New wreck at the Junkyard: ${CARS[e.model].name}`); crane = 2.2; break;
     case 'chaos': chaos(e); break;
     case 'grandprix': {
-      const field = e.entrants.map(who), gp = grandPrix(field, world.day * 7), champ = who(gp.champion);
-      news(`${champ.name.toUpperCase()} WINS THE GRAND PRIX!`, `${champ.name} the ${CARS[champ.model].name} runs Car Town now. Founding rule.`);
-      say(champ, 'I RUN THIS TOWN NOW!', 5); party = 6; burst(160, 170, 60, ['#ff6b6b', '#feca57', '#48dbfb', '#ff9ff3', '#1dd1a1'], 60, 2, 30, 2); break;
+      const car = mine().filter(home).sort((p, q) => race(p, p, 1).a.time - race(q, q, 1).a.time)[0];
+      const npcGP = () => {
+        const field = e.entrants.map(who), gp = grandPrix(field, world.day * 7), champ = who(gp.champion);
+        news(`${champ.name.toUpperCase()} WINS THE GRAND PRIX!`, `${champ.name} the ${CARS[champ.model].name} runs Car Town now. Founding rule.`);
+        say(champ, 'I RUN THIS TOWN NOW!', 5); party = 6; apply(world, e); renderGarage(); save();
+      };
+      if (!car || e.entrants.length < 3) { npcGP(); return; }
+      showCard('🏆 Grand Prix tonight!', `Enter your ${CARS[car.model].name}? Three races in a row against the town's best. Win all three and YOU run Car Town.`, 'Enter',
+        () => doAct({ type: 'gp-enter', car: car.id, entrants: e.entrants }, r => { news('THE NEW GARAGE ENTERS THE GRAND PRIX', `First up: ${who(r.field[0]).name}. Then ${who(r.field[1]).name}. Then ${who(r.field[2]).name}.`); startRace(car, who(r.field[0]), null, true); }) || npcGP(),
+        npcGP);
+      return;
     }
     case 'invent': startBuild(`${e.id}.js`, [`// ${e.spec.slice(0, 60)}`, `export const ${e.id.replace(/-./g, m => m[1].toUpperCase())} = {`, `  by: '${e.who}',`, '  balance: price/hp ok ✓', '};', 'tests: passed ✓'],
       () => { toast(e.id === 'thunder-x' ? 'New car in the Showroom: Thunder X' : `Invented: ${e.id}`); }); break;
@@ -447,7 +549,7 @@ function update(dt) {
     else if (j.st === 'cool' && (j.t -= dt) <= 0) bd.job = { st: 'ready', t: 0 };
   }
   if (Math.random() < dt * .25) { const c = pick(R()); if (c && !c.bubble && !busy(c)) say(c, pick(c.lines)); }
-  if (strip) { strip.t += dt; const tau = (strip.t - 1.2) * 2.6; if (tau > Math.max(strip.ra.time, strip.rb.time) + 2) endStrip(); }
+  if (strip) { strip.t += dt; const tau = (strip.t - 1.2) * PLAY; if (tau > Math.max(strip.ra.time, strip.rb.time) + 2) endStrip(); }
   if (meteor) { meteor.t += dt; if (meteor.t >= 1) { const m = meteor; meteor = null; burst(m.tx, m.ty, 40, ['#ff5a1f', '#ffb01f', '#fff3b0', '#555'], 50, 1, 20, 2); craters.push({ x: m.tx, y: m.ty }); say(m.car, 'MY PAINT JOB!!'); flash = 1; } }
   if (tornado) { tornado.t += dt; const k = Math.min(1, tornado.t / 4); tornado.x = 300 - 276 * k; tornado.y = 50 + 70 * k + Math.sin(tornado.t * 3) * 6;
     if (tornado.t >= 4) { tornado = null; if (mine().length < P.slots) rescue(true); } }
@@ -487,10 +589,10 @@ function render() {
   BAYS.forEach((by, i) => { const c = mc[i];
     g.fillStyle = c && home(c) ? '#1f232c' : '#aab2c0'; g.fillRect(by.x - 4, 104, 9, 29);
     if (!(c && home(c))) { g.fillStyle = '#8e98ab'; for (let y = 105; y < 133; y += 3) g.fillRect(by.x - 4, y, 9, 1); }
-    else carTop(g, by.x, by.y, 'S', CARS[c.model].shape, c.paint, c.cond); });
-  if (mc.length > BAYS.length) { g.fillStyle = '#fff'; g.fillRect(40, 100, 3, 3); }
+    else carTop(g, by.x, by.y, 'S', CARS[c.model].shape, c.paint, c.cond, 1); });
+  if (world.champion === 'player') { const cy = 80 + Math.round(Math.sin(t * 3)); g.fillStyle = '#ffc83d'; g.fillRect(18, cy, 13, 4); [18, 24, 30].forEach(x => g.fillRect(x, cy - 3, 1, 3)); g.fillStyle = '#e84a7f'; g.fillRect(24, cy + 1, 1, 1); }
   const sdir = ['E', 'S', 'W', 'N'][Math.floor(t / .8) % 4], showcase = Object.values(CARS)[Math.floor(t / 6) % Object.keys(CARS).length];
-  carTop(g, 94, 117, sdir, showcase.shape, '#ffc83d', 100);
+  carTop(g, 94, 117, sdir, showcase.shape, '#ffc83d', 100, 2);
   const jb = BB.junkyard, jx = jb.x + 10, hy = jb.y + 4 + (crane > 0 ? Math.sin((2.2 - crane) / 2.2 * Math.PI) * 18 : 2);
   g.fillStyle = '#333'; g.fillRect(jx, jb.y + 4, 1, hy - jb.y - 4); g.fillStyle = '#e1b12c'; g.fillRect(jx - 2, hy, 5, 2);
   if (crane > 0 && crane < 1.1) { g.fillStyle = '#8a5a2b'; g.fillRect(jx - 4, hy + 2, 9, 4); }
@@ -498,8 +600,8 @@ function render() {
     g.fillStyle = 'rgba(0,0,0,.5)'; g.fillRect(cx - 9, cy, 18, 3); g.fillStyle = '#3ecf8e'; g.fillRect(cx - 9, cy, Math.round(18 * k), 3); }
   const order = [...townCars(), ...mc.filter(c => c.x != null && !home(c))].filter(c => c.x != null && !['race', 'gone', 'home'].includes(c.st)).sort((p, q) => p.y - q.y);
   for (const c of order) { const [ox, oy] = laneOff(c); carTop(g, c.x + ox, c.y + oy, c.dir, CARS[c.model].shape, c.paint, c.cond); }
-  if (strip) { const tau = (strip.t - 1.2) * 2.6;
-    const pos = run => tau <= run.reaction ? 0 : Math.min(400, .5 * run.accel * (tau - run.reaction) ** 2);
+  if (strip) { const tau = (strip.t - 1.2) * PLAY;
+    const pos = run => tracePos(run, tau);
     g.fillStyle = strip.t < 1.2 ? (Math.floor(strip.t / .4) % 2 ? '#ffb300' : '#4a3a00') : '#2ecc71'; g.fillRect(5, 151, 3, 3);
     [[strip.a, strip.ra, 165], [strip.b, strip.rb, 177]].forEach(([c, run, y]) => { const m = pos(run); carTop(g, 26 + m / 400 * 270, y, 'E', CARS[c.model].shape, c.paint, c.cond);
       if (m > 0 && m < 400) particles.push({ x: 16 + m / 400 * 270, y: y + rand(-1, 1), vx: -20, vy: 0, life: .3, grav: 0, c: 'rgba(255,255,255,.6)', s: 1 }); }); }
@@ -564,7 +666,7 @@ renderGarage(); hud();
 let last = performance.now();
 function loop(now) {
   const dt = Math.max(0, Math.min(.05, (now - last) / 1000)) * speed; last = now;
-  if (!paused) update(dt);
+  if (!paused && !RC) update(dt);
   render(); if (RC) drawRace(paused ? 0 : dt);
   requestAnimationFrame(loop);
 }

@@ -93,3 +93,30 @@ test('replaying the same day gives the same world', () => {
   const play = () => { const w = world(); validate(read('events.json').events, w).forEach(e => apply(w, e)); return w; };
   assert.deepEqual(play(), play());
 });
+
+test('driving matters: perfect shifts and nitro beat lazy driving, and the engine replays inputs exactly', async () => {
+  const { makeSim, runSim } = await import('../src/engine.js');
+  const car = { model: 'mochi-mini', cond: 90, up: {} };
+  const drive = (rpmAt, useNitro) => {
+    const s = makeSim(car), inputs = { launch: 18, shifts: [], nitro: -1 };
+    while (s.time == null) {
+      if (s.steps === 18) s.launch();
+      if (s.launchAt != null && s.gear < 3 && s.rpm() >= rpmAt) { inputs.shifts.push(s.steps); s.shift(); }
+      if (useNitro && s.gear === 2 && !s.nitroUsed) { inputs.nitro = s.steps; s.nitro(); }
+      s.step();
+    }
+    assert.equal(runSim(car, .5, null, inputs).time, s.time, 'replay matches live');
+    return s.time;
+  };
+  assert.ok(drive(.9, true) < drive(.6, false) * 0.93);
+});
+
+test('Grand Prix gauntlet: three wins in a row crown the player', () => {
+  const w = world(); w.day = 3;
+  w.garage[0] = { ...w.garage[0], model: 'thunder-x', cond: 100, up: { engine: 5, turbo: 5, tires: 5, weight: 5 } };
+  const r = act(w, { type: 'gp-enter', car: 'p1', entrants: ['rosa', 'pip', 'betty', 'hank'] });
+  assert.ok(r.ok && r.result.field.length === 3);
+  for (const id of r.result.field) assert.ok(act(w, { type: 'race', car: 'p1', rival: id, gp: true }, 5).result.won);
+  assert.equal(w.champion, 'player'); assert.equal(w.player.trophies, 4, 'three race wins plus the Grand Prix trophy');
+  assert.equal(act(w, { type: 'gp-enter', car: 'p1', entrants: ['rosa', 'pip', 'betty'] }).ok, false, 'once a day');
+});

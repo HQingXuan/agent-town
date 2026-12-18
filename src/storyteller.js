@@ -1,6 +1,6 @@
 // Writes a Car Town day from the world's state, with no AI: storylets (small scenes with a condition and a weight).
 // Used for every day the Claude Director hasn't written, so the town never runs out of story.
-import { validate, rng, CHAOS } from './engine.js';
+import { validate, rng, race, CHAOS } from './engine.js';
 import { CARS } from './data/cars.js';
 import { ECO } from './data/economy.js';
 export { rng };
@@ -76,7 +76,7 @@ export function storyDay(world) {
   const champ = world.champion && C(world.champion);
   const morning = (world.pending || []).find(p => p.chaos);
   if (morning) put(H(`TOWN STILL TALKING ABOUT THE ${morning.chaos.toUpperCase()}`, 'Insurance does not cover "the sky".'), 0.01, 0.03);
-  else put(H(pick([`DAY ${world.day}: ENGINES WARM, TEMPERS HOT`, 'FRESH OIL, FRESH GRUDGES', 'TRAFFIC REPORT: DRAMA AHEAD']), champ ? `${champ.name} still holds the Grand Prix crown.` : 'Who will rule the strip?'), 0.01, 0.04);
+  else put(H(pick([`DAY ${world.day}: ENGINES WARM, TEMPERS HOT`, 'FRESH OIL, FRESH GRUDGES', 'TRAFFIC REPORT: DRAMA AHEAD']), world.champion === 'player' ? 'The new garage still runs the town. Everyone wants that crown.' : champ ? `${champ.name} still holds the Grand Prix crown.` : 'Who will rule the strip?'), 0.01, 0.04);
 
   // Ambient life: residents cruise around and talk.
   for (let i = 0; i < 12; i++) { const c = pick(res); put(D(c.id, pick(world.places.filter(p => p !== 'garage'))), 0.03, 0.95); }
@@ -100,8 +100,10 @@ export function storyDay(world) {
 
   // Cards for the player: at most two, spaced apart.
   const cards = [];
-  const best = [...world.garage].sort((x, y) => CARS[y.model].power - CARS[x.model].power)[0];
-  const rival = pick(res.filter(c => c.id !== 'ada'));
+  const best = [...world.garage].sort((x, y) => race(x, x, 1).a.time - race(y, y, 1).a.time)[0];
+    // Challengers are close to your best car, so every challenge is winnable with good driving.
+  const myT = best ? race(best, best, 1).a.time : 13, close = res.filter(c => Math.abs(race(c, c, 1).a.time - myT) / myT < 0.12);
+  const rival = pick(close.length ? close : [...res].sort((x, y) => Math.abs(race(x, x, 1).a.time - myT) - Math.abs(race(y, y, 1).a.time - myT)).slice(0, 2));
   cards.push({ type: 'challenge', who: rival.id, stake: ECO.winPay(rival.tier) + world.day * 5, text: pick(['Your garage against my wheels. Unless you\'re scared.', 'Race me at the strip. Winner takes the pot.', 'I hear you\'re fast. I hear wrong.']) });
   if (world.player.rep >= 30 && !evs.some(e => e.type === 'sponsor') && chance(0.6)) { const s = pick(res); cards.push({ type: 'sponsor', who: s.id, coins: 20 + world.player.rep, text: `${s.name} will pay you a bonus for every race you win today.` }); }
   else if (best && world.garage.length >= 2 && chance(0.5)) { const o = pick(res); cards.push({ type: 'offer', who: o.id, price: Math.round(ECO.sell(best) * 1.5 + 200), text: `I'll buy your ${CARS[best.model].name}. Name your price. Actually, I named it.` }); }
