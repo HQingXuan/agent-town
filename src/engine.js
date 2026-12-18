@@ -301,7 +301,7 @@ export function act(world, a, seed = 1) {
       if (a.gp && !(gp && gp.day === world.day && !gp.out && gp.field[gp.round] === rival.id)) return no('not your Grand Prix race');
       if (!a.gp && p.fuel < 1) return no('out of fuel');
       if (!a.gp) p.fuel--;
-      const r = race({ ...car, skill: 0.5 }, rival, seed, a.inputs), won = r.winner === 'a';
+      const r = race({ ...car, skill: Math.min(.85, .45 + .03 * (p.level || 1)) }, rival, seed, a.inputs), won = r.winner === 'a';
       let coins, levels;
       if (won) {
         coins = (a.stake || ECO.winPay(rival.tier || 1)) + (p.sponsor || 0);

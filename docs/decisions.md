@@ -28,3 +28,6 @@
 - **Renderer stayed one module** (plus `sprites.js`) instead of the six files the plan suggested. Cost: `render.js` is long; split it when CT3 adds more screens.
 - **Car art wired in, races made playable (Alex: "make this game really freaking good").** ChatGPT's 26 sheets load from the manifest and are drawn 1.5× in town and side-on in the garage, showroom and race screen. Races became a fixed-step drag sim in the engine (4 gears, shift zone, one nitro); the browser plays it live and the engine replays the recorded inputs, so the result can't drift from what you saw. NPC skill now means shift accuracy. Cost: a race takes ~1,500 sim steps per car (fine for a bracket of 8).
 - **Player can win the Grand Prix.** A 3-race gauntlet via `act('gp-enter')` + `act('race', gp)`; winning sets `world.champion = 'player'`. Declining lets the NPC bracket run as before. The town pauses while you race.
+
+## 2026-12-18: 3D town, simple races
+ChatGPT delivered 2D sprite sheets only (no .glb/.gltf/.obj in any branch). Alex wants 3D, so the town and the 13 car shapes are procedural low-poly Three.js (src/view3d.js, r187 vendored). The 2D renderer stays as the fallback when WebGL is missing, which also keeps the Node smoke test working. Races are no longer hands-on: countdown, chase cam, results card. Player skill scales with level (0.45 + 0.03/level, max 0.85).

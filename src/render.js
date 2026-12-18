@@ -2,7 +2,7 @@
 // Rules and money live in engine.js (act, race, apply); this file only animates what the engine decides.
 import { CARS } from './data/cars.js';
 import { ECO } from './data/economy.js';
-import { validate, apply, act, race, grandPrix, stats, makeSim, autoDriver, DT, STRIP, SHIFT_ZONE } from './engine.js';
+import { validate, apply, act, race, grandPrix, stats, STRIP } from './engine.js';
 import { storyDay, rng } from './storyteller.js';
 import { carTop, carSide, SIDE_L, GLASS, loadArt } from './sprites.js';
 
@@ -42,6 +42,7 @@ const W = 320, H = 200, S = 4, K = 2; // logic grid, screen scale, art detail
 const cv = $('town'); cv.width = W * S; cv.height = H * S; const ctx = cv.getContext('2d');
 const mkCanvas = (w, h) => { const c = document.createElement('canvas'); c.width = w * K; c.height = h * K; const x = c.getContext('2d'); x.scale(K, K); x.imageSmoothingEnabled = false; return [c, x]; };
 const [low, g] = mkCanvas(W, H), [bgc, b] = mkCanvas(W, H);
+let V3 = null; // the 3D view, when the browser has WebGL (see the end of this file)
 
 // ---------- map + road graph ----------
 const RV = [48, 160, 264], RH = [64, 136], CX = RV.map(x => x + 8), CY = RH.map(y => y + 8);
@@ -140,6 +141,7 @@ function drawBG() {
 }
 drawBG();
 const BAYS = [9, 19, 29, 39].map(x => ({ x, y: 122 }));
+const BH = { diner: 14, hall: 24, news: 18, gas: 9, junkyard: 30, garage: 7, showroom: 13, parts: 13, pizza: 15 }; // 3D building heights, for labels
 
 // ---------- ui: hud, paper, toast, card, build ----------
 const old = [];
@@ -185,7 +187,8 @@ function doAct(a, ok) {
 }
 
 // ---------- garage panel ----------
-function miniCar(c) { // side view, cropped to the car: the art reads best this way
+function miniCar(c) { // 3D thumbnail when we have WebGL, else the side-view art
+  if (V3) { const src = V3.thumb(CARS[c.model].shape, c.paint), m = document.createElement('canvas'); m.width = src.width; m.height = src.height; m.getContext('2d').drawImage(src, 0, 0); return m; }
   const sh = CARS[c.model].shape, w = SIDE_L[sh] + 4, h = ['bus', 'semi'].includes(sh) ? 27 : 19;
   const [m, mc] = mkCanvas(w, h); carSide(mc, w - 2, h - 1, sh, c.paint, .6); return m;
 }
@@ -292,143 +295,63 @@ function beep(freq, dur = .1, type = 'square', vol = .06, at = 0) {
   o.connect(gn).connect(a.destination); o.start(t0); o.stop(t0 + dur + .02);
 }
 const ding = () => { beep(1320, .08, 'triangle', .08); beep(1760, .14, 'triangle', .08, .07); };
-function hum(rpm, gear, on) {
-  const a = snd();
-  if (!a || !on) { if (audio.hum) { try { audio.hum.o.stop(); } catch { /* already stopped */ } audio.hum = null; } return; }
-  if (!audio.hum) { const o = a.createOscillator(), f = a.createBiquadFilter(), gn = a.createGain(); o.type = 'sawtooth'; f.type = 'lowpass'; f.frequency.value = 900; gn.gain.value = .045; o.connect(f).connect(gn).connect(a.destination); o.start(); audio.hum = { o }; }
-  audio.hum.o.frequency.setTargetAtTime(45 + rpm * 190 + gear * 14, a.currentTime, .03);
-}
 $('mute').textContent = audio.on ? '🔊' : '🔇';
-$('mute').onclick = () => { audio.on = !audio.on; $('mute').textContent = audio.on ? '🔊' : '🔇'; try { localStorage.setItem('car-town-sound', audio.on ? 'on' : 'off'); } catch { /* private mode */ } if (!audio.on) hum(0, 0, false); };
+$('mute').onclick = () => { audio.on = !audio.on; $('mute').textContent = audio.on ? '🔊' : '🔇'; try { localStorage.setItem('car-town-sound', audio.on ? 'on' : 'off'); } catch { /* private mode */ }  };
 
-// ---------- player race (big screen, you drive) ----------
-// Space / tap = launch on green, then shift in the green zone. N = nitro. The engine replays your inputs to decide the winner.
-const rcv = $('raceCv'); rcv.width = 1280; rcv.height = 560; const rx = rcv.getContext('2d');
-const [rlow, rg] = mkCanvas(320, 140); // track on top, dashboard below y = 110
-const PLAY = 2.2, GREEN = 2.4;
-let RC = null;
-// For tests and bots: a read-only peek at the live race.
-globalThis.__race = () => RC && { green: RC.t >= GREEN, launched: RC.me.launchAt != null, gear: RC.me.gear, rpm: RC.me.rpm(), nitroUsed: RC.me.nitroUsed, nitroLeft: RC.me.nitroLeft };
+// ---------- player races: a start animation on the drag strip, then the results ----------
+// The engine decides the race up front (act), and the strip replays its trace. Your level makes you a better driver.
+let RC = null; // the open results card
 function bestRival(c) {
   const mineT = race(c, c, 1).a.time;
   return R().filter(x => !busy(x)).sort((p, q) => Math.abs(race(p, p, 1).a.time - mineT) - Math.abs(race(q, q, 1).a.time - mineT))[0];
 }
+function banner(text, cls = '') { const el = $('banner'); el.textContent = text; el.className = 'banner'; void el.offsetWidth; el.className = 'banner show ' + cls; clearTimeout(banner.t); banner.t = setTimeout(() => { el.className = 'banner'; }, 1400); }
 function startRace(c, rv, stake, gp = false) {
   if (!c || !home(c)) return toast('No car free in the garage');
   if (!rv || busy(rv)) return toast('No rival free right now');
-  if (!gp && P.fuel < 1) return toast('Out of fuel');
-  const sd = seed(), me = makeSim(c), them = makeSim(rv), drive = autoDriver(them, rv.skill ?? .5, rng(sd));
-  c.st = 'race'; rv.prev = rv.st; rv.st = 'race';
-  RC = { c, rv, stake, gp, seed: sd, me, them, drive, inputs: { launch: -1, shifts: [], nitro: -1 }, t: 0, acc: 0, done: false, pops: [], flames: [], shake: 0,
-    crowd: Array.from({ length: 70 }, () => [rand(0, 320) | 0, rand(31, 50) | 0, pick(['#ff6b6b', '#feca57', '#48dbfb', '#ff9ff3', '#fff', '#1dd1a1'])]) };
-  const round = gp && world.gp ? `🏆 GRAND PRIX · ROUND ${world.gp.round + 1} OF 3 · ` : '';
-  $('rres').textContent = `${round}Your ${CARS[c.model].name} vs ${rv.name} the ${CARS[rv.model].name}`; $('raceClose').disabled = true;
-  $('race').classList.add('show'); $('rShift').disabled = false; $('rNitro').disabled = false; $('rShift').textContent = '🚦 LAUNCH';
-  renderGarage(); [0, .6, 1.2].forEach(d => beep(440, .12, 'square', .05, d)); beep(880, .3, 'square', .06, 1.8);
-  if (reduce) { RC.inputs.launch = 18; }
+  if (strip && strip.mine) return toast('Finish your race first');
+  const res = act(world, { type: 'race', car: c.id, rival: rv.id, stake, gp }, seed());
+  if (!res.ok) return toast(res.reason);
+  if (strip) endStrip(true);
+  c.st = 'race'; rv.st = 'race';
+  strip = { a: rv, b: c, ra: res.result.them, rb: res.result.me, t: 0, start: 2.2, mine: { c, rv, res: res.result, gp } };
+  const round = gp && world.gp ? `GRAND PRIX · ROUND ${Math.min(3, res.result.gp.won ? 3 : res.result.gp.round + (res.result.won ? 0 : 1))} OF 3` : `${CARS[c.model].name.toUpperCase()} VS ${rv.name.toUpperCase()}`;
+  banner('🏁 ' + round, 'gold'); renderGarage();
+  [0, .6, 1.2].forEach((d, i) => setTimeout(() => { if (strip && strip.mine) banner(['3', '2', '1'][i]); }, (.5 + d) * 1000));
+  setTimeout(() => { if (strip && strip.mine) banner('GO!', 'go'); }, 2200);
+  [.5, 1.1, 1.7].forEach(d => beep(440, .12, 'square', .05, d)); beep(880, .35, 'square', .06, 2.2);
 }
-function pop(text, col = '#fff') { if (RC) RC.pops.push({ text, col, t: 1.1 }); }
-function pedal() { // launch, then shift
-  const r = RC; if (!r || r.done) return;
-  if (r.t < GREEN) { if (r.inputs.launch < 0) { r.inputs.launch = Math.round(.45 / DT); pop('JUMP START!', '#ff6b6b'); beep(180, .2, 'sawtooth', .06); } return; }
-  if (r.me.launchAt == null) { r.inputs.launch = r.me.steps; r.me.launch(); const rt = (r.me.steps * DT).toFixed(2); pop(rt < .25 ? `LIGHTNING LAUNCH ${rt}s!` : `Launch ${rt}s`, rt < .25 ? '#ffe066' : '#fff'); $('rShift').textContent = '⬆ SHIFT'; return; }
-  const step = r.me.steps; if (r.inputs.shifts.at(-1) === step) return;
-  const q = r.me.shift(); if (q == null) return;
-  r.inputs.shifts.push(step); beep(q === 1 ? 980 : 260, .08, 'square', .05);
-  pop(q === 1 ? 'PERFECT SHIFT!' : q >= .7 ? 'Late shift' : q >= .5 ? 'Good shift' : 'Too early!', q === 1 ? '#2ecc71' : q >= .5 ? '#feca57' : '#ff6b6b');
-}
-function nitro() {
-  const r = RC; if (!r || r.done || r.me.launchAt == null) return;
-  const step = r.me.steps; if (!r.me.nitro()) return;
-  r.inputs.nitro = step; r.shake = 1.4; pop('NITRO!!!', '#48dbfb'); beep(120, .5, 'sawtooth', .07); $('rNitro').disabled = true;
-}
-$('rShift').onclick = pedal; $('rNitro').onclick = nitro;
-addEventListener('keydown', e => { if (!RC) return; if (e.code === 'Space' || e.code === 'ArrowUp') { e.preventDefault(); if (!e.repeat) pedal(); } if (e.code === 'KeyN' && !e.repeat) nitro(); });
-function finishRace() {
-  const r = RC; r.done = true; hum(0, 0, false); $('rShift').disabled = $('rNitro').disabled = true;
-  const res = act(world, { type: 'race', car: r.c.id, rival: r.rv.id, stake: r.stake, inputs: r.inputs, gp: r.gp }, r.seed);
-  if (!res.ok) { $('rres').textContent = res.reason; $('raceClose').disabled = false; return; }
-  const { won, coins, me, them, gp } = res.result, rv = r.rv;
-  for (const lvl of res.result.levels || []) toast(`⭐ Level ${lvl}!`);
-  r.result = res.result; r.gpAfter = gp;
-  if (won) { beep(660, .12, 'triangle', .08); beep(880, .12, 'triangle', .08, .12); beep(1320, .3, 'triangle', .08, .24); }
+function finishMine() {
+  const { c, rv, res, gp } = strip.mine; endStrip(true);
+  const { won, coins, me, them } = res, g2 = res.gp;
+  c.st = 'race'; // stays off the road until you close the card
+  for (const lvl of res.levels || []) toast(`⭐ Level ${lvl}!`);
+  if (won) { beep(660, .12, 'triangle', .08); beep(880, .12, 'triangle', .08, .12); beep(1320, .3, 'triangle', .08, .24); burst(290, 171, 50, ['#ff6b6b', '#feca57', '#48dbfb', '#ff9ff3', '#1dd1a1'], 50, 1.6, 30, 2); }
   else beep(220, .4, 'triangle', .07);
-  $('rres').textContent = won ? `🏆 You win! +${coins} coins · ${me.time.toFixed(2)}s vs ${them.time.toFixed(2)}s`
-    : `${rv.name} wins · ${them.time.toFixed(2)}s vs ${me.time.toFixed(2)}s · +${coins} coins for trying`;
-  if (gp && gp.won) news('THE NEW GARAGE WINS THE GRAND PRIX!', `Founding rule: you run Car Town now. ${rv.name} demands a recount.`);
-  else if (gp && gp.out) news(`${rv.name.toUpperCase()} KNOCKS YOU OUT OF THE GRAND PRIX`, `${rv.name} wins the crown and runs the town. For now.`);
-  else if (won) news(`${rv.name.toUpperCase()} LOSES TO THE NEW GARAGE`, `Your ${CARS[r.c.model].name} ran ${me.time.toFixed(2)} seconds. ${rv.name} demands a rematch.`);
-  else news(`${rv.name.toUpperCase()} SMOKES THE NEW KID`, 'Tip from the pits: launch on green, shift in the green zone, save nitro for top gear.');
-  say(rv, won ? pick(['Rematch. Tomorrow.', 'My engine was… tired.', 'Lucky.', 'How did you SHIFT like that?']) : pick(rv.lines));
+  $('rTitle').textContent = won ? (g2 && g2.won ? '👑 GRAND PRIX CHAMPION!' : '🏆 YOU WIN!') : `${rv.name.toUpperCase()} WINS`;
+  $('rTitle').className = won ? 'win' : 'lose';
+  const box = $('rCars'); box.textContent = '';
+  for (const [car, who, time, w] of [[c, 'You', me.time, won], [rv, rv.name, them.time, !won]]) {
+    const el = document.createElement('div'); el.className = 'rcar' + (w ? ' won' : '');
+    el.appendChild(miniCar(car)); const n = document.createElement('div'); n.textContent = `${w ? '🏆 ' : ''}${who} · ${CARS[car.model].name}`;
+    const tt = document.createElement('div'); tt.className = 'time'; tt.textContent = `${time.toFixed(2)} s`; el.append(n, tt); box.appendChild(el);
+  }
+  $('rres').textContent = won ? `+${coins} coins${g2 && g2.won ? ' · +1 trophy · you run Car Town now!' : ''}` : `+${coins} coins for trying${g2 ? ' · out of the Grand Prix' : ''}`;
+  if (g2 && g2.won) news('THE NEW GARAGE WINS THE GRAND PRIX!', `Founding rule: you run Car Town now. ${rv.name} demands a recount.`);
+  else if (g2 && g2.out) news(`${rv.name.toUpperCase()} KNOCKS YOU OUT OF THE GRAND PRIX`, `${rv.name} wins the crown and runs the town. For now.`);
+  else if (won) news(`${rv.name.toUpperCase()} LOSES TO THE NEW GARAGE`, `Your ${CARS[c.model].name} ran ${me.time.toFixed(2)} seconds. ${rv.name} demands a rematch.`);
+  else news(`${rv.name.toUpperCase()} SMOKES THE NEW KID`, 'Tip from the pits: upgrade the engine and turbo, and keep the car repaired.');
+  say(rv, won ? pick(['Rematch. Tomorrow.', 'My engine was… tired.', 'Lucky.']) : pick(rv.lines));
   world.pending.push({ raced: rv.id, won, gp: !!gp });
-  $('raceClose').disabled = false; hud(); renderGarage(); save();
+  RC = { c, rv, gp: g2 }; $('race').classList.add('show'); hud(); renderGarage(); save();
 }
 $('raceClose').onclick = () => {
-  if (!RC || !RC.done) return; const r = RC;
-  $('race').classList.remove('show'); r.c.st = 'home'; r.rv.st = 'idle'; r.rv.wait = 1; RC = null; renderGarage(); hud();
-  const gp = r.gpAfter;
+  if (!RC) return; const r = RC; RC = null;
+  $('race').classList.remove('show'); r.c.st = 'home'; renderGarage(); hud();
+  const gp = r.gp;
   if (gp && gp.won) { party = 10; flash = 1; toast('👑 You run Car Town now!'); R().forEach(c => say(c, pick(['All hail the new garage!', 'Rigged. Probably.', 'Long live the boss!', 'HONK HONK HONK!']), 5)); }
-  else if (gp && !gp.out) setTimeout(() => { const g2 = world.gp; toast(`Grand Prix round ${g2.round + 1} of 3!`); startRace(mine().find(c => c.id === g2.car), C(g2.field[g2.round]), null, true); }, reduce ? 0 : 900);
+  else if (gp && !gp.out) setTimeout(() => { const g3 = world.gp; startRace(mine().find(c => c.id === g3.car), C(g3.field[g3.round]), null, true); }, reduce ? 0 : 700);
 };
-function drawRace(dt) {
-  const r = RC; r.t += dt;
-  if (r.t >= GREEN && !r.done) {
-    r.acc += dt * (r.me.time != null ? 7 : PLAY);
-    while (r.acc >= DT && (r.me.time == null || r.them.time == null)) {
-      r.acc -= DT;
-      if (r.me.steps === r.inputs.launch) r.me.launch();
-      r.drive(); r.me.step(); r.them.step();
-    }
-    if (r.me.launchAt == null && r.me.steps > 1 / DT && r.inputs.launch < 0) { r.inputs.launch = r.me.steps; r.me.launch(); pop('Sleepy launch…'); }
-    hum(r.me.rpm(), r.me.gear, r.me.time == null);
-    if (r.me.time != null && r.them.time != null) finishRace();
-  }
-  // background
-  rg.fillStyle = '#7ec8f2'; rg.fillRect(0, 0, 320, 30); rg.fillStyle = '#a8dcf5'; rg.fillRect(0, 18, 320, 12);
-  rg.fillStyle = '#6e8fa8'; for (let x = 0; x < 320; x += 40) { rg.fillRect(x, 22, 30, 8); rg.fillRect(x + 8, 18, 14, 4); }
-  rg.fillStyle = '#5d6577'; rg.fillRect(0, 30, 320, 22); rg.fillStyle = '#4b5263'; for (let y = 33; y < 52; y += 4) rg.fillRect(0, y, 320, 1);
-  for (const [x, y, col] of r.crowd) { rg.fillStyle = col; rg.fillRect(x, y - (Math.sin(r.t * 9 + x) > .6 && r.t > GREEN ? 1 : 0), 2, 2); }
-  rg.fillStyle = '#3f9b4a'; rg.fillRect(0, 52, 320, 4); rg.fillStyle = '#4a4f5c'; rg.fillRect(0, 56, 320, 50); rg.fillStyle = '#3f9b4a'; rg.fillRect(0, 106, 320, 4);
-  rg.fillStyle = '#fff'; for (let x = 0; x < 320; x += 14) rg.fillRect(x, 81, 8, 1); rg.fillRect(20, 56, 1, 50);
-  for (let i = 0; i < 25; i++) { rg.fillStyle = (i % 2) ? '#111' : '#fff'; rg.fillRect(300, 56 + i * 2, 2, 2); rg.fillStyle = (i % 2) ? '#fff' : '#111'; rg.fillRect(302, 56 + i * 2, 2, 2); }
-  rg.fillStyle = '#2d3436'; rg.fillRect(6, 34, 6, 22); const lit = Math.floor(r.t / .6);
-  for (let i = 0; i < 3; i++) { rg.fillStyle = r.t < GREEN && lit > i ? '#ffb300' : '#4a3a00'; rg.fillRect(7, 35 + i * 5, 4, 4); }
-  rg.fillStyle = r.t >= GREEN ? '#2ecc71' : '#0d3b20'; rg.fillRect(7, 50, 4, 4);
-  // cars
-  for (const [car, sim, gy] of [[r.rv, r.them, 80], [r.c, r.me, 102]]) {
-    const L = SIDE_L[CARS[car.model].shape], front = 21 + L + Math.min(STRIP, sim.pos) / STRIP * (281 - L);
-    if (sim.v > 3 && sim.time == null) { rg.fillStyle = 'rgba(255,255,255,.5)'; for (let i = 0; i < 4; i++) rg.fillRect(front - L - 8 - i * 9 - (r.t * 80 % 9), gy - 6 - i * 2, 6, 1); }
-    if (sim.nitroLeft > 0) for (let i = 0; i < 3; i++) r.flames.push({ x: front - L - 1, y: gy - 5 + rand(-1, 1), vx: -rand(40, 90), life: .25, c: pick(['#48dbfb', '#ffffff', '#ff9f43']) });
-    carSide(rg, Math.min(front, 318), gy, CARS[car.model].shape, car.paint, sim.pos / 3);
-  }
-  for (const f of r.flames) { f.x += f.vx * dt; f.life -= dt; rg.fillStyle = f.c; rg.fillRect(f.x, f.y, 2, 2); } r.flames = r.flames.filter(f => f.life > 0);
-  rx.imageSmoothingEnabled = false;
-  const sh = (r.shake = Math.max(0, r.shake - dt)) > 0 ? 6 : 0;
-  rg.fillStyle = '#10131c'; rg.fillRect(0, 110, 320, 30);
-  rx.fillStyle = '#000'; rx.fillRect(0, 0, rcv.width, rcv.height); rx.drawImage(rlow, rand(-sh, sh), rand(-sh, sh), rcv.width, rcv.height);
-  rx.font = '800 20px system-ui, sans-serif'; rx.fillStyle = '#fff'; rx.strokeStyle = 'rgba(0,0,0,.7)'; rx.lineWidth = 5;
-  const label = (t, x, y) => { rx.strokeText(t, x, y); rx.fillText(t, x, y); };
-  rx.textAlign = 'left'; label(`${r.rv.name} · ${CARS[r.rv.model].name}`, 90, 236); label(`You · ${CARS[r.c.model].name}`, 90, 324);
-  // tachometer: green zone = perfect shift
-  const m = r.me, tx = 440, ty = 520, tw = 560, rpm = m.rpm();
-  rx.fillStyle = '#2a3147'; rx.fillRect(tx, ty - 14, tw, 22);
-  rx.fillStyle = '#1f7a45'; rx.fillRect(tx + tw * SHIFT_ZONE[0], ty - 14, tw * (SHIFT_ZONE[1] - SHIFT_ZONE[0]), 22);
-  rx.fillStyle = '#7a1f1f'; rx.fillRect(tx + tw * SHIFT_ZONE[1], ty - 14, tw * (1 - SHIFT_ZONE[1]), 22);
-  const zone = rpm >= SHIFT_ZONE[0] && rpm <= SHIFT_ZONE[1] && m.gear < 3;
-  rx.fillStyle = zone ? '#2ecc71' : rpm > SHIFT_ZONE[1] ? '#ff6b6b' : '#ffc83d'; rx.fillRect(tx, ty - 10, tw * rpm, 14);
-  rx.font = '900 22px system-ui'; rx.fillStyle = zone ? '#2ecc71' : '#fff';
-  label(m.launchAt == null ? (r.t < GREEN ? 'WAIT FOR GREEN…' : 'GO! PRESS SPACE') : m.gear < 3 && zone ? `GEAR ${m.gear + 1} · SHIFT NOW!` : `GEAR ${m.gear + 1}`, tx, ty - 26);
-  rx.textAlign = 'right'; rx.fillStyle = '#fff'; label(`${Math.round(m.v * 3.6)} km/h`, tx + tw, ty - 26);
-  rx.textAlign = 'left'; rx.font = '700 16px system-ui'; rx.fillStyle = m.nitroUsed ? '#6b7280' : '#48dbfb';
-  label(m.nitroUsed ? (m.nitroLeft > 0 ? '🔥 NITRO BURNING' : 'nitro used') : '🔥 NITRO READY (N)', 1040, 520);
-  rx.fillStyle = '#9aa2b4'; label(`Shifts: ${m.shifts.map(q => q === 1 ? '★' : q >= .5 ? '●' : '○').join(' ') || '–'}`, 40, 520);
-  if (r.t < GREEN) { rx.textAlign = 'center'; rx.font = '700 20px system-ui'; rx.fillStyle = '#ffe08a'; label('SPACE or tap LAUNCH on green · SHIFT in the green zone · N for nitro', 640, 140); }
-  if (r.t >= GREEN && r.t < GREEN + .8) { rx.font = '900 84px system-ui, sans-serif'; rx.fillStyle = '#2ecc71'; rx.textAlign = 'center'; label('GO!', 640, 190); }
-  rx.textAlign = 'center';
-  r.pops = r.pops.filter(p => (p.t -= dt) > 0);
-  r.pops.slice(-1).forEach(p => { rx.font = `900 ${Math.round(40 + (1.1 - p.t) * 24)}px system-ui`; rx.fillStyle = p.col; rx.globalAlpha = Math.min(1, p.t * 2); label(p.text, 640, 120); rx.globalAlpha = 1; });
-}
-
 // ---------- town fx + NPC strip races ----------
 let particles = [], craters = [], meteor = null, tornado = null, dino = null, ufo = null, flood = 0, crane = 0, strip = null, frogsArr = [], party = 0;
 const burst = (x, y, n, cols, sp, life, grav, sz) => { for (let i = 0; i < n; i++) { const a = rand(0, 6.28), v = rand(sp * .3, sp); particles.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: rand(life * .6, life), grav, c: pick(cols), s: sz || 1 }); } };
@@ -439,12 +362,14 @@ function say(c, text, d = 3.6) { if (c && c.st !== 'gone') c.bubble = { text, t:
 // NPC race: the engine already picked the winner (same seed as apply), the strip just replays its trace.
 function stripRace(a, c2, res) {
   if (strip || busy(a) || busy(c2)) return false;
-  strip = { a, b: c2, ra: res.a, rb: res.b, t: 0 }; a.st = c2.st = 'race';
+  strip = { a, b: c2, ra: res.a, rb: res.b, t: 0, start: 1.2 }; a.st = c2.st = 'race';
   return true;
 }
+const stripPlay = () => strip && strip.mine ? 3.2 : 2.2;
 const tracePos = (run, tau) => { if (tau <= 0) return 0; const i = tau * 20, k = Math.floor(i); return k + 1 >= run.trace.length ? STRIP : run.trace[k] + (run.trace[k + 1] - run.trace[k]) * (i - k); };
-function endStrip() {
+function endStrip(quiet) {
   const { a, b: c2, ra, rb } = strip, [w, l] = ra.time <= rb.time ? [a, c2] : [c2, a];
+  if (quiet) { for (const c of [a, c2]) if (!mine().includes(c)) { const n = nearest(rand(40, 280), 144); c.x = nodes[n].x; c.y = nodes[n].y; c.path = []; c.st = 'idle'; c.wait = rand(1, 3); } strip = null; return; }
   say(w, 'TOO EASY!', 4); say(l, 'Rigged!', 4);
   news(`${w.name.toUpperCase()} BEATS ${l.name.toUpperCase()} BY ${Math.abs(ra.time - rb.time).toFixed(2)}s`, `${l.name} blames the tires. And the weather. And you.`);
   for (const c of [a, c2]) { const n = nearest(rand(40, 280), 144); c.x = nodes[n].x; c.y = nodes[n].y; c.path = []; c.st = 'idle'; c.wait = rand(1, 3); }
@@ -549,7 +474,7 @@ function update(dt) {
     else if (j.st === 'cool' && (j.t -= dt) <= 0) bd.job = { st: 'ready', t: 0 };
   }
   if (Math.random() < dt * .25) { const c = pick(R()); if (c && !c.bubble && !busy(c)) say(c, pick(c.lines)); }
-  if (strip) { strip.t += dt; const tau = (strip.t - 1.2) * PLAY; if (tau > Math.max(strip.ra.time, strip.rb.time) + 2) endStrip(); }
+  if (strip) { strip.t += dt; const tau = (strip.t - strip.start) * stripPlay(); if (tau > Math.max(strip.ra.time, strip.rb.time) + (strip.mine ? 1.5 : 2)) strip.mine ? finishMine() : endStrip(); }
   if (meteor) { meteor.t += dt; if (meteor.t >= 1) { const m = meteor; meteor = null; burst(m.tx, m.ty, 40, ['#ff5a1f', '#ffb01f', '#fff3b0', '#555'], 50, 1, 20, 2); craters.push({ x: m.tx, y: m.ty }); say(m.car, 'MY PAINT JOB!!'); flash = 1; } }
   if (tornado) { tornado.t += dt; const k = Math.min(1, tornado.t / 4); tornado.x = 300 - 276 * k; tornado.y = 50 + 70 * k + Math.sin(tornado.t * 3) * 6;
     if (tornado.t >= 4) { tornado = null; if (mine().length < P.slots) rescue(true); } }
@@ -581,7 +506,7 @@ function drawDino(x) {
   g.fillStyle = '#2e6b31'; g.fillRect(x + 2, y - 5, 3, 5 + (Math.floor(t * 6) % 2)); g.fillRect(x + 10, y - 5, 3, 5 + (Math.floor(t * 6 + 1) % 2));
   g.fillStyle = '#fff'; g.fillRect(x + 18, y - 19, 2, 2); g.fillStyle = '#111'; g.fillRect(x + 19, y - 18, 1, 1);
 }
-function render() {
+function draw2D() {
   g.drawImage(bgc, 0, 0, W, H);
   if (flood > 0) { g.fillStyle = `rgba(61,127,209,${Math.min(.55, flood / 10)})`; g.fillRect(0, 128, W, 26); }
   for (const c2 of craters) { g.fillStyle = '#3b3b3b'; g.fillRect(c2.x - 4, c2.y - 2, 9, 5); g.fillStyle = '#222'; g.fillRect(c2.x - 2, c2.y - 1, 5, 3); }
@@ -600,9 +525,9 @@ function render() {
     g.fillStyle = 'rgba(0,0,0,.5)'; g.fillRect(cx - 9, cy, 18, 3); g.fillStyle = '#3ecf8e'; g.fillRect(cx - 9, cy, Math.round(18 * k), 3); }
   const order = [...townCars(), ...mc.filter(c => c.x != null && !home(c))].filter(c => c.x != null && !['race', 'gone', 'home'].includes(c.st)).sort((p, q) => p.y - q.y);
   for (const c of order) { const [ox, oy] = laneOff(c); carTop(g, c.x + ox, c.y + oy, c.dir, CARS[c.model].shape, c.paint, c.cond); }
-  if (strip) { const tau = (strip.t - 1.2) * PLAY;
+  if (strip) { const tau = (strip.t - strip.start) * stripPlay();
     const pos = run => tracePos(run, tau);
-    g.fillStyle = strip.t < 1.2 ? (Math.floor(strip.t / .4) % 2 ? '#ffb300' : '#4a3a00') : '#2ecc71'; g.fillRect(5, 151, 3, 3);
+    g.fillStyle = strip.t < strip.start ? (Math.floor(strip.t / .4) % 2 ? '#ffb300' : '#4a3a00') : '#2ecc71'; g.fillRect(5, 151, 3, 3);
     [[strip.a, strip.ra, 165], [strip.b, strip.rb, 177]].forEach(([c, run, y]) => { const m = pos(run); carTop(g, 26 + m / 400 * 270, y, 'E', CARS[c.model].shape, c.paint, c.cond);
       if (m > 0 && m < 400) particles.push({ x: 16 + m / 400 * 270, y: y + rand(-1, 1), vx: -20, vy: 0, life: .3, grav: 0, c: 'rgba(255,255,255,.6)', s: 1 }); }); }
   if (dino) drawDino(dino.x);
@@ -613,14 +538,36 @@ function render() {
   for (const f of frogsArr) { g.fillStyle = '#4cd137'; g.fillRect(f.x, f.y, 2, 2); g.fillStyle = '#1e5b14'; g.fillRect(f.x, f.y, 1, 1); }
   for (const p of particles) { g.fillStyle = p.c; g.fillRect(p.x, p.y, p.s, p.s); }
   ctx.imageSmoothingEnabled = false; ctx.drawImage(low, 0, 0, W * S, H * S);
-
+}
+// What the 3D view needs this frame: every visible car with its spot and heading, and the effects.
+const showcaseCar = { model: 'comet-gt', paint: '#ffc83d', cond: 100 };
+function draw3D(dt) {
+  const mc = mine(), cars = [], add = (ref, x, y, dir, ox = 0, oy = 0, lift = 0) => cars.push({ ref, x, y, dir, ox, oy, lift });
+  mc.forEach((c, i) => { if (home(c) && BAYS[i]) add(c, BAYS[i].x, 116, 'S'); });
+  for (const c of [...townCars(), ...mc.filter(c => !home(c))]) if (c.x != null && c.st !== 'race') {
+    const [ox, oy] = laneOff(c), lift = c.st === 'gone' ? 30 : ufo && ufo.car === c && ufo.t > 1 ? (ufo.t - 1) * 12 : 0;
+    add(c, c.x, c.y, c.dir, ox, oy, lift);
+  }
+  let focus = false;
+  if (strip) { const tau = (strip.t - strip.start) * stripPlay(), xs = [[strip.a, strip.ra, 165], [strip.b, strip.rb, 177]].map(([c, run, y]) => { const x = 26 + tracePos(run, tau) / 400 * 270; add(c, x, y, 'E'); return x; }); if (strip.mine) focus = Math.max(...xs); }
+  showcaseCar.model = Object.keys(CARS)[Math.floor(t / 6) % Object.keys(CARS).length];
+  V3.draw({ dt, t, hour: (7 + (t % DAY) / DAY * 24) % 24, raceFocus: focus, crane, meteor, tornado, dino, ufo, flood, craters, particles, frogs: frogsArr,
+    showcase: showcaseCar, keep: new Set([...townCars(), ...mc, showcaseCar]), cars });
+}
+// Overlay position of a town point h units above the ground.
+const proj = (x, y, h = 0) => V3 ? V3.project(x, y, h, cv.width, cv.height) : [x * S, (y - h * .5) * S, true];
+function render(dt = 0) {
+  if (V3) { draw3D(dt); ctx.clearRect(0, 0, cv.width, cv.height); } else draw2D();
   ctx.textAlign = 'center'; ctx.font = '800 14px system-ui, sans-serif';
-  for (const d of B) { const x = (d.x + d.w / 2) * S, y = (d.y + 8) * S; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(0,0,0,.75)'; ctx.strokeText(d.name.toUpperCase(), x, y); ctx.fillStyle = '#fff'; ctx.fillText(d.name.toUpperCase(), x, y); }
-  ctx.font = '800 13px system-ui, sans-serif'; ctx.strokeText('DRAG STRIP', 160 * S, 162 * S); ctx.fillStyle = '#ffe08a'; ctx.fillText('DRAG STRIP', 160 * S, 162 * S);
+  for (const d of B) { const [x, y] = V3 ? proj(d.x + d.w / 2, d.y + d.h / 2, (BH[d.id] || 4) + 6) : proj(d.x + d.w / 2, d.y + 8); ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(0,0,0,.75)'; ctx.strokeText(d.name.toUpperCase(), x, y); ctx.fillStyle = '#fff'; ctx.fillText(d.name.toUpperCase(), x, y); }
+  { const [x, y] = proj(160, 162); ctx.font = '800 13px system-ui, sans-serif'; ctx.strokeText('DRAG STRIP', x, y); ctx.fillStyle = '#ffe08a'; ctx.fillText('DRAG STRIP', x, y); }
   for (const bd of B) {
-    if (picking && bd.biz && bd.job.st === 'ready') { ctx.strokeStyle = '#ffc83d'; ctx.lineWidth = 4; ctx.setLineDash([10, 8]); ctx.lineDashOffset = -t * 40; ctx.strokeRect(bd.x * S - 5, bd.y * S - 5, bd.w * S + 10, bd.h * S + 10); ctx.setLineDash([]); }
-    if (hover === bd && !picking) { ctx.strokeStyle = 'rgba(255,255,255,.6)'; ctx.lineWidth = 3; ctx.strokeRect(bd.x * S - 4, bd.y * S - 4, bd.w * S + 8, bd.h * S + 8); }
-    if (!bd.biz) continue; const j = bd.job, x = (bd.x + bd.w / 2) * S, y = (bd.y - 2) * S + Math.sin(t * 4 + bd.x) * 5;
+    const outline = () => { ctx.beginPath(); [[bd.x, bd.y], [bd.x + bd.w, bd.y], [bd.x + bd.w, bd.y + bd.h], [bd.x, bd.y + bd.h]].forEach(([x, y], i) => { const [px, py] = proj(x, y); i ? ctx.lineTo(px, py) : ctx.moveTo(px, py); }); ctx.closePath(); ctx.stroke(); };
+    if (picking && bd.biz && bd.job.st === 'ready') { ctx.strokeStyle = '#ffc83d'; ctx.lineWidth = 4; ctx.setLineDash([10, 8]); ctx.lineDashOffset = -t * 40; outline(); ctx.setLineDash([]); }
+    if (hover === bd && !picking) { ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth = 3; outline(); }
+    if (bd.job && bd.job.st === 'busy' && bd.job.car.st === 'job' && V3) { const [x, y] = proj(bd.x + bd.w / 2, bd.y + bd.h / 2, (BH[bd.id] || 4) + 12), k = bd.job.t / bd.job.dur;
+      ctx.lineWidth = 7; ctx.strokeStyle = 'rgba(0,0,0,.5)'; ctx.beginPath(); ctx.arc(x, y, 16, 0, 7); ctx.stroke(); ctx.strokeStyle = '#3ecf8e'; ctx.beginPath(); ctx.arc(x, y, 16, -Math.PI / 2, -Math.PI / 2 + k * Math.PI * 2); ctx.stroke(); }
+    if (!bd.biz) continue; const j = bd.job, [x, y0] = proj(bd.x + bd.w / 2, bd.y + (V3 ? bd.h / 2 : -2), V3 ? (BH[bd.id] || 4) + 14 : 0), y = y0 + Math.sin(t * 4 + bd.x) * 5;
     if (j.st === 'ready') { ctx.fillStyle = '#2ecc71'; ctx.beginPath(); ctx.arc(x, y - 10, 16, 0, 7); ctx.fill(); ctx.fillStyle = '#fff'; ctx.font = '900 20px system-ui'; ctx.fillText('$', x, y - 3); }
     if (j.st === 'done') { ctx.fillStyle = '#ffc83d'; ctx.beginPath(); ctx.arc(x, y - 12, 21, 0, 7); ctx.fill(); ctx.strokeStyle = '#8a5a00'; ctx.lineWidth = 3; ctx.stroke(); ctx.fillStyle = '#5a3a00'; ctx.font = '900 16px system-ui'; ctx.fillText('+' + j.pay, x, y - 7); }
   }
@@ -628,21 +575,22 @@ function render() {
   for (const c of R()) if (c.bubble && c.x != null && !['race', 'gone'].includes(c.st)) {
     const tag = `${c.name.toUpperCase()} · ${CARS[c.model].name.toUpperCase()}`; ctx.font = '800 14px system-ui'; const tw = ctx.measureText(tag).width;
     ctx.font = '600 17px system-ui, sans-serif'; const lines = wrap(c.bubble.text, 230);
-    const w = Math.max(...lines.map(l => ctx.measureText(l).width), tw, 70) + 24, h = lines.length * 21 + 32, ax = c.x * S, ay = (c.y - 6) * S;
+    const [ax, ay0] = proj(c.x, c.y - (V3 ? 0 : 6), V3 ? 9 : 0), ay = ay0, w = Math.max(...lines.map(l => ctx.measureText(l).width), tw, 70) + 24, h = lines.length * 21 + 32;
     const x = Math.max(4, Math.min(cv.width - w - 4, ax - w / 2)), y = Math.max(4, ay - h - 10);
     ctx.fillStyle = 'rgba(0,0,0,.35)'; rr(ctx, x + 3, y + 4, w, h, 13); ctx.fill(); ctx.fillStyle = '#fffdf6'; rr(ctx, x, y, w, h, 13); ctx.fill();
     const tx = Math.max(x + 13, Math.min(x + w - 13, ax)); ctx.beginPath(); ctx.moveTo(tx - 8, y + h - 1); ctx.lineTo(ax, y + h + 10); ctx.lineTo(tx + 8, y + h - 1); ctx.fill();
     ctx.fillStyle = c.tag || '#333'; ctx.font = '800 14px system-ui'; ctx.fillText(tag, x + 12, y + 20);
     ctx.fillStyle = '#1d1d24'; ctx.font = '600 17px system-ui, sans-serif'; lines.forEach((l, i) => ctx.fillText(l, x + 12, y + 41 + i * 21));
   }
+  if (V3 && world.champion === 'player') { const [x, y] = proj(24, 92, 16 + Math.sin(t * 3)); ctx.font = '40px system-ui'; ctx.textAlign = 'center'; ctx.fillText('👑', x, y); ctx.textAlign = 'left'; }
   if (flash > 0) { ctx.fillStyle = `rgba(255,255,255,${flash * .6})`; ctx.fillRect(0, 0, cv.width, cv.height); }
   const hr = (7 + (t % DAY) / DAY * 24) % 24, hh = Math.floor(hr), mm = Math.floor((hr - hh) * 6) * 10;
   $('hDay').textContent = `Day ${world.day} · ${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}${paused ? ' · paused' : ''}`;
 }
 
 // ---------- input + loop ----------
-const at = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * W, (e.clientY - r.top) / r.height * H]; };
-const bAt = (x, y) => B.find(d => x >= d.x && x < d.x + d.w && y >= d.y - 12 && y < d.y + d.h);
+const at = e => { const r = cv.getBoundingClientRect(), px = (e.clientX - r.left) / r.width * cv.width, py = (e.clientY - r.top) / r.height * cv.height; return V3 ? V3.pick(px, py, cv.width, cv.height) : [px / S, py / S]; };
+const bAt = (x, y) => B.find(d => x >= d.x && x < d.x + d.w && y >= d.y - (V3 ? 2 : 12) && y < d.y + d.h + (V3 ? 4 : 0));
 cv.addEventListener('mousemove', e => { const [x, y] = at(e); hover = bAt(x, y) || null; cv.style.cursor = hover ? 'pointer' : 'default'; });
 cv.addEventListener('click', e => {
   const [x, y] = at(e), bd = bAt(x, y); if (!bd) return;
@@ -659,6 +607,7 @@ $('pause').onclick = () => { paused = !paused; $('pause').textContent = paused ?
 $('speed').onclick = () => { speed = speed === 1 ? 2 : speed === 2 ? 4 : 1; $('speed').textContent = `⏩ ${speed}×`; };
 $('reset').onclick = () => { localStorage.removeItem(SAVE); location.reload(); };
 
+if (typeof window !== 'undefined') V3 = await import('./view3d.js').then(m => m.create3D(cv.parentElement, { B, RV, RH, W, H, shapeOf: c => CARS[c.model].shape })).catch(() => null);
 t = (world.day - 1) * DAY;
 for (const c of townCars()) { const n = c.location && placeNode(c.location) != null ? placeNode(c.location) : nearest(rand(0, W), pick(CY)); c.x = nodes[n].x; c.y = nodes[n].y; c.dir = 'E'; c.st = 'idle'; c.wait = rand(0, 3); }
 $('pDay').textContent = `Day ${world.day} · 1 coin`;
@@ -666,8 +615,8 @@ renderGarage(); hud();
 let last = performance.now();
 function loop(now) {
   const dt = Math.max(0, Math.min(.05, (now - last) / 1000)) * speed; last = now;
-  if (!paused && !RC) update(dt);
-  render(); if (RC) drawRace(paused ? 0 : dt);
+  if (!paused) update(dt);
+  render(paused ? 0 : dt);
   requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);

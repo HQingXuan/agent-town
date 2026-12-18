@@ -16,7 +16,8 @@ Open http://localhost:8000/demo/car-town.html. (Opening the file directly won't 
 - **Garage.** Repair 🔧, upgrade engine ⚙, turbo 💨, tires 🛞 and weight 🪶 (5 levels each), sell, or build more bays.
 - **Showroom.** 16 original models in 13 body types: kei car, hatchback, sedan, SUV, pickup, van, sports coupe, muscle car, supercar, limo, city bus, semi truck and monster truck. Levels unlock them.
 - **Junkyard.** Pay 150 coins to rescue a random wreck (sometimes legendary).
-- **Races are yours to drive.** 🏁 Race picks the closest rival, and rivals send challenge, offer and sponsor cards. On the drag strip: press **Space** (or tap LAUNCH) on green, **shift in the green zone** of the rev bar for a perfect shift and a boost, and hit **N** for one nitro shot. A jump start or early shifts cost you time; perfect driving beats a better car. The engine replays your inputs to decide the winner.
+- **3D town.** The town and every car are low-poly 3D, built in code with Three.js (vendored in `vendor/three`, no build step). Without WebGL the game falls back to the 2D pixel art.
+- **Races are quick.** 🏁 Race picks the closest rival, and rivals send challenge, offer and sponsor cards. A 3‑2‑1‑GO countdown plays, the camera chases the cars down the strip, then a results card shows both cars and times. Your driver gets better as you level up; upgrades and repairs matter most.
 - **Grand Prix every third day.** Enter with your fastest car and beat three of the town's best in a row. Win all three and *you* run Car Town (crown on your garage, +500 coins).
 - 🔊 Engine sounds, launch lights and coin dings are synthesized in the browser (mute button in the top bar).
 - **The town lives.** Ten talking cars with secrets, feuds, love and six story arcs. Chaos happens: meteors, a dinosaur on the strip, frog rain (jobs pay ×2), floods, UFOs, tornadoes that drop wrecks in your garage. You are never punished for saying no.
