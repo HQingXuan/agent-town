@@ -10,7 +10,7 @@ Claude writes each town day (who races whom, who's in love, what falls from the 
 npm start   # python3 -m http.server 8000
 ```
 
-Open http://localhost:8000/demo/car-town.html. (Opening the file directly won't work, because browsers block modules on `file://`.)
+Open http://localhost:8000/demo/car-town.html. On a Mac you can instead double-click `play.command`, which starts the server and opens the game. (Opening the HTML file directly won't work, because browsers block modules on `file://`; the page says so if you try.)
 
 - **Jobs.** Press 💼 Job on a car, then click a shop with a green `$`. The car drives there, works, drives home, and you tap the coin bubble. Jobs cost 1 fuel; fuel refills over time or at the Gas station.
 - **Garage.** Repair 🔧, upgrade engine ⚙, turbo 💨, tires 🛞 and weight 🪶 (5 levels each), sell, or build more bays.
