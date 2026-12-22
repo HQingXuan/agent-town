@@ -1,7 +1,10 @@
 // Original profiles from the fleet sheets, modeled nose-forward along +X.
 // Each cabin lists the four X positions along the sill, C-pillar, roof and windshield.
 import * as T from '../vendor/three/three.module.min.js';
-import { royale, royaleMaterial } from './royale.js';
+import { smoothMaterial } from './smooth.js';
+import { royale } from './royale.js';
+import { kaito } from './kaito.js';
+const SMOOTH = { 'sakura-royale': royale, 'kaito-xr': kaito };
 export const LABELS = {
   kei:'Kei car', hatch:'Hatchback', sedan:'Four-door sedan', suv:'SUV', pickup:'Pickup',
   van:'Delivery van', coupe:'Sports coupe', muscle:'Muscle car', super:'Supercar',
@@ -30,9 +33,9 @@ const cache = new Map();
 // Build a single colored mesh per model and paint. Even a fully loaded town only needs one draw per car.
 export function buildCar(shape, paint, model='') {
   const key=shape+paint+model;
-  const lux=model==='sakura-royale';
-  if (!cache.has(key)) cache.set(key, lux?royale(paint):body(shape,paint,model));
-  const m=new T.Mesh(cache.get(key),lux?royaleMaterial:material);
+  const smooth=SMOOTH[model];
+  if (!cache.has(key)) cache.set(key, smooth?smooth(paint):body(shape,paint,model));
+  const m=new T.Mesh(cache.get(key),smooth?smoothMaterial:material);
   m.castShadow=m.receiveShadow=true;
   return m;
 }
