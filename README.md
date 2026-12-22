@@ -1,64 +1,39 @@
 # Car Town
 
-A cozy pixel town where every resident is a car. You run a run-down garage by the river: send your cars on jobs for coins, repair and upgrade them, rescue wrecks from the junkyard, and race the town's rivals on the drag strip. Whoever wins the Grand Prix runs the town.
-
-Claude writes each town day (who races whom, who's in love, what falls from the sky). When a car invents something, Codex builds it as real code. The plan is in `docs/car-town-plan.md`.
+Develop eight empty plots in Sakuragawa (桜川), a fictional Japanese neighborhood, starting with $2,000. The surrounding shops, apartments and commuter line are scenery. You own the town, its businesses and every car on the map. Cars stay parked until you give them work. The other teams appear only on the intertown race strip.
 
 ## Play
 
-```bash
-npm start   # python3 -m http.server 8000
-```
+On macOS, double-click `play.command`. Alternatively, run `npm start` and open [Car Town](http://localhost:8000/demo/car-town.html). The game uses browser modules, so opening the HTML file directly won't work. Python 3 serves the files. The game runs locally without an AI service or build step.
 
-Open http://localhost:8000/demo/car-town.html. On a Mac you can instead double-click `play.command`, which starts the server and opens the game. (Opening the HTML file directly won't work, because browsers block modules on `file://`; the page says so if you try.)
+1. Place a **Car factory** on any plot for $600. The town connects it to the road automatically.
+2. Open **Fleet → Buy car**. A $300 Rusty Pickup earns 1.5× delivery pay. A $400 Mochi Mini has a better power-to-weight ratio for racing.
+3. Build a **Delivery depot** for $300. Choose **Assign route** on a car and select the depot. A new pickup earns $68 every 12.3 simulated seconds. You can watch it travel between the factory and the depot.
+4. Expand a business to add a delivery slot and increase pay. Try the fresh market, freight terminal or air cargo hub. Click a building to see its assigned cars and options.
+5. **Recall** a car to park it. Recall and reassignment cancel unfinished deliveries. A **Maintenance shop** unlocks repairs, engine and turbo upgrades, tires and weight reduction. Wear slows trips and affects race times.
+6. Open **Race** and choose a parked car. Race an outside computer team or enter the three-round Grand Prix. A clean sweep earns a $500 bonus. No race changes ownership.
 
-- **Jobs.** Press 💼 Job on a car, then click a shop with a green `$`. The car drives there, works, drives home, and you tap the coin bubble. Jobs cost 1 fuel; fuel refills over time or at the Gas station.
-- **Garage.** Repair 🔧, upgrade engine ⚙, turbo 💨, tires 🛞 and weight 🪶 (5 levels each), sell, or build more bays.
-- **Showroom.** 16 original models in 13 body types: kei car, hatchback, sedan, SUV, pickup, van, sports coupe, muscle car, supercar, limo, city bus, semi truck and monster truck. Levels unlock them.
-- **Junkyard.** Pay 150 coins to rescue a random wreck (sometimes legendary).
-- **3D town.** The town and every car are low-poly 3D, built in code with Three.js (vendored in `vendor/three`, no build step). Without WebGL the game falls back to the 2D pixel art.
-- **Races are quick.** 🏁 Race picks the closest rival, and rivals send challenge, offer and sponsor cards. A 3‑2‑1‑GO countdown plays, the camera chases the cars down the strip, then a results card shows both cars and times. Your driver gets better as you level up; upgrades and repairs matter most.
-- **Grand Prix every third day.** Enter with your fastest car and beat three of the town's best in a row. Win all three and *you* run Car Town (crown on your garage, +500 coins).
-- 🔊 Engine sounds, launch lights and coin dings are synthesized in the browser (mute button in the top bar).
-- **The town lives.** Ten talking cars with secrets, feuds, love and six story arcs. Chaos happens: meteors, a dinosaur on the strip, frog rain (jobs pay ×2), floods, UFOs, tornadoes that drop wrecks in your garage. You are never punished for saying no.
-- Saved in the browser. 🔄 New town starts over.
+## Expand your town
 
-## The Director (Claude writes each day)
+Choose **Expand town** at the top right of the map to preview two neighborhoods. Once you have a factory and enough cash, buy either one first. You can keep the original eight plots as long as you like.
 
-```bash
-npm run director        # apply today, ask Claude for tomorrow, write state/
-```
+| District | Price | Plots added | Fleet spaces added |
+| --- | ---: | ---: | ---: |
+| Momiji Heights (紅葉台), west of Sakuragawa | $1,200 | 6 | 6 |
+| Aoba Port (青葉港), east on the bay | $1,800 | 6 | 6 |
 
-It runs `claude -p` (Claude Code, signed in). If Claude fails or returns junk, the built-in storyteller (`src/storyteller.js`) writes the day. Every 3 hours on the server:
+With both districts you can develop 20 plots and own 24 cars. Plot numbers follow purchase order. Existing buildings and assignments keep their numbers. The original factory serves every district. Deliveries to the new neighborhoods take 50% longer and pay 65% more per trip before rounding.
 
-```cron
-0 */3 * * * cd ~/agent-town && node src/director.js --commit && git push
-```
+Drag along the avenue or choose a district name at the bottom left to jump there. Use the map’s **+** and **−** controls to zoom. The overview button centers the current district. Click any vehicle preview in the factory or under **Manage** to see the original side sprite and rotate the 3D model by dragging or pressing the arrow keys.
 
-## Repo
+The game reserves enough money to get your first route running. Income is estimated per simulated minute. Time advances while the game is visible and unpaused. Switch between 1×, 2× and 4× speed. Progress saves to this browser and origin under `car-town-owner-v1`. The old story save is untouched. **New town** asks before replacing the current owner save.
 
-| Path | What |
-|---|---|
-| `demo/car-town.html` | Page shell for the game (`demo/ai-town.html` redirects here) |
-| `src/data/cars.js` | Car catalog: models, classes, stats, prices, unlock levels, body shapes |
-| `src/data/economy.js` | Every economy number |
-| `src/engine.js` | Events (validate, apply), races, Grand Prix and player actions (`act`); shared by Node and the browser |
-| `src/render.js` | Town, road graph, driving cars, garage UI, race screen, chaos fx, event player, save |
-| `src/sprites.js` | Vehicle drawing (code shapes, or art from `assets/manifest.json` recolored to the car's paint) |
-| `src/storyteller.js` | Writes a day from the world's state, no AI needed |
-| `src/director.js` | Asks Claude to write the next day; storyteller fallback |
-| `state/world.json` | Town at the start of the day: player, garage, residents, junkyard |
-| `state/events.json` | That day's events |
-| `docs/car-town-plan.md` | The conversion plan |
-| `docs/story-bible.md` | Residents, secrets, love web and arcs |
-| `docs/art-brief.md` | Vehicle art brief (sizes, sheets, paint key) |
-| `assets/preview/car-shapes.png` | Every body shape as the code draws it today |
-| `tests/` | Engine and story tests, plus a headless smoke run of three game days |
+## Code and tests
 
-## Test
+- `demo/car-town.html` and `demo/town.css` define the game interface.
+- `src/engine.js` handles purchases, construction, assignments, payments and race entry. `src/data/` defines models, costs and visiting opponents.
+- `src/map.js` maps saved route progress to road positions. `src/view3d.js` renders the town and intertown strip with vendored Three.js. `src/regions.js` defines the district layout, save compatibility and camera bounds. `src/district.js` and `src/neighborhoods.js` draw the streets, rail line, hillside and harbor. `src/vehicles.js` builds the 13 body styles shared by the showroom, streets and races. `src/fallback.js` and `src/sprites.js` support browsers without WebGL.
+- `src/render.js` handles controls, saves and the simulation clock. `src/race.js` simulates the 400 m race. `src/race-view.js` replays it.
+- The earlier design notes and story bible in `docs/` describe previous versions. The player-owned game uses no resident scripts, daily events or Director.
 
-```bash
-npm test
-```
-
-Needs Node 18+. No dependencies.
+Run `npm test` with Node 18 or later. No package installation is needed.

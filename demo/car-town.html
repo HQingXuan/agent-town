@@ -1,148 +1,46 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<link rel="icon" href="data:,">
 <title>Car Town</title>
-<style>
-  :root { --bg:#0e1118; --panel:#171b26; --line:#2a3040; --text:#eaecf2; --muted:#9aa2b4; --gold:#ffc83d; --good:#3ecf8e; --bad:#ff6b6b; }
-  * { box-sizing:border-box; } [hidden] { display:none !important; }
-  body { margin:0; background:radial-gradient(1200px 600px at 20% -10%, #22305a, var(--bg)); color:var(--text);
-         font:15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-  header.top { max-width:1380px; margin:0 auto; padding:20px 20px 8px; display:flex; gap:14px; align-items:baseline; flex-wrap:wrap; }
-  header.top h1 { margin:0; font-size:30px; letter-spacing:.5px; }
-  header.top h1 b { color:var(--gold); }
-  header.top p { margin:0; color:var(--muted); }
-  header.top a { color:var(--gold); margin-left:auto; font-size:14px; }
-
-  .game { max-width:1380px; margin:0 auto; padding:0 20px 24px; }
-  .hud { display:flex; gap:10px; flex-wrap:wrap; align-items:center; background:var(--panel); border:1px solid var(--line);
-         border-radius:14px; padding:8px 12px; margin-bottom:10px; font-weight:700; }
-  .chip { display:flex; align-items:center; gap:6px; background:#20263a; border:1px solid #303853; border-radius:999px; padding:4px 12px; }
-  .bar { width:90px; height:8px; background:#2a3147; border-radius:6px; overflow:hidden; } .bar i { display:block; height:100%; background:var(--gold); }
-  .chip small { color:var(--muted); font-weight:600; }
-  .buff { color:#7bed9f; }
-  .layout { display:grid; grid-template-columns:minmax(0,1fr) 360px; gap:14px; }
-  @media (max-width:1150px) { .layout { grid-template-columns:1fr; } }
-  .wrap { position:relative; border-radius:14px; overflow:hidden; border:2px solid #2c3346; box-shadow:0 18px 50px rgba(0,0,0,.55); background:#000; }
-  canvas { image-rendering:pixelated; }
-  #town { display:block; width:100%; height:auto; }
-  .hint { min-height:22px; color:var(--gold); font-weight:700; margin-top:8px; }
-  .note { color:var(--muted); font-size:12.5px; }
-
-  button { font:inherit; background:linear-gradient(#2c3449,#232a3c); color:var(--text); border:1px solid #3b4562; border-radius:10px;
-           padding:6px 11px; cursor:pointer; font-weight:600; }
-  button:hover:not(:disabled) { background:linear-gradient(#37415c,#2a3247); }
-  button:disabled { opacity:.38; cursor:not-allowed; }
-  button:focus-visible { outline:2px solid var(--gold); outline-offset:2px; }
-  button.gold { background:linear-gradient(#ffd45c,#e0a81f); color:#2a1d00; border-color:#ffe08a; }
-
-  aside { display:flex; flex-direction:column; gap:12px; }
-  .paper { background:#f3ecd9; color:#231c10; border-radius:6px; padding:12px 14px 10px; box-shadow:0 10px 30px rgba(0,0,0,.45); font-family:Georgia,serif;
-           background-image:repeating-linear-gradient(0deg, rgba(0,0,0,.025) 0 1px, transparent 1px 3px); }
-  .mast { text-align:center; border-bottom:3px double #231c10; padding-bottom:3px; font-size:24px; font-weight:800; letter-spacing:1px; }
-  .mast small { display:block; font-size:11px; font-weight:400; letter-spacing:0; }
-  .head { font-size:19px; font-weight:800; line-height:1.15; margin:8px 0 3px; text-transform:uppercase; }
-  .head.flash { animation:ink .7s; } @keyframes ink { from { background:#ffe28a; } to { background:transparent; } }
-  .sub { font-size:13px; font-style:italic; color:#4a3f2b; }
-  .older { margin:8px 0 0; padding:6px 0 0; border-top:1px solid #b9ac8c; list-style:none; font-size:12px; }
-  .older li { padding:2px 0; border-bottom:1px dotted #c9bc9c; }
-
-  .gh { display:flex; justify-content:space-between; align-items:center; }
-  .gh h3 { margin:0; font-size:16px; }
-  .cards { display:flex; flex-direction:column; gap:8px; }
-  .car { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:9px 10px; display:grid; grid-template-columns:72px 1fr; gap:10px; }
-  .car canvas { width:72px; height:40px; background:#2a3147; border-radius:8px; object-fit:contain; padding:3px; }
-  .car .n { font-weight:800; } .car .n small { color:var(--muted); font-weight:600; margin-left:4px; }
-  .stat { display:grid; grid-template-columns:62px 1fr 30px; gap:6px; align-items:center; font-size:11.5px; color:var(--muted); }
-  .stat .bar { width:100%; height:6px; }
-  .st { font-size:12px; color:#9fd3f0; margin:2px 0 4px; }
-  .acts { display:flex; flex-wrap:wrap; gap:5px; margin-top:6px; } .acts button { padding:4px 8px; font-size:12.5px; }
-
-  .card { position:absolute; top:12px; left:50%; transform:translate(-50%,-150%); width:min(460px,92%); z-index:6;
-          background:rgba(26,29,40,.97); border:1px solid #6b5a2a; border-radius:16px; padding:12px 14px; box-shadow:0 10px 30px rgba(0,0,0,.6);
-          transition:transform .45s cubic-bezier(.2,.9,.3,1.2); }
-  .card.show { transform:translate(-50%,0); }
-  .card .from { font-size:12px; color:#ffd77a; text-transform:uppercase; letter-spacing:.5px; }
-  .card .txt { font-size:16px; margin:4px 0 10px; } .card .row { display:flex; gap:8px; }
-  .build { position:absolute; right:12px; bottom:12px; width:300px; z-index:5; background:rgba(8,12,18,.94); border:1px solid #10a37f; border-radius:12px;
-           padding:9px 11px; opacity:0; transform:translateY(12px); transition:.35s; pointer-events:none; }
-  .build.show { opacity:1; transform:none; }
-  .build .h { font-size:12.5px; color:#7fe3c4; font-weight:800; display:flex; justify-content:space-between; }
-  .build .bar { width:100%; margin:7px 0; } .build .bar i { background:linear-gradient(90deg,#10a37f,#7fe3c4); }
-  .build pre { margin:0; font:11.5px/1.45 ui-monospace, Menlo, monospace; color:#b8f0dd; height:66px; overflow:hidden; }
-  .toast { position:absolute; left:50%; bottom:16px; transform:translateX(-50%); background:rgba(10,12,20,.9); border:1px solid #3b4562; border-radius:999px;
-           padding:7px 16px; font-weight:800; opacity:0; transition:opacity .3s; pointer-events:none; z-index:7; white-space:nowrap; }
-  .toast.show { opacity:1; }
-  .modal { position:absolute; inset:0; background:rgba(6,8,14,.72); display:none; align-items:center; justify-content:center; z-index:8; }
-  .modal.show { display:flex; }
-  .box { background:#161a26; border:1px solid #3b4562; border-radius:16px; padding:14px; width:min(940px,96%); box-shadow:0 20px 60px rgba(0,0,0,.6); }
-  .box h3 { margin:0 0 8px; }
-  .wrap canvas.gl { position:absolute; inset:0; width:100%; height:100%; display:block; }
-  #town { position:relative; z-index:1; }
-  .banner { position:absolute; left:0; right:0; top:38%; z-index:3; text-align:center; font-size:96px; font-weight:900; color:#fff; pointer-events:none; opacity:0; text-shadow:0 6px 0 #000, 0 0 30px rgba(0,0,0,.6); transform:scale(.4); }
-  .banner.show { animation:pop .9s ease-out forwards; } .banner.gold { color:var(--gold); } .banner.go { color:#2ecc71; font-size:130px; }
-  @keyframes pop { 0% { opacity:0; transform:scale(.4) } 25% { opacity:1; transform:scale(1.15) } 70% { opacity:1; transform:scale(1) } 100% { opacity:0; transform:scale(1.3) } }
-  #rCars { display:flex; gap:14px; justify-content:center; } .rcar { flex:1; text-align:center; padding:10px; border-radius:12px; background:#1b2030; border:2px solid #2c3346; }
-  .rcar canvas { width:100%; max-width:240px; } .rcar.won { border-color:var(--gold); box-shadow:0 0 22px rgba(255,200,60,.45); } .rcar .time { font-size:26px; font-weight:900; }
-  .rbtns { display:flex; gap:10px; justify-content:center; } .rbtns button { font-size:18px; padding:10px 22px; font-weight:900; }
-  .rres { min-height:30px; font-size:18px; font-weight:800; margin:10px 0 8px; text-align:center; }
-  .shop { display:grid; grid-template-columns:repeat(auto-fill,minmax(200px,1fr)); gap:10px; max-height:60vh; overflow:auto; }
-  .item { background:#1e2333; border:1px solid #2f3650; border-radius:12px; padding:10px; text-align:center; }
-  .item canvas { width:150px; height:60px; object-fit:contain; } .item .p { color:var(--gold); font-weight:800; margin:4px 0; } .item small { color:var(--muted); display:block; }
-  .reveal { text-align:center; } .reveal canvas { width:240px; height:150px; border-radius:14px; }
-  .rar { font-weight:900; font-size:20px; letter-spacing:1px; text-transform:uppercase; }
-
-  @media (prefers-reduced-motion: reduce) { .card, .build, .toast { transition:none; } .head.flash { animation:none; } }
-</style>
+<link rel="stylesheet" href="town.css?v=districts1">
 </head>
 <body>
-<header class="top">
-  <h1>Car <b>Town</b></h1>
-  <p>Run a garage. Drive jobs, fix cars, rescue wrecks, beat your rivals.</p>
-  <a href="../docs/car-town-plan.html#plan">How it's built ↗</a>
+<header>
+  <div class="brand"><svg viewBox="0 0 54 40" width="49" height="38" aria-hidden="true"><path fill="#ffc547" d="M3 15h11l7-10h19l7 11 5 3v12H4v-5h7v-4H1v-3h12v-4H3Z"/><path fill="#182b42" d="m20 15 5-7h5v7zm13 0V8h5l4 7z"/><g fill="#fff" stroke="#182b42" stroke-width="4"><circle cx="18" cy="31" r="6"/><circle cx="42" cy="31" r="6"/></g></svg>Car<span>Town</span></div>
+  <div class="stats">
+    <div><small>Cash</small><b id="cash"></b></div>
+    <div><small>Income / min</small><b id="income"></b></div>
+    <div><small>Working</small><b id="working"></b></div>
+    <div><small>Race wins</small><b id="wins"></b></div>
+  </div>
+  <div class="controls">
+    <button id="pause" aria-label="Pause" title="Pause">Ⅱ</button>
+    <button id="speed" title="Change simulation speed">1×</button>
+    <button id="sound" title="Toggle sound" aria-label="Toggle sound"></button>
+    <button id="reset" title="New town" aria-label="New town">↻</button>
+  </div>
 </header>
-
-<div class="game">
-  <div class="hud" aria-label="Your stats">
-    <span class="chip">🪙 <span id="hCoins">0</span></span>
-    <span class="chip">⛽ <span class="bar"><i id="hFuel"></i></span> <span id="hFuelN">10</span><small id="hFuelT"></small></span>
-    <span class="chip">⭐ Lv <span id="hLvl">1</span> <span class="bar"><i id="hXp"></i></span></span>
-    <span class="chip">🏆 <span id="hTro">0</span></span>
-    <span class="chip">📣 Rep <span id="hRep">10</span></span>
-    <span class="chip">🕒 <span id="hDay"></span></span>
-    <span class="chip buff" id="hBuff" hidden></span>
-    <span style="margin-left:auto;display:flex;gap:6px"><button id="speed">⏩ 1×</button><button id="pause">⏸ Pause</button><button id="mute" title="Sound on/off">🔊</button><button id="reset" title="Start a new town">🔄 New town</button></span>
-  </div>
-  <div class="layout">
-    <div>
-      <div class="wrap">
-        <canvas id="town" aria-label="Pixel town with cars driving on the roads"></canvas>
-        <div class="card" id="card" role="dialog" aria-live="polite">
-          <div class="from" id="cFrom"></div><div class="txt" id="cTxt"></div>
-          <div class="row"><button class="gold" id="cYes">Accept</button><button id="cNo">Decline</button></div>
-        </div>
-        <div class="build" id="build"><div class="h"><span id="bTitle"></span><span id="bPct">0%</span></div><div class="bar"><i id="bBar"></i></div><pre id="bCode"></pre></div>
-        <div class="toast" id="toast"></div>
-        <div class="banner" id="banner"></div>
-        <div class="modal" id="race"><div class="box"><h2 id="rTitle">Race results</h2><div id="rCars"></div><div class="rres" id="rres"></div>
-          <div class="rbtns"><button class="gold" id="raceClose">Back to town</button></div></div></div>
-        <div class="modal" id="shopM"><div class="box"><div class="gh"><h3>🚘 Showroom</h3><button id="shopClose">Close</button></div><div class="shop" id="shop"></div></div></div>
-        <div class="modal" id="revM"><div class="box reveal" style="width:min(420px,92%)"><h3 id="revH">Junkyard rescue</h3><canvas id="revCv" width="240" height="150"></canvas>
-          <div class="rar" id="revR"></div><div id="revT" style="margin:6px 0 12px"></div><button class="gold" id="revClose">Tow it home</button></div></div>
-      </div>
-      <div class="hint" id="hint">Tip: press Job on a car, then click a shop with a $ sign.</div>
-      <div class="note">Every resident of Car Town is a car. Click the Showroom to buy cars, the Gas station to refuel and the Junkyard to rescue a wreck.</div>
+<main>
+  <section class="board">
+    <div id="map">
+      <canvas id="town" aria-label="Your town"></canvas>
+      <div id="plots"></div>
+      <div id="mapLabel"><span id="areaName"></span> <span id="count"></span></div>
+      <button id="land" class="primary" data-cmd="land">Expand town</button>
+      <div id="districts" role="group" aria-label="Travel between districts"></div>
+      <div id="camera" hidden><button id="zoomIn" aria-label="Zoom in" title="Zoom in, then drag the map">+</button><button id="zoomOut" disabled aria-label="Zoom out" title="Zoom out">−</button><button id="overview" aria-label="District overview" title="Center current district">⛶</button></div>
+      <div id="toast" role="status"></div>
     </div>
-    <aside>
-      <div class="paper"><div class="mast">Pit Stop Press<small id="pDay">Day 1 · 1 coin</small></div>
-        <div class="head" id="pHead">A NEW GARAGE OPENS BY THE RIVER</div><div class="sub" id="pSub">Locals give it a week.</div><ul class="older" id="pOld"></ul></div>
-      <div class="gh"><h3>🔧 Your garage</h3><span class="note"><span id="slots"></span> <button id="slotBtn">+ Bay</button></span></div>
-      <div class="cards" id="cards"></div>
-    </aside>
-  </div>
-</div>
+    <div class="guide"><div id="guideIcon"></div><div><strong id="next"></strong><p id="hint"></p></div><button id="guideAction"></button></div>
+  </section>
+  <aside>
+    <nav id="tabs" aria-label="Town management"></nav>
+    <div id="panel"></div>
+  </aside>
+</main>
+<dialog id="modal"></dialog>
 <script>if(location.protocol==='file:')addEventListener('DOMContentLoaded',()=>{const d=document.createElement('div');d.style.cssText='position:fixed;inset:0;z-index:99;display:grid;place-items:center;background:#0b1020ee;color:#fff;font:16px/1.6 system-ui;text-align:center;padding:24px';d.innerHTML='<div><h2>Car Town needs a local server</h2><p>Browsers block game code opened straight from a file.</p><p>On a Mac, double-click <b>play.command</b> in the agent-town folder.<br>Or run <code>npm start</code> there and open <code>http://localhost:8000/demo/car-town.html</code>.</p></div>';document.body.appendChild(d)});</script>
 <script type="module" src="../src/render.js"></script>
 </body>
