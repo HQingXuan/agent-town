@@ -22,7 +22,7 @@ export const SPEC = {
   monster:{L:13.5,W:6.5,H:5.46,r:2.68,top:7.47,cab:[-3.9,-2.68,1.04,3.13],wheels:[-4.54,4.54]},
 };
 const black='#172031', tire='#202434', rim='#cedce3', glass='#1c3c58', sky='#427999';
-const white='#fffaf0', red='#ff3436', silver='#9eafbf', amber='#ffad32';
+const white='#fffaf0', red='#ff3436', silver='#9eafbf', amber='#ffad32', gold='#d9b878';
 const material = new T.MeshStandardMaterial({vertexColors:true, roughness:.49, metalness:.09, side:T.DoubleSide, flatShading:true});
 const cache = new Map();
 
@@ -69,7 +69,7 @@ function body(shape,paint,model) {
   const sport=shape==='coupe'||shape==='super', muscle=shape==='muscle', big=shape==='monster';
   const boxy=['kei','suv','van','semi','bus','pickup'].includes(shape);
   const commercial=['van','bus','semi'].includes(shape);
-  const miniTruck=model==='canyon-hauler', pie=model==='pie-truck';
+  const miniTruck=model==='canyon-hauler', pie=model==='pie-truck', lux=model==='sakura-royale';
   const lower=big?3.34:sport?.38:r*.64, nose=sport?H*.73:H-(boxy?.09:.29);
   const shadow=new T.Color(paint).multiplyScalar(.53);
   const stripe=paint==='#eff4fe'?black:white;
@@ -138,7 +138,7 @@ function body(shape,paint,model) {
     face(sky,a,b,c,d);
     for(const s of sides) face(paint,pane(0,s),at(lo,0,s),at(hi,1,s),pane(1,s));
   }
-  const roofColor=shape==='super'?black:commercial||model==='bento-box'?white:paint;
+  const roofColor=shape==='super'||lux?black:commercial||model==='bento-box'?white:paint;
   box(roofColor,(roofFront+roofBack)/2,top,0,roofFront-roofBack+.22,.2,roofW*2+.13);
   if(muscle) for(const s of sides) box(stripe,(roofFront+roofBack)/2,top+.113,s*.51,roofFront-roofBack+.2,.03,.6);
   if(shape==='pickup') {
@@ -218,6 +218,19 @@ function body(shape,paint,model) {
     disk(silver,-front-.01,lower+.03,s*side*.64,.18,.44,'x',12);
   }
   for(const s of sides) box(shape==='kei'?amber:white,s*(front+.16),lower+.31,0,.08,.37,1.09);
+  // Luxury trim: waterfall grille, hood ornament, gold pinstripe, chrome rocker and a full-width tail bar.
+  if (lux) {
+    const gh=(nose-lower)*.6;
+    box(rim,front+.13,fy,0,.06,gh,W*.3);
+    for (let i=-4;i<=4;i++) box('#7d8a96',front+.17,fy,i*W*.033,.04,gh*.9,.05);
+    box(rim,front-.62,nose+.27,0,.34,.26,.06);
+    box('#fff6dc',front+.12,fy+.48,0,.05,.06,W*.72);
+    box(red,-front-.14,H-.42,0,.05,.08,W*.62);
+    for (const s of sides) {
+      box(gold,0,H-.2,s*(side+.01),L*.6,.05,.04);
+      box(rim,0,lower+.38,s*(side+.09),L*.5,.09,.05);
+    }
+  }
   // Wrap the tires in curved fender lips and blend the crown into the hood.
   for (const x of wheels) for (const s of sides) {
     if (big || shape==='semi' && x<6) continue;
@@ -247,7 +260,7 @@ function body(shape,paint,model) {
       const a=i*Math.PI*.4, pt=(a,k)=>[x+Math.cos(a)*rr*k,r+Math.sin(a)*rr*k,s*(edge+.096)];
       face(muscle?'#ebd19b':rim,pt(a-.38,.22),pt(a-.112,.96),pt(a+.15,.96),pt(a+.27,.22));
     }
-    disk(sport?red:silver,x,r,s*(edge+.11),rr*.25,.072,'z',12);
+    disk(sport?red:lux?gold:silver,x,r,s*(edge+.11),rr*.25,.072,'z',12);
   }
   const geometry = new T.BufferGeometry();
   geometry.setAttribute('position',new T.Float32BufferAttribute(points,3));
