@@ -11,13 +11,13 @@ function distance(run, time) {
 }
 
 export function showRace(modal, car, result, beep, done, view) {
-  const { rival, a, b, won, champion, prize, cup, round } = result;
+  const { rival, a, b, won, prize, round, wet, deal } = result;
   const me = CARS[car.model], other = CARS[rival.model];
   modal.className = 'race';
-  modal.innerHTML = `<div class="row"><h2>${cup?'Grand Prix · Round '+(round+1):'Intertown sprint'}</h2>
+  modal.innerHTML = `<div class="row"><h2>Round ${round+1} · ${wet?'Rain':'Dry track'}</h2>
     <button id="finish">Skip race</button></div>
     <p>You · near lane &nbsp; / &nbsp; ${rival.town} · far lane &nbsp; / &nbsp; 400 m</p>
-    <canvas id="track" width="1120" height="470"></canvas><div id="result" role="status"></div>`;
+    <div class="trackwrap ${wet?'wet':''}"><canvas id="track" width="1120" height="470"></canvas></div><div id="result" role="status"></div>`;
   modal.showModal();
   let strip;
   try { strip = view.startRace?.(car,rival); } catch { /* Use the sprite strip without WebGL. */ }
@@ -58,10 +58,10 @@ export function showRace(modal, car, result, beep, done, view) {
   function end() {
     cancelAnimationFrame(frame);
     draw(Math.min(a.time,b.time));
-    const heading = champion?'Grand Prix won!':won?'You win!':rival.town+' wins';
-    text.innerHTML = `${heading} ${prize?' +$'+prize:''}<p>${me.name} · ${a.time.toFixed(2)}s &nbsp; / &nbsp; ${other.name} · ${b.time.toFixed(2)}s</p>`;
+    const heading = won?'You win!':rival.town+' wins';
+    text.innerHTML = `${heading} ${prize?' +$'+prize.toLocaleString('en-US'):''}<p>${deal?'Sponsor bonus +$'+deal.toLocaleString('en-US')+' &nbsp; / &nbsp; ':''}${me.name} · ${a.time.toFixed(2)}s &nbsp; / &nbsp; ${other.name} · ${b.time.toFixed(2)}s</p>`;
     beep(won?960:260);
-    finish.textContent = cup && won && !champion ? 'Back to cup' : 'Back to town';
+    finish.textContent = 'Continue';
     finish.onclick = done;
   }
   function animate(now) {

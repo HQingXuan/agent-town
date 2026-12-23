@@ -13,17 +13,13 @@ export const PARTS = {
   turbo: { label: 'Turbo', cost: 250, effect: '+12% base power' },
   tires: { label: 'Tires', cost: 100, effect: '+1 grip' },
   weight: { label: 'Lightweight kit', cost: 120, effect: '−4% base weight' },
+  nitro: { label: 'Nitro', cost: 400, effect: '+5% race pace', tech: 'nitro' },
+  aero: { label: 'Aero', cost: 600, effect: '+6% race pace', tech: 'aero' },
 };
 export const PAINTS = ['#ef4e42', '#3589f2', '#ffbd29', '#16bb90', '#915ae8', '#eff4fe', '#26344b'];
-export const BOTS = {
-  pine: { town: 'Pine Hollow', model: 'rusty-pickup', skill: .36, prize: 60, paint: '#ff9726' },
-  coast: { town: 'Coral Bay', model: 'bumble-hatch', skill: .57, prize: 150, paint: '#19b59f' },
-  peak: { town: 'Summit City', model: 'comet-gt', skill: .74, prize: 300, paint: '#9772fc' },
-  nova: { town: 'Nova Heights', model: 'thunder-x', skill: .88, prize: 600, paint: '#1677df' },
-};
 export const repairCost = c => Math.ceil((100 - c.cond) * CLASSES[CARS[c.model].class]);
 export const upgradeCost = (c, part) => Math.round(PARTS[part].cost * 1.8 ** (c.up[part] || 0));
-export const sellPrice = c => Math.round(CARS[c.model].price * (.4 + .35 * c.cond / 100));
+export const sellPrice = c => Math.round(CARS[c.model].price * (.4 + .35 * c.cond / 100) * (c.vintage ? 1.3 : 1));
 export const payload = model => {
   const shape = CARS[model].shape;
   if (shape === 'semi') return 2;
@@ -31,3 +27,10 @@ export const payload = model => {
   if (['suv', 'monster'].includes(shape)) return 1.25;
   return 1;
 };
+// Longer trips across town pay a modest premium per minute.
+export function routeTerms(site, remote, level=1) {
+  return {
+    pay: (remote ? 1.65 : 1) * site.pay * (1 + .25 * (level - 1)),
+    seconds: (remote ? 1.5 : 1) * site.seconds,
+  };
+}

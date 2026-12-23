@@ -158,3 +158,34 @@ dialog.landMenu{width:min(730px,95vw)}
  .landCards{grid-template-columns:1fr}
  .landCards .landscape{max-height:162px;object-fit:cover}
 }
+
+/* Orders, finds and seasons */
+.tab{position:relative;gap:5px;font-size:14px}
+.badge{position:absolute;top:4px;right:1px;min-width:17px;padding:1px 4px;border-radius:9px;background:#d8432f;color:white;font:800 11px/15px system-ui}
+.plot.due span{background:#c43c2b;animation:due 1.4s infinite alternate}
+@keyframes due{to{box-shadow:0 0 0 7px #ff6b5250}}
+.order{border-left:5px solid #f89732}.order.heavy{border-left-color:#8a6cdf}.order.express{border-left-color:#d8432f}.order.prestige{border-left-color:#d6a12e}
+.time{font-variant-numeric:tabular-nums}.time.late,.warn{color:#b8352a}
+.progress.clock+.row{margin-top:8px}
+.stats small{white-space:nowrap}
+.actions .send,.actions button{min-width:0}
+.line>button{white-space:nowrap}
+.progress.clock i{background:#f0a02e}
+button small{display:block;text-transform:none;letter-spacing:0;font-weight:600;color:inherit;opacity:.85}
+.send{white-space:normal!important;text-align:left}
+.found{background:#fdf5ea;border-color:#dcb98f}
+.stackTop,.card+select{margin-top:14px}
+.setups{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:10px 0}
+.setups button{padding:9px 6px}.setups .chosen{background:var(--navy);color:white}
+.table{list-style:none;margin:12px 0 4px;padding:0;font-size:14px}
+.table li{display:flex;justify-content:space-between;padding:6px 10px;border-radius:8px}
+.table .me{background:#fff1c7;font-weight:800}
+.reveal .art{width:100%;height:190px}.reveal .art img{width:290px}
+.float.big{background:#b06a00;font-size:21px}
+.trackwrap{position:relative}
+.trackwrap.wet canvas{filter:brightness(.72) saturate(.75)}
+.trackwrap.wet::after{content:'';position:absolute;inset:0;pointer-events:none;border-radius:12px;background:repeating-linear-gradient(104deg,#fff0 0 13px,#dff1ff50 13px 14px);background-size:200% 200%;animation:rain .5s linear infinite}
+@keyframes rain{to{background-position:-60px 220px}}
+@media(prefers-reduced-motion:reduce){.plot.due span,.trackwrap.wet::after{animation:none}}
+@media(max-width:1020px){.tab{font-size:12px;gap:3px}.tab svg{width:16px}}
+@media(max-width:550px){.stats{gap:8px}.stats small{font-size:9px;letter-spacing:.2px}.stats b{font-size:15px}}

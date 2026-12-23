@@ -11,7 +11,12 @@ On macOS, double-click `play.command`. Alternatively, run `npm start` and open [
 3. Build a **Delivery depot** for $300. Choose **Assign route** on a car and select the depot. A new pickup earns $68 every 12.3 simulated seconds. You can watch it travel between the factory and the depot.
 4. Expand a business to add a delivery slot and increase pay. Try the fresh market, freight terminal or air cargo hub. Click a building to see its assigned cars and options.
 5. **Recall** a car to park it. Recall and reassignment cancel unfinished deliveries. A **Maintenance shop** unlocks repairs, engine and turbo upgrades, tires and weight reduction. Wear slows trips and affects race times.
-6. Open **Race** and choose a parked car. Race an outside computer team or enter the three-round Grand Prix. A clean sweep earns a $500 bonus. No race changes ownership.
+6. Watch **Orders**. Send any car that qualifies, even from a route. Each load earns normal pay, and finishing in time adds a bonus. Missing an order costs nothing.
+7. Every week (150 simulated seconds), choose one of two boosts. Boosts last for the rest of the town.
+8. Deliveries sometimes uncover an abandoned car. Restore it in three steps at the maintenance shop, or sell it. Six models can only be found this way, and each hides free upgrades.
+9. Open **Race** for the season: pick a sponsor, then meet five rival towns, one race a minute. Read the rain forecast, choose a car and tires. The top two move up a league. Races, orders and restorations earn research points for new parts and town upgrades.
+
+Each delivery business costs 100% of its list price more for every one you already run, and each car costs 15% more for every car you own.
 
 ## Expand your town
 
@@ -31,7 +36,7 @@ The game reserves enough money to get your first route running. Income is estima
 ## Code and tests
 
 - `demo/car-town.html` and `demo/town.css` define the game interface.
-- `src/engine.js` handles purchases, construction, assignments, payments and race entry. `src/data/` defines models, costs and visiting opponents.
+- `src/engine.js` handles purchases, construction, assignments, payments and race entry. `src/progress.js` runs orders, weekly boosts, barn finds and the season. `src/data/` defines models, costs, orders, boosts, research and leagues.
 - `src/map.js` maps saved route progress to road positions. `src/view3d.js` renders the town and intertown strip with vendored Three.js. `src/regions.js` defines the district layout, save compatibility and camera bounds. `src/district.js` and `src/neighborhoods.js` draw the streets, rail line, hillside and harbor. `src/vehicles.js` builds the 13 body styles shared by the showroom, streets and races. `src/fallback.js` and `src/sprites.js` support browsers without WebGL.
 - `src/render.js` handles controls, saves and the simulation clock. `src/race.js` simulates the 400 m race. `src/race-view.js` replays it.
 - The earlier design notes and story bible in `docs/` describe previous versions. The player-owned game uses no resident scripts, daily events or Director.

@@ -31,3 +31,10 @@
 
 ## 2026-12-18: 3D town, simple races
 ChatGPT delivered 2D sprite sheets only (no .glb/.gltf/.obj in any branch). Alex wants 3D, so the town and the 13 car shapes are procedural low-poly Three.js (src/view3d.js, r187 vendored). The 2D renderer stays as the fallback when WebGL is missing, which also keeps the Node smoke test working. Races are no longer hands-on: countdown, chase cam, results card. Player skill scales with level (0.45 + 0.03/level, max 0.85).
+
+## 2026-12-23: orders, barn finds, seasons and weekly boosts
+Alex found nothing to do after a few minutes of buying cars and setting routes, and chose all four proposed systems.
+- **Orders borrow cars.** A dispatched car keeps its regular slot and returns by itself. Loads pay normally and only the bonus is timed, so a missed order never punishes.
+- **The season replaced free races and the Grand Prix.** One race per simulated minute ends the endless prize farming. Races stay automatic; the choices are car, tires and sponsor.
+- **Growth gets dearer.** Without rising prices a scripted player filled the fleet in under ten minutes. Cost: late-game cash still has little to buy beyond upgrades.
+- **All luck comes from `town.seed`.** Saves replay the same and the tests are deterministic.

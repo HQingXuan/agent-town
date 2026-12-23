@@ -20,7 +20,8 @@ const SPLIT = [0.3, 0.55, 0.8, 1], PULL = [1.35, 1.1, 0.95, 0.8];
 export const SHIFT_ZONE = [0.86, 0.98];
 export function makeSim(car) {
   const s = stats(car), cf = 0.6 + 0.4 * car.cond / 100;
-  const A = s.power * cf * (1 + 0.03 * s.grip) / s.weight * 40, vmax = Math.sqrt(2 * A * STRIP) * 1.25;
+  const A = s.power * cf * (1 + 0.03 * s.grip) / s.weight * 40
+    * (1 + .05 * (car.up?.nitro || 0) + .06 * (car.up?.aero || 0)) * (car.pace || 1) * (car.wet ? .7 + .04 * s.grip : 1), vmax = Math.sqrt(2 * A * STRIP) * 1.25;
   const sim = {
     A, vmax, boost: 0, steps: 0, t: 0, pos: 0, v: 0, gear: 0, gap: 0, nitroLeft: 0, nitroUsed: false, launchAt: null, limiter: 0,
     time: null, shifts: [], trace: [0],

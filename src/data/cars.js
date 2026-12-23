@@ -20,5 +20,12 @@ export const CARS = {
   'big-limo':      { name: 'Big Limo',      class: 'A', power: 260, grip: 5, weight: 2100, price: 5000,  shape: 'limo' },
   'iron-ox':       { name: 'Iron Ox',       class: 'A', power: 450, grip: 5, weight: 7000, price: 6000,  shape: 'semi' },
   'crusher-4x4':   { name: 'Crusher 4x4',   class: 'A', power: 400, grip: 8, weight: 2800, price: 7000,  shape: 'monster' },
+  // Barn finds: never sold at the factory, only discovered and restored.
+  'lantern-kei':     { name: 'Lantern Kei',     class: 'B', power: 120, grip: 7,  weight: 700,  price: 1500,  shape: 'kei',    barn: true },
+  'old-faithful':    { name: 'Old Faithful',    class: 'B', power: 230, grip: 6,  weight: 1500, price: 2600,  shape: 'pickup', barn: true },
+  'moon-cruiser':    { name: 'Moon Cruiser',    class: 'A', power: 380, grip: 7,  weight: 1550, price: 6000,  shape: 'muscle', barn: true },
+  'silver-heron':    { name: 'Silver Heron',    class: 'A', power: 330, grip: 8,  weight: 1150, price: 8000,  shape: 'coupe',  barn: true },
+  'night-freighter': { name: 'Night Freighter', class: 'S', power: 700, grip: 6,  weight: 6500, price: 11000, shape: 'semi',   barn: true },
+  'ghost-racer':     { name: 'Ghost Racer',     class: 'S', power: 640, grip: 10, weight: 1100, price: 24000, shape: 'super',  barn: true },
   'thunder-x':     { name: 'Thunder X',     class: 'S', power: 480, grip: 9, weight: 1150, price: 15000, shape: 'super' },
 };

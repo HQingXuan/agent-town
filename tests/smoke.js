@@ -24,6 +24,7 @@ play({type:'assign',car:1,plot:null});
 play({type:'build',building:'shop',plot:1});
 play({type:'repair',car:1});
 play({type:'upgrade',car:1,part:'engine'});
-const result=play({type:'race',car:1,rival:'pine'});
+play({type:'sponsor',sponsor:'wins'});
+const result=play({type:'race',car:1,setup:'balanced'});
 assert.ok(result.won);
 console.log('Passed: build, buy, dispatch, save, resume, recall, service, race.');

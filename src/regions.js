@@ -1,3 +1,5 @@
+import { fresh } from './progress.js';
+
 // Districts are appended in purchase order so plot numbers and car routes never move.
 function region(id, name, kanji, x, cost, description, coords, parking) {
   return { id, name, kanji, x, cost, description, parking,
@@ -30,7 +32,8 @@ export function loadTown(saved) {
   const ids = saved.districts ?? [center.id];
   if (!Array.isArray(ids) || ids[0] !== center.id || new Set(ids).size !== ids.length ||
       !ids.every(regionById) || saved.lots.length !== ids.reduce((n,id)=>n+regionById(id).plots.length,0)) return null;
-  return { ...saved, districts:ids };
+  const { cup, ...town } = saved; // the season replaced the old three-round cup
+  return { ...fresh(), ...town, districts:ids };
 }
 
 // Pan along the avenue at street scale. Further zooming allows free movement

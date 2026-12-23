@@ -1,5 +1,7 @@
-import { act, advance, buildError, contract, expandCost, fleetLimit, landError, has, income, newTown, reserve, routeTerms, workers } from './engine.js';
-import { BUILDINGS, BOTS, PAINTS, PARTS, payload, repairCost, sellPrice, upgradeCost } from './data/economy.js';
+import { act, buildCost, buildError, capacity, carCost, contract, expandCost, fleetLimit, landError, has, income, newTown, partLimit, regular, reserve, tick, workers, wreckCost, wreckWorth } from './engine.js';
+import { BUILDINGS, PAINTS, PARTS, payload, repairCost, routeTerms, sellPrice, upgradeCost } from './data/economy.js';
+import { DIVISIONS, ORDERS, PERKS, RESTORE, ROUNDS, SETUPS, SPONSORS, TEAMS, TECH, WEEK } from './data/goals.js';
+import { discount, knows, perk, rivalAt, standings } from './progress.js';
 import { CARS } from './data/cars.js';
 import { stats } from './race.js';
 import { center, regions, districtSpaces, ownedRegions, regionById, loadTown, plotAt } from './regions.js';
@@ -10,8 +12,9 @@ import { showRace } from './race-view.js';
 const $ = id => document.getElementById(id);
 const money = n => '$' + n.toLocaleString('en-US');
 const SAVE = 'car-town-owner-v1';
-let town = newTown(), view, speed = 1, paused = false, tab = 'Build', paint = PAINTS[0];
-let placing = 'factory', selectedCar, selectedPlot, racing = false, sound = true;
+const freshTown = () => ({ ...newTown(), seed: Date.now() % 1e9 }); // every new town rolls its own luck
+let town = freshTown(), view, speed = 1, paused = false, tab = 'Build', paint = PAINTS[0];
+let placing = 'factory', selectedCar, selectedPlot, racing = false, sound = true, setup = 'balanced', held = false, stale = false;
 try {
   const saved = loadTown(JSON.parse(localStorage.getItem(SAVE)));
   if (saved) {
@@ -37,6 +40,8 @@ try {
 await art;
 const paths = {
   Build: 'M3 21V10l9-7 9 7v11H3Zm6 0v-8h6v8',
+  Orders: 'M6 3h12v18l-3-2-3 2-3-2-3 2V3Zm3 5h6m-6 4h6',
+  Week: 'M4 5h16v16H4V5Zm0 5h16M8 2v5m8-5v5',
   Fleet: 'M3 17v-6l3-6h12l3 6v6H3Zm0-6h18M6 14h2m8 0h2M5 17v3m14-3v3',
   Race: 'M5 22V3m0 1c5-5 9 5 16 0v10c-7 5-11-5-16 0',
   on: 'M3 9v6h4l5 4V5L7 9H3Zm13-1q4 4 0 8m3-11q7 7 0 14',
@@ -69,6 +74,16 @@ const siteName = i => BUILDINGS[town.lots[i].type].name + ' · ' + (i+1) +
 const routes = () => town.lots.flatMap((l,i) => l && BUILDINGS[l.type].pay ? [i] : []);
 const button = (label,cmd,value='',style='',disabled=false) => `<button data-cmd="${cmd}" data-value="${value}" class="${style}" ${disabled?'disabled':''}>${label}</button>`;
 const modal = $('modal');
+const clock = s => Math.floor(Math.ceil(s)/60) + ':' + String(Math.ceil(s)%60).padStart(2,'0');
+const cond = c => Math.ceil(c.cond) + '%';
+const teamName = i => i ? TEAMS[i-1].town : 'You';
+const orderTitle = o => ORDERS[o.kind].name + ': ' + o.goods;
+// Cars that may take an order, parked ones first, then the quickest.
+const candidates = o => town.cars.filter(c => !c.job && ORDERS[o.kind].fits(c)).sort((a,b) =>
+  (a.route != null) - (b.route != null) || trip(o,a) - trip(o,b));
+const trip = (o,c) => contract(town,{...c,route:o.plot}).seconds;
+const crew = o => town.cars.filter(c => c.job === o.id);
+const needsCars = o => crew(o).length < o.loads - o.done;
 function previewButton(model,color) {
   return `<button class="preview" data-cmd="inspect" data-value="${model}" data-paint="${color}" aria-label="Inspect ${CARS[model].name}">${image(model,color)}<span>${view.inspect?'360°':'Profile'}</span></button>`;
 }
@@ -110,20 +125,26 @@ function statsBar() {
   $('cash').textContent = money(town.cash);
   $('income').textContent = '+' + money(income(town));
   $('working').textContent = town.cars.filter(c => c.route != null).length + ' / ' + town.cars.length;
-  $('wins').textContent = town.wins;
+  $('rp').textContent = town.rp;
+  $('week').textContent = town.week;
+  $('weekLeft').textContent = town.offer ? 'Boost!' : clock(town.weekLeft);
   $('count').textContent = town.lots.filter(Boolean).length + ' / ' + town.lots.length + ' plots';
   $('sound').innerHTML = icon(sound ? 'on' : 'off');
 }
 function guide() {
-  const free = routes().find(i => workers(town,i).length < town.lots[i].level);
-  const idle = town.cars.find(c => c.route == null && town.cup?.car !== c.id);
+  const free = routes().find(i => workers(town,i).length < capacity(town,i));
+  const idle = town.cars.find(c => c.route == null);
+  const order = town.orders.find(o => !crew(o).length && candidates(o).length);
   let step;
-  if (placing) step = ['Build', 'Place your ' + BUILDINGS[placing].name.toLowerCase(), 'Choose a + on the map to build for ' + money(BUILDINGS[placing].cost) + '. Roads connect automatically.', 'Cancel','cancel'];
+  if (placing) step = ['Build', 'Place your ' + BUILDINGS[placing].name.toLowerCase(), 'Choose a + on the map to build for ' + money(buildCost(town,placing)) + '. Roads connect automatically.', 'Cancel','cancel'];
   else if (!has(town,'factory')) step = ['Build','Start with a car factory','Your factory sells cars and parks your fleet.','Build factory','choose','factory'];
   else if (!town.cars.length) step = ['Fleet','Buy your first car','Choose a workhorse for deliveries or a quick car for racing.','Buy car','buyMenu'];
   else if (!routes().length) step = ['Build','Open a delivery route','Build a depot, then assign a car to start earning.','Build depot','choose','depot'];
+  else if (town.offer) step = ['Week','Week ' + town.week + ': choose a boost','Pick one of two. It lasts for the rest of this town.','Choose','weekMenu'];
   else if (idle && free != null) step = ['Fleet','Put a car to work','Choose a business for ' + name(idle) + '. Deliveries repeat until you recall it.','Assign route','route',idle.id];
-  else if (town.cup) step = ['Race','Grand Prix in progress','Round ' + (town.cup.round+1) + ' of 3. Your car is reserved for the cup.','Continue','tab','Race'];
+  else if (order && tab !== 'Orders') step = ['Orders',orderTitle(order),'Finish in time for a ' + money(order.bonus) + ' bonus.','See orders','tab','Orders'];
+  else if (town.season.wait === 0 && tab !== 'Race') step = ['Race','Race day against ' + teamName(town.season.round+1),DIVISIONS[town.season.div].name + ' · Round ' + (town.season.round+1) + ' of ' + ROUNDS + '. Check the forecast and pick a car.','Go to race','tab','Race'];
+  else if (town.wrecks.length && tab !== 'Fleet') step = ['Fleet','A wreck is waiting','Restore the ' + CARS[town.wrecks[0].model].name + ' to add it to your fleet.','View find','tab','Fleet'];
   else if (idle) step = ['Build','Add delivery capacity','Select a business on the map to expand it, or build another.','Build','tab','Build'];
   else step = ['Fleet','Your fleet is working','Each completed round trip pays automatically. Recall a car to upgrade or race it.','View fleet','tab','Fleet'];
   const [section,title,hint,label,cmd,value] = step;
@@ -143,7 +164,8 @@ function mapButtons() {
     const [left,top] = view.project(x,z+(lot?Math.sign(z)*8:0),lot ? 16 : 0);
     if (left<0 || left>100 || top<0 || top>100) return '';
     const label = lot ? BUILDINGS[lot.type].name : 'Empty plot';
-    return `<button class="plot ${lot?'built':placing?'ready':''}" style="left:${left}%;top:${top}%" aria-label="${label} ${i+1}" data-cmd="plot" data-value="${i}"><span>${lot?label:'+'}</span></button>`;
+    const due = town.orders.some(o => o.plot === i);
+    return `<button class="plot ${lot?'built':placing?'ready':''} ${due?'due':''}" style="left:${left}%;top:${top}%" aria-label="${label} ${i+1}${due?', order waiting':''}" data-cmd="plot" data-value="${i}"><span>${lot?label:'+'}</span></button>`;
   }).join('');
 }
 function camera(scale,dx,dy,focus) {
@@ -186,55 +208,113 @@ function buildPanel() {
       const reason = buildError(town,type), built = !b.pay && has(town,type);
       const base=b.pay && routeTerms(b,district!==center);
       return `<button data-cmd="choose" data-value="${type}" class="entry ${placing===type?'selected':''}" title="${reason || b.name}" ${reason?'disabled':''}>
-        ${image(type)}<div class="copy"><h3>${b.name}</h3><p>${b.info || money(Math.round(base.pay))+' / trip · '+base.seconds+'s base'}</p></div><span class="price">${built?'Built':money(b.cost)}</span></button>`;
+        ${image(type)}<div class="copy"><h3>${b.name}</h3><p>${b.info || money(Math.round(base.pay))+' / trip · '+base.seconds+'s base'}</p></div><span class="price">${built?'Built':money(buildCost(town,type))}</span></button>`;
     }).join('') + '</div>' + (reserve(town) ? `<div class="notice">Keep ${money(reserve(town))} for ${!town.cars.length && !routes().length ? 'a starter car and a depot' : town.cars.length ? 'your first depot' : 'your first car'}.</div>` : '');
 }
 function fleetPanel() {
   const factory = has(town,'factory');
   return `<div class="row"><h2>My fleet</h2>${button('+ Buy car','buyMenu','','primary',!factory || town.cars.length>=fleetLimit(town))}</div>
   <p>${town.cars.length} / ${fleetLimit(town)} cars owned</p>` + (!town.cars.length ? `<div class="notice">${factory?'Buy a car at your factory. It stays parked until you give it a job.':'Build a car factory to buy your first car.'}</div>` : '') +
-  '<div class="stack">' + town.cars.map(c => {
-    const busy = c.route != null, cup = town.cup?.car === c.id;
-    return `<div class="card"><div class="row">${carArt(c)}<div class="copy"><h3>${name(c)}</h3><p>${cup?'Grand Prix':busy?siteName(c.route):'Parked'} · ${c.cond}% condition</p></div></div>
+  '<div class="stack">' + town.wrecks.map(w => `<div class="card found"><div class="row">${image(w.model,w.paint)}<div class="copy"><small>Barn find</small><h3>${CARS[w.model].name}</h3><p>${w.step} / ${RESTORE.length} steps restored</p></div></div>
+      <div class="actions">${button('Restore','wreck',w.id,'primary')}</div></div>`).join('') + town.cars.map(c => {
+    const busy = c.route != null;
+    return `<div class="card"><div class="row">${carArt(c)}<div class="copy"><h3>${name(c)}</h3><p>${c.job?'On an order · ':''}${busy?siteName(c.route):'Parked'} · ${cond(c)} condition</p></div></div>
       ${busy?`<div class="progress"><i id="bar${c.id}"></i></div><p class="green" id="pay${c.id}"></p>`:''}
-      <div class="actions">${cup?button('Continue cup','tab','Race'):button(busy?'Recall':'Assign route',busy?'recall':'route',c.id,busy?'':'blue')+button('Manage','manage',c.id)+(!busy?button('Race','enter',c.id):'')}</div></div>`;
+      <div class="actions">${button(busy?'Recall':'Assign route',busy?'recall':'route',c.id,busy?'':'blue')+button('Manage','manage',c.id)+(!busy?button('Race','enter',c.id):'')}</div></div>`;
   }).join('') + '</div>';
 }
+function ordersPanel() {
+  const limit = 'Send a car that qualifies, even from a route. It returns to its route afterwards.';
+  if (!town.orders.length) return `<h2>Orders</h2><p>${limit}</p><div class="notice">${routes().length && town.cars.length ?
+    'No open orders. A new one arrives soon.' : 'Open a delivery route first. Orders start coming in once a car is ready.'}</div>`;
+  return `<h2>Orders</h2><p>${limit}</p><div class="stack">` + town.orders.map(o => {
+    const team = crew(o), list = needsCars(o) ? candidates(o) : [];
+    return `<div class="card order ${o.kind}"><div class="row"><small>${ORDERS[o.kind].name}</small><b class="time" id="time${o.id}"></b></div>
+      <h3>${o.loads} loads of ${o.goods}</h3><p>To ${siteName(o.plot)} · ${ORDERS[o.kind].needs}</p>
+      <div class="progress clock"><i id="clock${o.id}"></i></div>
+      <div class="row"><p>${Math.min(o.loads,o.done)} / ${o.loads} delivered${team.length?' · '+team.map(name).join(', '):''}</p><span class="price">+${money(o.bonus)}</span></div>
+      ${list.length?`<div class="actions">${list.slice(0,2).map(c => sendButton(o,c)).join('')}${list.length>2?button('More…','orderMenu',o.id):''}</div>`:
+        needsCars(o)&&!team.length?'<p class="warn">No free car qualifies. Try the factory, upgrades or a barn find.</p>':''}</div>`;
+  }).join('') + '</div><p>Every load earns normal pay. The bonus needs all loads before the clock runs out.</p>';
+}
+const sendButton = (o,c) => button(`${name(c)}<small>${Math.ceil(trip(o,c))}s a trip · ${payload(c.model)}× load</small>`,'dispatch',c.id+'/'+o.id,'send '+(c.route==null?'blue':''));
+function orderMenu(o) {
+  popup(orderTitle(o),`<p>${ORDERS[o.kind].needs} · ${o.loads-o.done} loads left</p><div class="stack">${candidates(o).map(c => sendButton(o,c)).join('')}</div>`);
+}
+function weekMenu() {
+  if (!town.offer) return;
+  popup('Week ' + town.week,`<p>Choose one boost. The other one is gone.</p><div class="landCards">${town.offer.map(id => {
+    const p = PERKS[id];
+    return `<div class="card"><h3>${p.name}</h3><p>${p.text}</p><p class="green">${p.max?'Level '+(perk(town,id)+1)+' of '+p.max:'One-time gift'}</p>${button('Choose','perk',id,'primary wide')}</div>`;
+  }).join('')}</div>`);
+}
+function wreckMenu(w) {
+  const m = CARS[w.model], step = RESTORE[w.step], last = w.step === RESTORE.length-1, shop = has(town,'shop');
+  const full = last && town.cars.length >= fleetLimit(town);
+  popup(m.name,`<div class="line">${image(w.model,last?paint:w.paint)}<div class="copy"><h3>${LABELS[m.shape]} · Class ${m.class}</h3><p>${m.power} hp · ${m.grip} grip · ${m.weight} kg</p><p>Worth about ${money(Math.round(m.price*.975))} restored, with surprise upgrades inside.</p></div></div>
+    ${RESTORE.map((r,i) => `<div class="line"><b>${i<w.step?'✓ ':''}${r.name}</b><span>${i<w.step?'Done':money(Math.round(m.price*r.cost))}</span></div>`).join('')}
+    ${last?`<div class="actions">${paintDots('wreckPaint',w.id)}</div>`:''}
+    ${!shop?'<div class="notice">Build a maintenance shop to restore cars.</div>':full?'<div class="notice">Your fleet is full. Sell a car or expand town first.</div>':''}
+    <div class="actions">${button('Sell as is · '+money(wreckWorth(w)),'scrap',w.id)}${button(step.name+' · '+money(wreckCost(w)),'restore',w.id,'primary',!shop || full || town.cash<wreckCost(w)+reserve(town))}</div>`);
+}
+const paintDots = (cmd,extra='') => PAINTS.map((p,i) => `<button aria-label="${['Red','Blue','Yellow','Green','Purple','White','Black'][i]} paint" data-cmd="${cmd}" data-value="${p}" data-id="${extra}" class="dot ${paint===p?'chosen':''}" style="background:${p}"></button>`).join('');
+function labMenu() {
+  popup('Research',`<p>Points: ${town.rp}. Earn them from races, orders and restorations.</p>` + Object.entries(TECH).map(([id,t]) =>
+    `<div class="line"><div><b>${t.name}</b><p>${t.text}</p></div>${knows(town,id)?'<span class="green">Done</span>':button(t.cost+' pts','research',id,'primary',town.rp<t.cost)}</div>`).join(''));
+}
 function progress() {
-  if (tab !== 'Fleet') return;
-  for (const c of town.cars) if (c.route != null && $('bar'+c.id)) {
+  if (tab === 'Fleet') for (const c of town.cars) if (c.route != null && $('bar'+c.id)) {
     const job = contract(town,c);
     $('bar'+c.id).style.width = c.progress*100 + '%';
     $('pay'+c.id).textContent = '+' + money(job.pay) + ' in ' + Math.ceil(job.seconds*(1-c.progress)) + 's · ' + money(c.earned) + ' earned';
   }
+  if (tab === 'Orders') for (const o of town.orders) if ($('time'+o.id)) {
+    $('time'+o.id).textContent = clock(o.left);
+    $('clock'+o.id).style.width = 100*o.left/o.time + '%';
+    $('time'+o.id).classList.toggle('late',o.left<20);
+  }
+  if (tab === 'Race' && $('wait')) $('wait').textContent = 'Race day in ' + clock(town.season.wait);
+}
+function table(rows) {
+  return `<ol class="table">${rows.map(t => `<li class="${t.i?'':'me'}"><span>${teamName(t.i)}</span><b>${t.points}</b></li>`).join('')}</ol>`;
 }
 function racePanel() {
+  const s = town.season, d = DIVISIONS[s.div], rival = rivalAt(town), m = CARS[rival.model], ready = s.wait === 0;
+  const lab = button('Research · '+town.rp+' pts','labMenu','',Object.entries(TECH).some(([id,t]) => !knows(town,id) && town.rp>=t.cost)?'blue':'');
+  const top = `<div class="row"><h2>${d.name}</h2>${lab}</div><p>Season ${s.n} · Round ${s.round+1} of ${ROUNDS}${s.div<DIVISIONS.length-1?' · Top 2 move up':''}</p>`;
+  const deal = SPONSORS[s.sponsor];
+  if (!deal) return top + '<div class="notice">Choose a sponsor for this season.</div><div class="stack">' + Object.entries(SPONSORS).map(([id,p]) =>
+    `<button class="entry" data-cmd="sponsor" data-value="${id}"><div class="copy"><h3>${p.name}</h3><p>${p.text}</p></div><span class="price">+${money(p.pay*d.prize)}</span></button>`).join('') + '</div>';
   const idle = town.cars.filter(c => c.route == null);
-  if (!idle.length) return '<h2>Intertown racing</h2><p>Compete against computer drivers from other towns.</p><div class="notice">' +
-    (town.cars.length?'Recall a working car before you race.':'Buy a car at your factory to enter a race.')+'</div><div class="actions">'+button('View fleet','tab','Fleet')+'</div>';
-  selectedCar = town.cup?.car ?? idle.find(c => c.id === selectedCar)?.id ?? idle[0].id;
-  const c = idle.find(c => c.id === selectedCar);
-  return `<h2>Intertown racing</h2><p>400 m · Computer rivals · Free entry</p>
-  <select aria-label="Your race car" id="driver" ${town.cup?'disabled':''}>${idle.map(car => `<option value="${car.id}" ${car===c?'selected':''}>${name(car)} · ${car.cond}% condition</option>`).join('')}</select>
-  <div class="notice">Each race costs 3 condition. Your town stays yours, win or lose.</div>
-  <div class="stack">${town.cup?'':Object.entries(BOTS).map(([id,b]) => `<button class="entry" data-cmd="race" data-value="${id}">${carArt(b)}<div class="copy"><h3>${b.town}</h3><p>${modelName(b)} · Class ${CARS[b.model].class}</p></div><span class="price">+${money(b.prize)}</span></button>`).join('')}
-  <div class="card"><h3>Grand Prix · ${town.cups} cups won</h3><p>Pine Hollow, Coral Bay, then Summit City. Win all three for a $500 bonus.</p>
-  <div class="actions">${button(town.cup?'Race round '+(town.cup.round+1):'Enter Grand Prix','cup','','primary')}${town.cup?button('Leave cup','forfeit'):''}</div></div></div>`;
+  selectedCar = (idle.find(c => c.id === selectedCar) ?? idle[0])?.id;
+  return top + `<div class="card stackTop"><div class="row">${image(rival.model,rival.paint)}<div class="copy"><small>Next rival</small><h3>${rival.town}</h3><p>${m.name} · ${Math.round(stats(rival).power)} hp · ${stats(rival).grip} grip</p></div><span class="price">+${money(d.prize)}</span></div>
+      <p class="forecast">Rain chance <b>${s.rain}%</b>. High grip helps in the rain.</p></div>` +
+    (idle.length ? `<select aria-label="Your race car" id="driver">${idle.map(c => `<option value="${c.id}" ${c.id===selectedCar?'selected':''}>${name(c)} · ${Math.round(stats(c).power)} hp · ${stats(c).grip} grip · ${cond(c)}</option>`).join('')}</select>
+      <div class="setups" role="group" aria-label="Tires">${Object.entries(SETUPS).map(([id,p]) => `<button data-cmd="setup" data-value="${id}" aria-pressed="${setup===id}" class="${setup===id?'chosen':''}">${p.name}<small>${p.text}</small></button>`).join('')}</div>
+      ${button(ready?'Race':'<span id="wait"></span>','race','','primary wide',!ready)}` :
+      '<div class="notice">Recall a car to race it.</div><div class="actions">'+button('View fleet','tab','Fleet')+'</div>') +
+    `<p class="${s.paid?'green':''}">${deal.name}: ${deal.text}. ${s.paid?'Paid':Math.min(deal.goal,s.tally[s.sponsor])+' / '+deal.goal+' for '+money(deal.pay*d.prize)}</p>
+    ${table(standings(s))}<p>${town.wins} race wins · ${town.cups} season titles</p>`;
+}
+// Background news must not rebuild a button between press and release, or the click is lost.
+function refresh() {
+  if (held || document.activeElement?.id === 'driver') { stale = true; statsBar(); return; }
+  stale = false; render();
 }
 function render() {
   statsBar(); guide(); view.sync(town); mapButtons();
-  $('tabs').innerHTML = ['Build','Fleet','Race'].map(t => button(icon(t)+t,'tab',t,'tab '+(tab===t?'active':''))).join('');
-  $('panel').innerHTML = tab === 'Build' ? buildPanel() : tab === 'Fleet' ? fleetPanel() : racePanel();
+  $('tabs').innerHTML = ['Build','Orders','Fleet','Race'].map(t => button(icon(t)+t+(t==='Orders' && town.orders.length?`<i class="badge">${town.orders.length}</i>`:''),'tab',t,'tab '+(tab===t?'active':''))).join('');
+  $('panel').innerHTML = tab === 'Build' ? buildPanel() : tab === 'Orders' ? ordersPanel() : tab === 'Fleet' ? fleetPanel() : racePanel();
   progress(); view.draw(town);
 }
 function buyMenu() {
   const scroll = modal.open ? modal.scrollTop : 0;
   if (!has(town,'factory')) return;
   popup('Car factory', `<p>Cash ${money(town.cash)} · ${reserve(town,'car') ? 'Keep $300 for a depot' : 'Choose paint and a model'}</p>
-    <div class="actions">${PAINTS.map((p,i) => `<button aria-label="${['Red','Blue','Yellow','Green','Purple','White','Black'][i]} paint" data-cmd="paint" data-value="${p}" class="dot ${paint===p?'chosen':''}" style="background:${p}"></button>`).join('')}</div><div class="grid">` +
-    Object.entries(CARS).sort((a,b) => a[1].price-b[1].price).map(([id,m]) =>
+    <div class="actions">${paintDots('paint')}</div><div class="grid">` +
+    Object.entries(CARS).filter(([,m]) => !m.barn).sort((a,b) => a[1].price-b[1].price).map(([id,m]) =>
       `<div class="card">${previewButton(id,paint)}<h3>${m.name}</h3><p class="bodyType">${LABELS[m.shape]}</p><p>Class ${m.class} · ${m.power} hp · ${m.grip} grip · ${m.weight} kg</p><p>${payload(id)}× delivery pay</p>
-      ${button('Buy · '+money(m.price),'buy',id,'primary wide',town.cash < m.price + reserve(town,'car') || town.cars.length>=fleetLimit(town))}</div>`).join('')+'</div>','catalog');
+      ${button('Buy · '+money(carCost(town,id)),'buy',id,'primary wide',town.cash < carCost(town,id) + reserve(town,'car') || town.cars.length>=fleetLimit(town))}</div>`).join('')+'</div>','catalog');
   modal.scrollTop = scroll;
   view.draw(town);
 }
@@ -242,20 +322,20 @@ function routeMenu(c) {
   selectedCar = c.id;
   popup('Assign ' + name(c), '<p>Choose a repeating route from your factory. Switching or recalling cancels the current trip.</p><div class="stack">' +
     routes().map(i => {
-      const l = town.lots[i], job = contract(town,{...c,route:i}), full = workers(town,i).length >= l.level;
+      const l = town.lots[i], job = contract(town,{...c,route:i}), full = workers(town,i).length >= capacity(town,i);
       return `<button class="entry" data-cmd="assign" data-value="${i}" ${full || i===c.route?'disabled':''}>${image(l.type)}<div class="copy"><h3>${siteName(i)}</h3><p>${money(job.pay)} every ${job.seconds.toFixed(1)}s</p></div>${i===c.route?'Current':full?'Full':'Assign'}</button>`;
     }).join('') + button('Build another business','tab','Build')+'</div>');
   view.draw(town);
 }
 function manage(c) {
   selectedCar = c.id;
-  const s = stats(c), shop = has(town,'shop'), busy = c.route != null;
-  popup(name(c), `<div class="line">${previewButton(c.model,c.paint)}<div class="copy"><h3>${Math.round(s.power)} hp · ${s.grip} grip · ${Math.round(s.weight)} kg</h3><p>${c.cond}% condition · ${c.wins} wins · ${money(c.earned)} deliveries</p></div></div>` +
+  const s = stats(c), shop = has(town,'shop'), busy = c.route != null, max = partLimit(town), repair = discount(town,repairCost(c));
+  popup(name(c), `<div class="line">${previewButton(c.model,c.paint)}<div class="copy"><h3>${Math.round(s.power)} hp · ${s.grip} grip · ${Math.round(s.weight)} kg</h3><p>${cond(c)} condition${c.vintage?' · Restored classic':''} · ${c.wins} wins · ${money(c.earned)} deliveries</p></div></div>` +
     (busy ? '<p>Recall before servicing, selling or racing. Unfinished trips do not pay.</p><div class="actions">'+button('Recall','recall',c.id)+button('Change route','route',c.id)+'</div>' :
-    (shop ? `<div class="line"><b>Repair to 100%</b>${button(money(repairCost(c)),'repair',c.id,'',c.cond===100 || town.cash<repairCost(c)+reserve(town))}</div>` +
-      Object.entries(PARTS).map(([id,p]) => {
-        const cost = upgradeCost(c,id), level = c.up[id] || 0;
-        return `<div class="line"><div><b>${p.label} · ${level}/5</b><p>${p.effect}</p></div>${button(level===5?'Max':money(cost),'upgrade',id,'',level===5 || town.cash<cost+reserve(town))}</div>`;
+    (shop ? `<div class="line"><b>Repair to 100%</b>${button(money(repair),'repair',c.id,'',c.cond===100 || town.cash<repair+reserve(town))}</div>` +
+      Object.entries(PARTS).filter(([,p]) => !p.tech || knows(town,p.tech)).map(([id,p]) => {
+        const cost = discount(town,upgradeCost(c,id)), level = c.up[id] || 0;
+        return `<div class="line"><div><b>${p.label} · ${level}/${max}</b><p>${p.effect}</p></div>${button(level>=max?'Max':money(cost),'upgrade',id,'',level>=max || town.cash<cost+reserve(town))}</div>`;
       }).join('') : '<div class="notice">Build a maintenance shop for repairs and upgrades.</div>') +
     '<div class="actions">'+button('Sell · '+money(sellPrice(c)),'sellAsk',c.id,'danger')+button('Race','enter',c.id,'primary')+'</div>'));
   view.draw(town);
@@ -265,15 +345,15 @@ function siteMenu(i) {
   if (l.type === 'factory') return buyMenu();
   let body = '';
   if (b.pay) {
-    body = `<p>Level ${l.level} · ${staff.length}/${l.level} cars · ${money(Math.round(routeTerms(b,districtAt(i)!==center,l.level).pay))} base pay</p>`;
+    body = `<p>Level ${l.level} · ${staff.length}/${capacity(town,i)} cars · ${money(Math.round(routeTerms(b,districtAt(i)!==center,l.level).pay))} base pay</p>`;
     if (l.level < 3) body += `<div class="line"><div><b>Expand site</b><p>+1 car and +25% base pay</p></div>${button(money(expandCost(l)),'expand',i,'primary',town.cash < expandCost(l)+reserve(town))}</div>`;
   }
   body += '<div class="stack">'+town.cars.map(c => {
-    const here = c.route === i;
-    const action = !b.pay ? button('Manage','manage',c.id,'',town.cup?.car===c.id) : here ? button('Recall','recall',c.id) :
-      button('Assign','send',c.id,'blue',c.route != null || staff.length>=l.level || town.cup?.car===c.id);
-    return `<div class="row">${carArt(c)}<div class="copy"><h3>${name(c)}</h3><p>${c.route!=null?siteName(c.route):c.cond+'% condition'}</p></div>${action}</div>`;
-  }).join('') + (!town.cars.length?button('Buy a car','buyMenu'):'')+button('Remove · refund '+money(Math.floor(b.cost/2)),'removeAsk',i,'danger',staff.length>0)+'</div>';
+    const here = regular(c) === i;
+    const action = !b.pay ? button('Manage','manage',c.id) : here ? button('Recall','recall',c.id) :
+      button('Assign','send',c.id,'blue',c.route != null || staff.length>=capacity(town,i));
+    return `<div class="row">${carArt(c)}<div class="copy"><h3>${name(c)}</h3><p>${c.route!=null?siteName(c.route):cond(c)+' condition'}</p></div>${action}</div>`;
+  }).join('') + (!town.cars.length?button('Buy a car','buyMenu'):'')+button('Remove · refund '+money(Math.floor(b.cost/2)),'removeAsk',i,'danger',town.cars.some(c => c.route===i || c.back===i))+'</div>';
   selectedPlot = i; popup(siteName(i),body); view.draw(town);
 }
 function switchTab(t) {
@@ -286,12 +366,18 @@ function build(type,plot) {
   toast(BUILDINGS[type].name + ' built on plot ' + (plot+1));
   switchTab(type==='factory' || (town.cars.length && routes().length) ? 'Fleet' : 'Build');
 }
-function runRace(cup,rival) {
+function runRace() {
   const car = town.cars.find(c => c.id === selectedCar);
-  const r = command({type:cup?'cup':'race',car:selectedCar,rival});
+  const r = command({type:'race',car:selectedCar,setup});
   if (!r) return;
   racing = true;
-  showRace(modal,car,r.result,beep,() => { racing=false; modal.close(); render(); }, view);
+  showRace(modal,car,r.result,beep,() => { racing=false; modal.close(); render(); if (r.result.final) seasonEnd(r.result.final); }, view);
+}
+function seasonEnd(f) {
+  const rank = ['1st','2nd','3rd','4th','5th','6th'][f.place-1];
+  popup(f.place===1?'Season champions!':'Season over: '+rank,`<p>${f.division} · +${money(f.cash)} and ${f.rp} research points</p>
+    ${f.promoted?`<div class="notice">Promoted to the ${DIVISIONS[town.season.div].name}. Bigger prizes, faster rivals.</div>`:''}
+    ${table(f.table)}<div class="actions">${button('Next season','tab','Race','primary')}</div>`);
 }
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-cmd]');
@@ -299,6 +385,36 @@ document.addEventListener('click', e => {
   const {cmd, value:v} = b.dataset, n = Number(v);
   const car = id => town.cars.find(c => c.id === id);
   switch (cmd) {
+    case 'weekMenu': return weekMenu();
+    case 'labMenu': return labMenu();
+    case 'perk': {
+      const r = command({type:cmd,perk:v});
+      if (!r) return;
+      modal.close(); render();
+      return toast(PERKS[v].name + (r.result ? ': found a ' + CARS[r.result.model].name + '!' : ' is active'));
+    }
+    case 'research': if (command({type:cmd,tech:v})) { render(); labMenu(); } return;
+    case 'sponsor': if (command({type:cmd,sponsor:v})) render(); return;
+    case 'setup': setup = v; return render();
+    case 'orderMenu': { const o = town.orders.find(o => o.id === n); return o && orderMenu(o); }
+    case 'dispatch': {
+      const [id,order] = v.split('/').map(Number);
+      if (!command({type:cmd,car:id,order})) return;
+      if (modal.open) modal.close();
+      render(); return toast(name(car(id))+' is on the way');
+    }
+    case 'wreck': return wreckMenu(town.wrecks.find(w => w.id === n));
+    case 'wreckPaint': paint = v; return wreckMenu(town.wrecks.find(w => w.id === Number(b.dataset.id)));
+    case 'scrap': if (command({type:cmd,wreck:n})) { modal.close(); render(); } return;
+    case 'restore': {
+      const r = command({type:cmd,wreck:n,paint});
+      if (!r) return;
+      render();
+      if (!r.result) return wreckMenu(town.wrecks.find(w => w.id === n));
+      selectedCar = r.result.id;
+      return popup(modelName(r.result)+' is back!',`${carArt(r.result)}<p>Hidden under the rust: ${Object.entries(r.result.up).map(([id,l]) => PARTS[id].label+' level '+l).join(', ')}.</p>
+        <div class="actions">${button('Assign route','route',r.result.id)}${button('Take it racing','enter',r.result.id,'primary')}</div>`,'reveal');
+    }
     case 'land': return landMenu();
     case 'purchaseLand': {
       if (!command({type:cmd,region:v})) return;
@@ -359,16 +475,21 @@ document.addEventListener('click', e => {
       if (command({type:cmd,car:n,plot:n})) switchTab(cmd==='sell'?'Fleet':'Build');
       return;
     case 'enter': selectedCar=n; switchTab('Race'); return;
-    case 'race': case 'cup': return runRace(cmd==='cup',v);
-    case 'forfeit': if (command({type:cmd})) render(); return;
+    case 'race': return runRace();
     case 'reset':
-      town = newTown(); speed = 1; paused = false; $('speed').textContent = '1×'; updatePause();
+      town = freshTown(); speed = 1; paused = false; $('speed').textContent = '1×'; updatePause();
       selectedCar = null; paint = PAINTS[0]; save(); switchTab('Build'); camera(1,0,0,center); placing = 'factory'; render(); return;
   }
 });
-$('panel').onchange = e => { if (e.target.id === 'driver') selectedCar = Number(e.target.value); };
+$('panel').onchange = e => { if (e.target.id === 'driver') { selectedCar = Number(e.target.value); e.target.blur(); } };
+// The click event lands after pointerup, so catch up one task later.
+const catchUp = () => setTimeout(() => { if (stale) refresh(); });
+const letGo = () => { held = false; catchUp(); };
+addEventListener('pointerdown',() => { held = true; },true);
+for (const type of ['pointerup','pointercancel','blur']) addEventListener(type,letGo);
+$('panel').addEventListener('focusout',catchUp);
 modal.addEventListener('cancel', e => { if (racing) e.preventDefault(); });
-modal.addEventListener('close', () => { if (!modal.open) { selectedPlot = null; view.draw(town); progress(); } });
+modal.addEventListener('close', () => { if (!modal.open) { selectedPlot = null; if (stale) refresh(); view.draw(town); progress(); } });
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && !modal.open) { placing = selectedPlot = null; render(); }
 });
@@ -385,10 +506,21 @@ $('sound').onclick = () => {
 };
 $('reset').onclick = () => popup('Start a new town?', '<p>This replaces your current town, cars and cash with eight empty plots and $2,000.</p><div class="actions">'+button('Keep playing','close')+button('Start over','reset','','danger')+'</div>');
 
-function payout({lot,pay}) {
+function announce(news) {
+  for (const n of news) {
+    if (n.type === 'order') toast('New order: '+n.order.loads+' loads of '+n.order.goods+' · +'+money(n.order.bonus));
+    if (n.type === 'late') toast(orderTitle(n.order)+' ran out of time. Another one will come.');
+    if (n.type === 'wreck') toast('Barn find! A rusty '+CARS[n.wreck.model].name+' is waiting in Fleet');
+    if (n.type === 'week') toast('Week '+town.week+': choose a boost');
+    if (n.type === 'race') toast('Race day against '+teamName(town.season.round+1));
+    if (!modal.open && n.type !== 'late') beep(n.type === 'wreck' ? 1320 : 880);
+  }
+}
+function payout({lot,pay,order}) {
+  if (order) toast(orderTitle(order)+' done! Bonus '+money(order.bonus)+(order.deal?' · Sponsor pays '+money(order.deal):''));
   const el = document.createElement('div'), {x,z} = plotAt(town,lot), [left,top] = view.project(x,z,18);
   if(left<0 || left>100 || top<0 || top>100) return;
-  el.className = 'float'; el.textContent = '+'+money(pay);
+  el.className = order ? 'float big' : 'float'; el.textContent = '+'+money(pay);
   el.style.left = left+'%'; el.style.top = top+'%';
   $('map').append(el); setTimeout(()=>el.remove(),1600);
 }
@@ -398,17 +530,20 @@ function loop(now) {
   if (now-last < 1000/32) { requestAnimationFrame(loop); return; }
   const dt = Math.max(0,Math.min(.25,(now-last)/1000))*speed; last = now;
   const working=town.cars.some(c=>c.route!=null);
-  if (!paused && !document.hidden && (view.animate || working)) {
+  if (!paused && !racing && !document.hidden) {
     if (!modal.open) view.animate?.(dt);
-    const payouts = advance(town,dt);
-    if (payouts.length) {
-      payouts.forEach(payout);
-      if (!modal.open) beep(1050);
-      render();
-      if (modal.open && modal.className === 'catalog') buyMenu();
+    const {payouts,news} = tick(town,dt);
+    if (payouts.length || news.length) {
+      announce(news); payouts.forEach(payout);
+      if (!modal.open && payouts.length) beep(1050);
+      refresh();
+      if (!held && modal.open && modal.className === 'catalog') buyMenu();
       if (modal.open && modal.className === 'landMenu') updateLand();
     }
-    else if (!modal.open) { view.draw(town); progress(); }
+    else if (!modal.open) {
+      if (view.animate || working) view.draw(town);
+      progress(); statsBar();
+    }
     if (payouts.length || working && now-savedAt>2000) { save(); savedAt = now; }
   }
   requestAnimationFrame(loop);
