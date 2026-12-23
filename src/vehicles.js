@@ -4,7 +4,8 @@ import * as T from '../vendor/three/three.module.min.js';
 import { smoothMaterial } from './smooth.js';
 import { royale } from './royale.js';
 import { kaito } from './kaito.js';
-const SMOOTH = { 'sakura-royale': royale, 'kaito-xr': kaito };
+import { velocita } from './velocita.js';
+const SMOOTH = { 'sakura-royale': royale, 'kaito-xr': kaito, 'velocita-r': velocita };
 export const LABELS = {
   kei:'Kei car', hatch:'Hatchback', sedan:'Four-door sedan', suv:'SUV', pickup:'Pickup',
   van:'Delivery van', coupe:'Sports coupe', muscle:'Muscle car', super:'Supercar',
