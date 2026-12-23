@@ -22,5 +22,6 @@ export const CARS = {
   'big-limo':      { name: 'Big Limo',      class: 'A', power: 260, grip: 5, weight: 2100, price: 5000,  shape: 'limo' },
   'iron-ox':       { name: 'Iron Ox',       class: 'A', power: 450, grip: 5, weight: 7000, price: 6000,  shape: 'semi' },
   'crusher-4x4':   { name: 'Crusher 4x4',   class: 'A', power: 400, grip: 8, weight: 2800, price: 7000,  shape: 'monster' },
+  'velocita-r':   { name: 'Velocita R',    class: 'S', power: 620, grip: 9, weight: 1300, price: 18000, shape: 'super' },
   'thunder-x':     { name: 'Thunder X',     class: 'S', power: 480, grip: 9, weight: 1150, price: 15000, shape: 'super' },
 };
