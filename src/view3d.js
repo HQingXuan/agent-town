@@ -5,7 +5,8 @@ const box = (w, h, d, m) => { const g = new THREE.Mesh(new THREE.BoxGeometry(w, 
 const at = (o, x, y, z) => { o.position.set(x, y, z); return o; };
 
 import { buildCar, SPEC } from './vehicles.js';
-import { district, emptyPlot, sign } from './district.js';
+import { building } from './businesses.js';
+import { batch, district, emptyPlot, sign } from './district.js';
 import { CARS } from './data/cars.js';
 import { BUILDINGS } from './data/economy.js';
 import { position } from './map.js';
@@ -21,81 +22,7 @@ function block(group, color, x, y, z, w, h, d) {
   group.add(mesh);
   return mesh;
 }
-const white = '#fff7df', ink = '#344364', glass = '#75cce2';
-
-function building(type) {
-  const g = new THREE.Group(), color = BUILDINGS[type].color;
-  const add = (...args) => block(g, ...args);
-  const factory = type === 'factory', market = type === 'market';
-  const w = factory ? 44 : 40, h = factory ? 16 : type === 'freight' ? 17 : 12;
-  add(white, 0, h / 2, 0, w, h, 22);
-  add(color, 0, 2, 0, w + .4, 3, 22.4);
-  add(color, 0, h, 0, w + 2, 3, 24);
-  add(ink, 0, h + 1.6, 0, w - 2, .5, 20);
-  for (let i = -1; i <= 1; i++) {
-    const x = i * 12;
-    add(ink, x, 5, 11.3, 10, 10, .8);
-    add(market ? glass : '#abbeca', x, 4.6, 11.8, 8.6, 9, .3);
-    for (let j = 0; j < 3; j++) add(market ? white : '#69809c', x, 3 + j * 2, 12, 8.6, .45, .3);
-    add(color, x, 10, 12, 10, 1.5, 1.5);
-    if (h >= 16) add(glass, x, 12.5, 11.1, 9, 2, .3);
-  }
-  for (const s of [-1, 1]) for (const z of [-6, 0, 6]) add(glass, s * w / 2, 7, z, .4, 5, 4);
-  if (factory) {
-    for (const x of [-15, -6]) {
-      add('#d7e7ec', x, 23, -5, 5, 18, 5);
-      for (const y of [26, 31]) add('#fa6546', x, y, -5, 5.3, 2.5, 5.3);
-      add(ink, x, 32, -5, 4, 1, 4);
-    }
-    for (let i = 0; i < 3; i++) add('#90ccf2', 3 + i * 6, 18.5, 0, 5, 1.5, 15).rotation.z = .28;
-  } else if (market) {
-    for (let i = 0; i < 14; i++) add(i % 2 ? white : color, i * 3 - 19.5, 10, 14, 3, 1, 6).rotation.x = .24;
-    for (const x of [-10, 2, 10]) add('#8ed54d', x, h + 3, 0, 6, 3, 10);
-  } else if (type === 'shop') {
-    add(color, 0, 18, 2, 14, 12, 5);
-    // A diagonal open-ended wrench on the service sign.
-    add(white,0,18,4.7,1.85,9,.5).rotation.z=-.76;
-    for(const [x,y] of [[1,21.6],[3.65,19.2]]) add(white,x,y,4.7,1.45,3.9,.5).rotation.z=-.76;
-    add(white,-2.8,15.12,4.7,3,2.95,.5).rotation.z=-.76;
-    for(const x of [-15,15]) for(let i=0;i<3;i++) {
-      const tire=new THREE.Mesh(new THREE.TorusGeometry(2.4,.86,6,16),materials.get(ink));
-      tire.rotation.x=Math.PI/2; g.add(at(tire,x,14.6+i*1.6,0));
-    }
-  } else if (type === 'airport') {
-    add(white, -10, 19, -4, 7, 16, 7);
-    add(glass, -10, 27, -4, 12, 6, 11);
-    add(ink, -10, 30, -4, 14, 1, 13);
-    add('#f35843', -10, 33, -4, 1, 6, 1);
-    add(white, 7, 14, 0, 4, 1, 16);
-    add(white, 7, 14, 0, 16, 1, 4);
-  } else {
-    for (const x of [-12, 0, 12]) {
-      if (type === 'depot') {
-        add('#ffb653',x,h+3.4,0,11,1.2,19).rotation.z=.28;
-        add('#a9ddeb',x+4.8,h+2.95,0,.7,2.8,18.8);
-        for(const z of [-8,0,8]) add(white,x+5.1,h+3,z,.6,3.3,.4);
-      } else {
-        add('#9477d8',x,h+4,0,10,5,17);
-        for(let i=-4;i<=4;i++) add('#bfa8f0',x+i,h+6.58,0,.38,.27,17);
-      }
-    }
-    for(const x of [-17,16]) {
-      add('#b57b43',x,2,14,4,4,4);
-      add('#f4d294',x,2.04,14,.9,4.27,4.14);
-    }
-  }
-  // Window mullions, downpipes and rear loading doors face the opposite block.
-  for(const s of [-1,1]) {
-    add('#b0bcc3',s*(w/2-.6),h*.48,11.38,.68,h-.9,.71);
-    for(const z of [-6,0,6]) add(white,s*(w/2+.25),7,z,.18,5,.33);
-    add(ink,s*11,5,-11.25,10,10,.6);
-    add('#9caec0',s*11,4.6,-11.6,9,9,.24);
-    for(let j=0;j<4;j++) add('#627991',s*11,2+2*j,-11.79,9,.34,.24);
-  }
-  const name = {factory:'自動車工場', shop:'整備工場', market:'青果市場', depot:'宅配便', freight:'運輸倉庫', airport:'航空貨物'}[type];
-  sign(g,name,color,0,h,12.14,18,3.1);
-  return g;
-}
+const white = '#fff7df', ink = '#344364';
 
 function light(scene) {
   scene.add(new THREE.HemisphereLight('#fffcf6', '#b2caff', 1.9));
@@ -163,16 +90,19 @@ export function create3D(canvas) {
       if (!lot) return;
       const {x,z} = address, sign = Math.sign(z);
       const g = new THREE.Group(); g.name = lot.type; sites.set(i, g); scene.add(at(g,x,0,z));
-      block(g, '#c6c9ba', 0, .16, 0, 49, .48, 43);
-      block(g, '#78859a', 0, .3, -sign*20, 48, .37, 15);
+      const {box:slab,finish}=batch(g);
+      slab('#c6c9ba', 0, .16, 0, 49, .48, 43);
+      slab('#78859a', 0, .3, -sign*20, 48, .37, 15);
       const drive = Math.abs(z)-24;
-      block(g, '#78859a', 0, .28, -sign*(18+drive/2), 13, .5, drive);
+      slab('#78859a', 0, .28, -sign*(18+drive/2), 13, .5, drive);
       for(let i=-3;i<=3;i++) {
-        block(g,white,8*i,.55,-sign*17, .24,.06,8.7);
+        slab(white,8*i,.55,-sign*17, .24,.06,8.7);
       }
       const b = models.get(lot.type).clone();
+      if(sign>0) b.rotation.y=Math.PI;
       g.add(at(b, 0, .3, sign*8));
-      for (const side of [-1,1]) block(g, '#49a463', side*23, 1.4, sign*8, 2, 2.8, 24);
+      for (const side of [-1,1]) slab('#49a463', side*23, 1.4, sign*8, 2, 2.8, 24);
+      finish();
     });
     for (const [c,m] of cars) if (!town.cars.includes(c)) { scene.remove(m); cars.delete(c); }
     for (const c of town.cars) if (!cars.has(c)) {

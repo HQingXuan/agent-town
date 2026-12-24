@@ -42,6 +42,22 @@ export function batch(parent, shadows=true) {
     finish(){ flush(boxes,cube); flush(crowns,crown); } };
 }
 
+// Service alley side, also used by the hillside row houses and waterfront shops.
+export function rearFacade(b,x,y,z,w,h) {
+  const side=w*.26;
+  b('#a5b0b2',x+w*.43,y+h/2,z-.37,.56,h,.58);
+  b(slate,x-side,y+3.31,z-.24,4.5,6.6,.48);
+  b('#90b4bd',x-side,y+4.64,z-.56,3.42,2.6,.2);
+  b('#d9d2bc',x-side,y+6.94,z-1,5.8,.5,2.3);
+  b('#e1e5df',x+side,y+2.66,z-.85,4.7,3.4,1.8);
+  for(let j=0;j<4;j++) b('#708596',x+side,y+1.88+j*.52,z-1.82,3.4,.3,.23);
+  for(let k=10;k<h-1;k+=7) for(const s of [-1,1]) {
+    b('#608499',x+s*side,y+k,z-.23,w*.28,3.62,.53);
+    b(ivory,x+s*side,y+k-1.85,z-.51,w*.32,.41,1.18);
+    b('#d8decf',x+s*side,y+k,z-.57,.29,3.6,.19);
+  }
+}
+
 export function district(scene) {
   const r=rng(427), pick=xs=>xs[Math.floor(r()*xs.length)];
   const {box:b,ball,finish}=batch(scene);
@@ -140,6 +156,7 @@ export function district(scene) {
     const h=8+floors*7, wall=pick(walls), roof=pick(roofs), f=z+d/2;
     const [label,accent]=stores[style%stores.length];
     b(wall,x,h/2,z,w,h,d);
+    rearFacade(b,x,0,z-d/2,w,h);
     b('#b9b9ae',x,1,z,w+.28,2,d+.35);
     const tiled=floors<=2 && style%3!==0;
     if(tiled) {

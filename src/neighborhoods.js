@@ -1,6 +1,6 @@
 // Scenery beyond the old shopping street. The road, canal and railway meet at x = ±192.
 import * as T from '../vendor/three/three.module.min.js';
-import { batch, sign } from './district.js';
+import { batch, rearFacade, sign } from './district.js';
 import { rng } from './race.js';
 import { port, heights } from './regions.js';
 
@@ -86,6 +86,13 @@ export function hillside(scene) {
       tree(x,z+12,y,.7+random()*.56,random()>.28);
     }
   }
+  // The top street overlooks a wooded bank on the reverse side of the terrace.
+  for(let i=0;i<21;i++) {
+    const x=-479+i*13.8;
+    b('#9ca490',x,16,-217.5,13.3,32,1.4);
+    ball(i%3?'#77a45f':'#628e58',x,8,-224,15,21+i%4*2,18,0,i);
+    ball(i%2?'#417e59':'#59955e',x,27,-218,9,10+i%5,9,0,i);
+  }
   for(let i=0;i<65;i++) {
     const x=-600+random()*72,z=random()*380-200;
     if (Math.abs(z)<45 || Math.abs(z-111)<49) continue;
@@ -95,6 +102,7 @@ export function hillside(scene) {
   // Timber facades, tiled ridges and shop curtains.
   function townhouse(x,y,z,w,h,accent,label) {
     b('#f3dfbd',x,y+h/2,z,w,h,15);
+    rearFacade(b,x,y,z-7.5,w,h);
     for(const s of pair) {
       b(tile,x,y+h+1.8,z+s*4,w+2,1,9.8,s*.39);
       for(let i=-w/2;i<=w/2;i+=2) b('#5a7080',x+i,y+h+2.32,z+s*4,.37,.32,9.6,s*.39);
@@ -231,6 +239,7 @@ export function harbor(scene) {
   // Ferry terminal entrance and the covered fish market, facing the street.
   function market(x,z,w,accent,text) {
     b('#fff1d1',x,6,z,w,12,15);
+    rearFacade(b,x,0,z-7.5,w,12);
     b(ink,x,5,z+7.7,w-2,9,.5);
     for(const s of pair) {
       b('#547991',x,14,z+s*4,w+2,1,9.8,s*.46);

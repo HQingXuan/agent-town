@@ -1,0 +1,218 @@
+// Local +Z faces the avenue. One model per trade shared by the lots and build menu.
+import * as T from '../vendor/three/three.module.min.js';
+import { batch, sign } from './district.js';
+import { BUILDINGS } from './data/economy.js';
+import { buildCar } from './vehicles.js';
+
+const white='#fff7df', ink='#344364', glass='#75cce2', steel='#acbfcb', gold='#ffb829';
+const red='#e74a39', wood='#b7743d', rubber='#252f41', sides=[-1,1];
+const names={factory:'自動車工場', shop:'整備工場', market:'青果市場', depot:'宅配便', freight:'運輸倉庫', airport:'航空貨物'};
+const tire=new T.TorusGeometry(2.4,.86,6,16), tread=new T.MeshStandardMaterial({color:rubber,flatShading:true});
+
+export function building(type) {
+  const g=new T.Group(), color=BUILDINGS[type].color;
+  const {box:b,ball,finish}=batch(g);
+  const factory=type==='factory', market=type==='market', shop=type==='shop';
+  const w=factory?44:40, h=factory?16:type==='freight'?17:12;
+  // A deep shadow box behind three open bays. Tiled floor, lintel and fluorescent strips.
+  b(white,0,h/2,-3.5,w,h,15);
+  b(color,0,2,-3.5,w+.4,3,15.4);
+  b('#425974',0,4.9,4.3,w-2,9.8,.4);
+  b('#8395a1',0,.18,8.5,w,.36,9);
+  b(white,0,(h+9)/2,7.5,w,h-9,7);
+  b(color,0,h,0,w+2,3,24);
+  b(ink,0,h+1.6,0,w-2,.5,20);
+  for(const s of sides) {
+    b(white,s*(w/2+17)/2,5,7.5,w/2-17,10,7);
+    b(color,s*(w/2+17)/2,2,7.5,w/2-16.9,3,7.4);
+    b(white,s*6,5,10,2,10,2);
+    for(const x of [5,7,17]) b(ink,s*x,4.8,11.24,.45,9.6,.8);
+    b(steel,s*(w/2-.6),h*.48,11.38,.68,h-.9,.71);
+    for(const z of [-6,0,6]) {
+      b(ink,s*w/2,7,z,.4,4.8,4.6);
+      b(glass,s*(w/2+.2),7,z,.2,4.2,4);
+      b(white,s*(w/2+.32),7,z,.15,4.3,.3);
+    }
+    // Rear service doors, clerestory windows and external ductwork.
+    b(ink,s*11,4.6,-11.25,10,9.2,.6);
+    b(steel,s*11,4.4,-11.6,9,8.6,.24);
+    for(let j=0;j<4;j++) b('#627991',s*11,1.6+2*j,-11.79,9,.29,.24);
+    for(let k=-1;k<=1;k++) b(ink,s*11+k*2.6,6.5,-11.85,2,1.3,.22);
+    b(color,s*11,9.5,-12,11,.55,2.6);
+    b(steel,s*18,5,-11.4,.6,10,.6);
+    b(gold,s*16,1.4,-12.4,.63,2.8,.63);
+    b(ink,s*16,1.8,-12.4,.68,.5,.68);
+  }
+  b(ink,-2.4,3.6,-11.3,4.6,7,.8);
+  b(glass,-2.4,5,-11.8,3.4,2.9,.22);
+  b('#e4e9de',2.6,5.3,-11.9,4.7,3.7,1.7);
+  for(let i=0;i<5;i++) b('#718390',2.6,4.3+i*.5,-12.82,3.7,.25,.22);
+  for(const x of [-12,0,12]) {
+    b(color,x,9.98,11.74,10,1.3,1.5);
+    b('#fff7bc',x,8.85,10.8,7,.22,.87);
+    if(h>=16) for(const s of sides) {
+      b(glass,x+s*2.3,12.5,11.1,4.3,2,.3);
+      b(glass,x+s*2.3,12.5,-11.1,4.3,2,.3);
+    }
+    if(!market) for(const s of sides) b(gold,x+s*4.1,.42,10,.22,.1,7.7);
+  }
+  function parcel(x,y,z,k=1) {
+    b('#ce8b4c',x,y+1.22*k,z,3.1*k,2.4*k,2.7*k);
+    b('#f6d896',x,y+1.24*k,z,.53*k,2.47*k,2.77*k);
+    b(white,x+.79*k,y+1.55*k,z+1.38*k,.9*k,.65*k,.09*k);
+    b(ink,x+.79*k,y+1.58*k,z+1.45*k,.55*k,.16*k,.08*k);
+  }
+  function platform(x,y) {
+    b(ink,x,y,9,8,.49,8.7);
+    for(let i=0;i<10;i++) b(steel,x,y+.31,5.3+i*.82,7.5,.27,.49);
+  }
+  if(market) {
+    for(let i=0;i<14;i++) {
+      const x=i*3-19.5, c=i%2?white:color;
+      b(c,x,10,13.6,3,1,5,.24);
+      b(c,x,9,16,3,1.2,.42);
+    }
+    // Back shelves and open produce crates under the awning.
+    const fruit=['#f54938','#ffc431','#8bcc4a','#ff803c','#ad74c9','#c8de63'];
+    for(let i=0;i<3;i++) for(const x of [-12,0,12]) {
+      b(wood,x,1+i*2.36,6,9,.35,2.7);
+      for(let k=-3;k<=3;k++) b(fruit[(k+3+i)%6],x+k*1.15,2+i*2.36,6,1,1.6,1.25);
+    }
+    for(const s of sides) {
+      b(steel,3.65*s,4.5,10,2.55,8,.52);
+      b('#518da3',3.65*s,4.9,10.4,2.19,6,.38);
+      b(gold,s*2.68,4,10.8,.28,2.3,.23);
+      for(let j=0;j<3;j++) {
+        const x=s*(7.9+j*4.35);
+        b(wood,x,1.51,13,4.1,2.8,4.3);
+        for(const y of [1,2,2.9]) b('#e4ad63',x,y,15.2,4.2,.48,.25);
+        for(let k=-1;k<=1;k++) for(let l=-1;l<=1;l++)
+          ball(fruit[j+(s>0?3:0)],x+k*1.2,3.2-l*.22,13+l*1.2,.77,.87,.76,.3,k);
+        b(white,x,2.22,15.4,1.84,.93,.14);
+        b(red,x,2.22,15.5,1.22,.27,.1);
+      }
+    }
+    for(const x of [-12,0,12]) {
+      b(wood,x,h+2.3,0,8,1.5,13);
+      for(let i=-2;i<=2;i++) for(const s of sides) ball(i%2?'#77bd44':'#aad64e',x+s*1.8,h+3.3,i*2.4,2.16,1.8,1.79);
+    }
+  } else if(shop || factory) {
+    const car=buildCar(shop?'hatch':'sedan',shop?'#ffc13b':'#39bec6');
+    car.scale.setScalar(.83); car.rotation.y=-Math.PI/2;
+    car.position.set(0,shop?3.13:1.06,9.6); g.add(car);
+    if(factory) {
+      platform(0,.6);
+      for(const x of [-15,-6]) {
+        b('#d7e7ec',x,23,-5,5,18,5);
+        for(const y of [26,31]) b('#fa6546',x,y,-5,5.3,2.5,5.3);
+        b(ink,x,32,-5,4,1,4);
+      }
+      for(let i=0;i<3;i++) b('#90ccf2',3+i*6,18.5,0,5,1.5,15,0,0,.28);
+      // Paired assembly arms with pincers reaching over the belt.
+      for(const s of sides) {
+        platform(s*12,.6);
+        b(ink,s*14,1.7,10,4,1.4,3.6);
+        b(gold,s*14,4.1,10,1.8,4,1.9,0,0,-s*.33);
+        b(gold,s*12,6.4,10,5.7,1.5,1.6,0,0,-s*.22);
+        for(const x of [14.6,9.3]) ball(ink,s*x,x>10?5.9:7,10,1.2,1.2,1.2);
+        for(const i of sides) b(steel,9.3*s+i*.71,5.53,10,.38,1.64,.6);
+      }
+    } else {
+      b(color,0,18,2,14,12,5);
+      for(const s of sides) {
+        const z=2+s*2.7;
+        b(white,0,18,z,1.85,9,.5,0,0,-.76);
+        for(const [x,y] of [[1,21.6],[3.65,19.2]]) b(white,x,y,z,1.45,3.9,.5,0,0,-.76);
+        b(white,-2.8,15.12,z,3,2.95,.5,0,0,-.76);
+        b('#2875b5',s*3.5,4.35,10,1.12,8.4,1.5);
+        b(gold,s*2.43,2.82,10,2.58,.58,7.6);
+        b(steel,s*3.5,5.7,10.8,.37,4.1,.25);
+        for(let i=0;i<3;i++) {
+          const wheel=new T.Mesh(tire,tread); wheel.rotation.x=Math.PI/2;
+          wheel.position.set(15*s,14.6+i*1.6,0); g.add(wheel);
+        }
+        b(red,s*12,1.98,10,7.6,3.3,3.4);
+        b(steel,s*12,3.68,10,8,.3,3.8);
+        for(let j=0;j<3;j++) b(ink,s*12,1.45+j*.85,11.78,6.6,.19,.16);
+        b('#607a8a',s*12,6,8.4,8,4.5,.5);
+        for(let i=-2;i<=2;i++) {
+          const x=s*12+i*1.36;
+          b(steel,x,6.2,8.9,.32,2.4,.36);
+          b(i%2?gold:red,x,5.3,9,.55,1,.42);
+          b(steel,x,7.2,8.9,.92,.5,.44);
+        }
+      }
+    }
+  } else {
+    const air=type==='airport', freight=type==='freight';
+    if(air) {
+      b(white,-10,19,-4,7,16,7);
+      b(ink,-10,26,-4,11,6,10);
+      b(glass,-10,27,-4,12,4.8,11);
+      for(const x of [-14,-10,-6]) b(ink,x,27,-4,.5,5,11.4);
+      b(ink,-10,30,-4,14,1,13);
+      b(red,-10,33,-4,1,6,1); ball(gold,-10,36,-4,1,1,1);
+      // A swept-wing display plane on a pedestal above the cargo sheds.
+      b(steel,7,15,0,2,4,2);
+      b(white,7,17,0,3,2.6,15); ball(white,7,17,7.2,1.54,1.32,2);
+      b(ink,7,17.75,6.65,3.1,.84,1.85);
+      b(red,7,18.8,-6.8,.8,4,3,-.39);
+      for(const s of sides) {
+        b(white,7+s*5,17,0,10,.67,3,0,s*.36);
+        b(red,7+s*3,17,-6,5,.7,1.9,0,s*.34);
+        b(ink,7+s*4,15.9,1,1.8,1.8,3.6);
+      }
+    }
+    for(const x of [-12,0,12]) {
+      if(freight) {
+        b('#9477d8',x,h+4,0,10,5,17);
+        for(let i=-4;i<=4;i++) b('#bfa8f0',x+i,h+6.58,0,.38,.27,17);
+        b(x===0?'#eda33e':'#37899c',x,3.6,8,8,6.5,6);
+        for(let k=-3;k<=3;k++) b(steel,x+k,3.6,11.2,.22,6.2,.34);
+        for(const y of [1,6.3]) b(ink,x,y,11.5,8,.42,.38);
+      } else {
+        if(!air) {
+          b('#ffb653',x,h+3.4,0,11,1.2,19,0,0,.28);
+          b('#a9ddeb',x+4.8,h+2.95,0,.7,2.8,18.8);
+          for(const z of [-8,0,8]) b(white,x+5.1,h+3,z,.6,3.3,.4);
+        }
+        platform(x,1);
+        if(air) {
+          // Aluminum airfreight pods with webbing, destination tags and a chamfered top.
+          b(steel,x,3.57,9,6,4.2,6);
+          b(white,x,6.34,9,4.2,1.5,6);
+          for(const s of sides) {
+            b(steel,x+s*2.36,6.18,9,1.2,1.7,5.99,0,0,s*.58);
+            b(ink,x+s*1.67,4.27,9,.32,5.69,6.16);
+            b(gold,x+s*3.6,1.9,9,.37,1.4,8.5);
+          }
+          b(color,x,4.24,12.1,2.8,1.84,.19);
+          b(white,x,4.24,12.23,1.92,.31,.13);
+        } else {
+          for(let k=0;k<2;k++) parcel(x-1.6+k*3.3,1.48,8+k*2.6);
+          if(x!==0) parcel(x-1.6,3.92,8,.81);
+        }
+      }
+    }
+    if(freight) {
+      // Forklift with a raised mast and twin forks.
+      b(gold,9,2,14,5,3.2,4.4);
+      for(const s of sides) {
+        b(ink,9+s*1.9,4.2,16.36,.53,7.6,.53);
+        b(steel,9+s*1.9,.63,16.5,.54,.4,3.6);
+        for(const z of [12.8,15.2]) ball(rubber,9+s*2.53,1.4,z,.7,1.27,1.27);
+      }
+      b(ink,9,2.4,16.4,4,.49,.36);
+      b(ink,9,5,12.5,4,.6,.6); b(gold,9,7,13.5,5,.5,4);
+      for(const s of sides) b(ink,9+s*1.9,5,12,.44,4,.44);
+    } else {
+      for(const x of [-17,16]) {
+        parcel(x,.24,13.6,1.18); parcel(x,3.12,13.6,.84);
+      }
+    }
+  }
+  finish();
+  sign(g,names[type],color,0,h,12.14,18,3.1);
+  sign(g,names[type],color,0,h,-12.14,18,3.1).rotation.y=Math.PI;
+  return g;
+}

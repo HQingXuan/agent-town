@@ -47,10 +47,11 @@ function body(shape,paint,model) {
   }
   function box(c,x,y,z,w,h,d) {
     const v=(sx,sy,sz)=>[x+sx*w/2,y+sy*h/2,z+sz*d/2];
+    // Double-sided paint hides reversed faces, but shadow normal bias still follows the winding.
     for(const s of [-1,1]) {
-      face(c,v(s,-1,-1),v(s,1,-1),v(s,1,1),v(s,-1,1));
-      face(c,v(-1,s,-1),v(1,s,-1),v(1,s,1),v(-1,s,1));
-      face(c,v(-1,-1,s),v(-1,1,s),v(1,1,s),v(1,-1,s));
+      face(c,v(s,-s,-1),v(s,s,-1),v(s,s,1),v(s,-s,1));
+      face(c,v(s,s,-1),v(-s,s,-1),v(-s,s,1),v(s,s,1));
+      face(c,v(s,-1,s),v(s,1,s),v(-s,1,s),v(-s,-1,s));
     }
   }
   function disk(color,x,y,z,r,depth,axis='z',segments=24) {
@@ -93,13 +94,14 @@ function body(shape,paint,model) {
       face(stripe,[a[0][0],y0,s*.2],[a[0][0],y0,s*.83],[b[0][0],y1,s*.83],[b[0][0],y1,s*.2]);
     }
   }
-  face(paint,...ring(sections[0])); face(paint,...ring(sections.at(-1)));
+  face(paint,...ring(sections[0])); face(paint,...ring(sections.at(-1)).reverse());
   box(black,0,lower-.02,0,L-.64,.23,W*.89);
   // Trapezoidal greenhouse, raked windshields and recessed individual side windows.
   const [back,roofBack,roofFront,wind]=cab, sill=H-.09, baseW=side*.86, roofW=side*(boxy?.795:sport?.65:.706);
   const at=(x,t,s)=>[x,sill+t*(top-sill),s*(baseW+t*(roofW-baseW))];
   for(const s of sides) {
-    face(paint,at(back,0,s),at(roofBack,1,s),at(roofFront,1,s),at(wind,0,s));
+    const sideFace=(color,...v)=>face(color,...(s>0?v.reverse():v));
+    sideFace(paint,at(back,0,s),at(roofBack,1,s),at(roofFront,1,s),at(wind,0,s));
     const bp=back+.17, fp=wind-.17;
     const cuts=shape==='bus'?9:shape==='limo'?4:shape==='suv'||shape==='van'?3:
       ['pickup','monster','semi','super'].includes(shape)?1:2;
@@ -112,10 +114,10 @@ function body(shape,paint,model) {
     }
     for(let i=0;i<cuts;i++) {
       const a=windowPoint(.08,i,.07), b=windowPoint(.89,i,.07), c=windowPoint(.89,i+1,-.07), d=windowPoint(.08,i+1,-.07);
-      face(glass,a,b,c,d);
+      sideFace(glass,a,b,c,d);
       const p=windowPoint(.62,i,.07), q=windowPoint(.88,i,.07), u=windowPoint(.88,i+1,-.07);
       for (const v of [p,q,u]) v[2]+=s*.012;
-      face(sky,p,q,u);
+      sideFace(sky,p,q,u);
     }
     const four=['sedan','suv','hatch','limo'].includes(shape);
     if(four) box(shadow,(back+wind)*.5,(H+lower)/2,s*(side*.99),.055,H-lower,.07);
@@ -129,23 +131,64 @@ function body(shape,paint,model) {
     box(sport?black:shadow,0,lower+.13,s*side,L*.48,.24,.16);
     if(four) box(silver,(back+wind)/2,H+.015,s*baseW,wind-back,.085,.1);
   }
+  const roofColor=shape==='super'?black:commercial||model==='bento-box'?white:paint;
   for(const [lo,hi] of [[back,roofBack],[wind,roofFront]]) {
     const pane=(t,s)=>at(lo+(hi-lo)*t,t,s*.96);
-    face(glass,pane(0,-1),pane(0,1),pane(1,1),pane(1,-1));
+    const paneFace=(color,...v)=>face(color,...(lo===wind?v.reverse():v));
+    paneFace(glass,pane(0,-1),pane(0,1),pane(1,1),pane(1,-1));
     const trim=lo===wind?1:-1;
     const a=pane(.64,-1), b=pane(.97,-1), c=pane(.97,1), d=pane(.87,1);
     for(const q of [a,b,c,d]) q[0]+=.018*trim;
-    face(sky,a,b,c,d);
+    paneFace(sky,a,b,c,d);
+    // Edge seals, twin wipers and a high brake lamp on the rear glass.
+    function strip(t,u,left,right,color) {
+      const v=[pane(t,left),pane(t,right),pane(u,right),pane(u,left)];
+      for(const p of v) p[0]+=.036*trim;
+      paneFace(color,...v);
+    }
+    strip(.04,.105,-1,1,black);
+    if(trim>0) for(const i of [-.81,.03]) strip(.15,.19,i,i+.72,black);
+    else {
+      strip(.81,.88,-.32,.32,red);
+      if(shape==='van') {
+        strip(.02,.97,-.034,.034,roofColor);
+        strip(.12,.17,-.29,-.06,black);
+      }
+    }
     for(const s of sides) face(paint,pane(0,s),at(lo,0,s),at(hi,1,s),pane(1,s));
   }
-  const roofColor=shape==='super'?black:commercial||model==='bento-box'?white:paint;
   box(roofColor,(roofFront+roofBack)/2,top,0,roofFront-roofBack+.22,.2,roofW*2+.13);
+  const roofX=(roofFront+roofBack)/2, span=roofFront-roofBack;
+  if(['sedan','hatch','coupe','limo','kei'].includes(shape)) {
+    box(black,roofX,top+.12,0,span*.61,.055,roofW*1.44);
+    box(glass,roofX,top+.158,0,span*.54,.03,roofW*1.29);
+    box(sky,roofX+span*.19,top+.18,0,span*.1,.025,roofW*1.26);
+    if(shape==='limo') box(silver,roofX,top+.2,0,.11,.06,roofW*1.43);
+  }
+  for(const s of sides) {
+    box(shadow,roofX,top+.102,s*roofW*.91,span,.036,.078);
+    if(shape==='van'||shape==='pickup'||shape==='semi')
+      box(roofColor,roofX,top+.14,s*roofW*.6,span*.84,.12,.14);
+    // The shut line follows the sloping hood on either side of the grille.
+    if(!commercial) for(let i=4;i<sections.length;i++) {
+      const start=sections[i-1], end=sections[i], a=Math.max(wind,start[0]);
+      if(end[0]<=a) continue;
+      const line=(x,offset)=>[x,start[1]+(end[1]-start[1])*(x-start[0])/(end[0]-start[0])+.022,s*side*.67+offset];
+      face(shadow,line(a,0),line(a,.052),line(end[0],.052),line(end[0],0));
+    }
+  }
   if(muscle) for(const s of sides) box(stripe,(roofFront+roofBack)/2,top+.113,s*.51,roofFront-roofBack+.2,.03,.6);
   if(shape==='pickup') {
     box(black,-3.72,H+.08,0,5.34,.15,W*.81);
     for(let i=-3;i<=3;i++) box('#3a4554',-3.72,H+.18,i*.52,5.05,.1,.19);
     for(const s of sides) box(paint,-3.68,H+.23,s*side*.87,5.5,.5,.38);
     box(paint,-front+.22,H+.18,0,.39,.59,W*.9);
+    box(black,-front-.056,H-.24,0,.12,.24,.82);
+    box(silver,-front-.13,H-.2,0,.07,.11,.59);
+    for(const s of sides) {
+      box(black,-3.68,H+.51,s*side*.87,5.5,.1,.39);
+      for(const x of [-5.6,-1.7]) box(silver,x,H+.58,s*side*.87,.31,.09,.22);
+    }
     if(miniTruck) for(const s of sides) box(black,-1.57,H+.94,s*1.79,.27,2,.3);
   }
   if(shape==='suv'||big||miniTruck) for(const s of sides) {
@@ -163,13 +206,23 @@ function body(shape,paint,model) {
   if (shape==='bus'||shape==='van') {
     for(const s of sides) {
       box(white,0,H-.36,s*(side-.03),L-.84,.38,.18);
-      if (shape==='bus') for(const x of [-2,8]) {
+      if (shape==='bus') for(const x of [-2,4.7]) {
         box(black,x,3.6,s*(side+.015),2.4,5.78,.15);
         for(const o of [-.55,.55]) box(sky,x+o,4.05,s*(side+.12),.94,4.56,.08);
       }
       if (pie) for(let i=0;i<9;i++) box(i%2?white:red,-5.14+i*.82,top-.04,s*roofW,.83,.57,.42);
     }
-    if (shape==='bus') for(const x of [-5,4]) box(silver,x,top+.32,0,5,.42,3);
+    if (shape==='bus') for(const x of [-5,4]) {
+      box(silver,x,top+.32,0,5,.42,3);
+      for(let i=-4;i<=4;i++) box(black,x+i*.44,top+.55,0,.22,.1,2.4);
+    }
+  }
+  if(shape==='semi') {
+    const door=-front+.1;
+    for(const s of sides) {
+      box(silver,door,H+1.15,s*.32,.14,5.2,.1);
+      box(black,door-.08,H+.27,s*.45,.09,.13,.46);
+    }
   }
   if(sport || shape==='hatch') {
     const y=shape==='hatch'?top+.08:H+(shape==='super'?.59:1);
@@ -215,9 +268,20 @@ function body(shape,paint,model) {
     }
     box('#761f32',-front-.035,H-.62,s*side*.59,.16,.62,side*.56);
     box(red,-front-.13,H-.58,s*side*.57,.08,.28,side*.48);
+    box(amber,-front-.18,H-.59,s*side*.77,.05,.22,.24);
+    box(white,-front-.18,H-.78,s*side*.49,.05,.11,side*.25);
+    if(!muscle && !big && shape!=='kei') {
+      box(silver,front+.16,fy-.28,s*side*.57,.08,.09,side*.38);
+      box(white,front+.202,fy+.29,s*side*.61,.035,.065,side*.38);
+    }
     disk(silver,-front-.01,lower+.03,s*side*.64,.18,.44,'x',12);
+    disk(black,-front-.24,lower+.03,s*side*.64,.12,.035,'x',12);
   }
-  for(const s of sides) box(shape==='kei'?amber:white,s*(front+.16),lower+.31,0,.08,.37,1.09);
+  for(const s of sides) {
+    box(black,s*(front+.143),lower+.31,0,.08,.47,1.22);
+    box(shape==='kei'?amber:white,s*(front+.19),lower+.31,0,.06,.37,1.09);
+    for(let k=0;k<4;k++) box(black,s*(front+.23),lower+.29,(k-1.5)*.19,.025,.16,.083);
+  }
   // Wrap the tires in curved fender lips and blend the crown into the hood.
   for (const x of wheels) for (const s of sides) {
     if (big || shape==='semi' && x<6) continue;
@@ -238,16 +302,27 @@ function body(shape,paint,model) {
   // Tire shoulders, inset alloys, five split spokes, hubs and brake discs.
   for(const x of wheels) for(const s of sides) {
     const edge=side+(big?.94:.13), depth=big?1.98:.88;
-    disk(black,x,r*1.06,s*(edge-depth*.56),r*1.06,depth*.89);
+    if(!big) disk(black,x,r*1.06,s*(edge-depth*.56),r*1.06,depth*.89);
     disk(tire,x,r,s*(edge-depth*.5),r,depth);
     const rr=r*(big?.48:sport?.765:.65);
     disk(rim,x,r,s*(edge+.014),rr,.056);
     disk('#394455',x,r,s*(edge+.056),rr*.87,.05);
-    for(let i=0;i<5;i++) {
-      const a=i*Math.PI*.4, pt=(a,k)=>[x+Math.cos(a)*rr*k,r+Math.sin(a)*rr*k,s*(edge+.096)];
+    const spokes=big?6:commercial?8:sport?7:5;
+    for(let i=0;i<spokes;i++) {
+      const a=i*2*Math.PI/spokes, pt=(a,k)=>[x+Math.cos(a)*rr*k,r+Math.sin(a)*rr*k,s*(edge+.096)];
       face(muscle?'#ebd19b':rim,pt(a-.38,.22),pt(a-.112,.96),pt(a+.15,.96),pt(a+.27,.22));
     }
-    disk(sport?red:silver,x,r,s*(edge+.11),rr*.25,.072,'z',12);
+    disk(sport?red:silver,x,r,s*(edge+.11),rr*.29,.072,'z',12);
+    for(let i=0;i<spokes;i++) {
+      const a=i*2*Math.PI/spokes, px=x+Math.cos(a)*rr*.18, py=r+Math.sin(a)*rr*.18;
+      const lug=(dx,dy)=>[px+dx*.03,py+dy*.03,s*(edge+.154)];
+      face(black,lug(-s,-1),lug(s,-1),lug(s,1),lug(-s,1));
+    }
+    if(big) for(let i=0;i<24;i++) {
+      const tread=(a,z)=>[x+Math.cos(a)*r*1.015,r+Math.sin(a)*r*1.015,s*(edge-z)];
+      const a=i*Math.PI/12;
+      face('#353c4c',tread(a,.04),tread(a+.12,.04),tread(a+.2,depth),tread(a+.08,depth));
+    }
   }
   const geometry = new T.BufferGeometry();
   geometry.setAttribute('position',new T.Float32BufferAttribute(points,3));

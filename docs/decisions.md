@@ -44,3 +44,4 @@ Alex found nothing to do after a few minutes of buying cars and setting routes, 
 
 ## 2026-12-24: scenery beyond the plots
 - **The coast, hills and rail line stay in place during expansion.** A preview or purchase swaps out the ordinary streets on that land. Cost: both versions of a visited neighborhood stay in memory. Distant scenery shares instanced primitives and skips the shadow pass.
+- **Business fronts face the avenue and share one model per trade.** Instanced walls, shelves and equipment keep draw calls low. Cost: repeated businesses have identical interiors, and the display cars on the lift and production line are fixed scenery.

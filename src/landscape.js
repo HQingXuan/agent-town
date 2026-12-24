@@ -179,14 +179,25 @@ export function landscape(scene) {
       for(const z of [113,131]) draw.box(stone,-396,.57,z,408,1.3,1.6);
       draw.box(road,-487,.21,0,15,.33,400);
     } else {
+      // A tree-lined seawall beside the old coastal road.
       draw.box(road,335,.19,-5,12,.2,180);
+      draw.box(stone,350,.8,-10,2,2,216);
+      draw.box(stone,271,.8,-117,159,2,2);
+      for(let i=0;i<10;i++) {
+        const z=-104+i*21;
+        draw.box('#785745',346,4,z,1,8,1);
+        draw.ball(leaves[i%5],346,9,z,5,7,5,0,i);
+        draw.ball('#a1aba2',352,0,z,3,2,6,0,i);
+      }
       draw.box('#ccc9b4',229,-1,170,74,2,78);
       draw.box(road,228,.1,161,72,.18,10);
+      draw.box(stone,265,.7,170,2,1.8,78);
+      for(let x=198;x<266;x+=9) draw.box(slate,x,.37,208,1.6,2,1.6);
       for(const a of [210,242]) for(const z of [143,187]) block(draw,a,z,22,17);
     }
     for(let i=0;i<(west?10:5);i++) {
       const a=(208+i*27)*(west?-1:1);
-      if(west && a<-470) continue;
+
       for(const z of west?[-141,-67,-34,39,66,145]:[-63,-34,37,66])
         block(draw,a,z,22,19,random()<.2);
     }
