@@ -5,11 +5,25 @@ import { rng } from './race.js';
 import { port, heights } from './regions.js';
 
 const cream='#fff3d9', ink='#30455d', tile='#485d71', red='#e04932', gold='#ffc449';
-const asphalt='#687481', wood='#995331', white='#fffdf2', steel='#939fa5';
+const asphalt='#687481', stone='#c9c8bd', wood='#995331', white='#fffdf2', steel='#939fa5';
 const pair=[-1,1];
 
-function street(scene,region) {
-  const {box:b,ball,finish,solid}=batch(scene), side=Math.sign(region.x);
+// Deck, railings and piers below and beside a road over water.
+export function bridgeDeck(b,x0,x1,z) {
+  const x=(x0+x1)/2, w=x1-x0;
+  b(stone,x,-.75,z,w,1.5,25);
+  for(const s of pair) {
+    b(white,x,2.2,z+s*12.6,w,.6,.6);
+    for(let i=x0+3;i<x1;i+=6) b(white,i,1,z+s*12.6,.6,2,.6);
+    b(steel,x,-1.2,z+s*12.6,w,2,1);
+  }
+  for(let i=x0+15;i<x1-6;i+=30) b(stone,i,-3,z,5,5,17);
+}
+
+// The street, lamps and parking of any district, plus drawing helpers for the rest of its scenery.
+export function street(scene,region) {
+  const {box:b,ball,finish,solid}=batch(scene), Z=region.z;
+  const [start,end]=region.street, side=Math.sign(end-start), length=Math.abs(end-start);
   const random=rng(71+side);
   function tree(x,z,y=0,k=1,autumn=false) {
     const colors=autumn ? (random()<.55?['#c84129','#fa6930','#ff994b']:['#e38b25','#ffc139','#ffe68c']) :
@@ -26,41 +40,42 @@ function street(scene,region) {
   }
   function road(x,z,d) {
     b(asphalt,x,.18,z,15,.43,d);
-    for(let j=z-d/2+5;j<z+d/2;j+=9) if(Math.abs(j)>15) b(cream,x,.43,j,.5,.06,4);
+    for(let j=z-d/2+5;j<z+d/2;j+=9) if(Math.abs(j-Z)>15) b(cream,x,.43,j,.5,.06,4);
     for(const s of pair) {
       b(cream,x+6.5*s,.44,z,.4,.06,d);
       for(let j=-3;j<=3;j++) {
-        b(cream,x+s*11,.52,j*2.3,4,.08,1.2);
-        b(cream,x+j*2,.54,s*13,1.15,.08,4);
+        b(cream,x+s*11,.52,Z+j*2.3,4,.08,1.2);
+        b(cream,x+j*2,.54,Z+s*13,1.15,.08,4);
       }
-      b(ink,x+s*10,6,s*11,.65,12,.65);
-      b(ink,x+s*6,11,s*11,8,.5,.5);
-      b(ink,x+s*3,10.6,s*11,5,2,1);
-      for(let i=-1;i<=1;i++) ball(i===-1?'#36edba':'#5e6e7d',x+s*3+i*1.4,10.6,s*11+.6,.58,.58,.27);
+      b(ink,x+s*10,6,Z+s*11,.65,12,.65);
+      b(ink,x+s*6,11,Z+s*11,8,.5,.5);
+      b(ink,x+s*3,10.6,Z+s*11,5,2,1);
+      for(let i=-1;i<=1;i++) ball(i===-1?'#36edba':'#5e6e7d',x+s*3+i*1.4,10.6,Z+s*11+.6,.58,.58,.27);
     }
   }
-  const end=side>0?468:580, mid=side*(192+end)/2, length=end-192;
-  b(asphalt,mid,.07,0,length,.1,19);
+  const mid=(start+end)/2;
+  b(asphalt,mid,.07,Z,length,.1,19);
   for(const s of pair) {
-    b(cream,mid,.18,s*8.65,length,.08,.32);
-    b('#dedbd0',mid,.19,s*11.8,length,.24,4.6);
-    b('#f5be58',mid,.36,s*12.5,length,.09,.63);
+    b(cream,mid,.18,Z+s*8.65,length,.08,.32);
+    b('#dedbd0',mid,.19,Z+s*11.8,length,.24,4.6);
+    b('#f5be58',mid,.36,Z+s*12.5,length,.09,.63);
   }
-  for(let x=194;x<end;x+=9) b('#f6bc51',x*side,.2,0,5,.08,.36);
-  for(let x=206;x<end;x+=36) {
-    const z=(x%72<36?1:-1)*10.8;
-    b(tile,x*side,5,z,.48,10,.48);
-    b(tile,x*side,10,z*.79,.58,.59,5.1);
-    b(white,x*side,9.5,z*.6,1,.6,2.7);
+  for(let i=2;i<length;i+=9) b('#f6bc51',start+i*side,.2,Z,5,.08,.36);
+  for(let i=14;i<length;i+=36) {
+    const x=start+i*side, z=(i%72<36?-1:1)*10.8;
+    if(region.plots.some(p=>p.side*z>0 && Math.abs(p.x-x)<14)) continue; // clear of the driveways
+    b(tile,x,5,Z+z,.48,10,.48);
+    b(tile,x,10,Z+z*.79,.58,.59,5.1);
+    b(white,x,9.5,Z+z*.6,1,.6,2.7);
   }
-  // Six additional parking bays on the near side of the avenue.
+  // Six additional parking bays on the near side of the street.
   const p=region.parking;
-  b('#838d97',p,.27,31,50,.4,34);
-  for(let i=-3;i<=3;i++) b(cream,p+i*8,.52,38,.34,.07,13);
-  for(let i=0;i<6;i++) b(gold,p+(i-2.5)*8,.72,44,4,.55,.8);
-  b(ink,p-23,5,23,.69,10,.69);
-  b('#2873a5',p-23,9,23,5,5,.7);
-  sign(scene,'P','#2873a5',p-23,9,23.4,6,4.9);
+  b('#838d97',p,.27,Z+31,50,.4,34);
+  for(let i=-3;i<=3;i++) b(cream,p+i*8,.52,Z+38,.34,.07,13);
+  for(let i=0;i<6;i++) b(gold,p+(i-2.5)*8,.72,Z+44,4,.55,.8);
+  b(ink,p-23,5,Z+23,.69,10,.69);
+  b('#2873a5',p-23,9,Z+23,5,5,.7);
+  sign(scene,'P','#2873a5',p-23,9,Z+23.4,6,4.9);
   return {b,ball,tree,beam,road,finish,solid,random};
 }
 
@@ -327,8 +342,8 @@ export function harbor(scene) {
   // The end of the avenue turns onto a narrow breakwater with a striped beacon.
   quay(475,-42,18,113);
   b(asphalt,459,.23,-22,14,.18,60);
-  for(let i=0;i<9;i++) b(i%2?gold:ink,466,1.2,-9+2*i,1.2,2.3,2);
-  for(let i=0;i<40;i++) ball(i%2?'#899698':'#a6aaa5',486+random()*4,0,9-i*2.8,3,2+random()*2,3,random(),random());
+  // The first rocks are left out where the island bridge can leave the avenue.
+  for(let i=9;i<40;i++) ball(i%2?'#899698':'#a6aaa5',486+random()*4,0,9-i*2.8,3,2+random()*2,3,random(),random());
   function tower(y,top,base,h,c) {
     const m=new T.Mesh(new T.CylinderGeometry(top,base,h,12),new T.MeshStandardMaterial({color:c,flatShading:true}));
     m.position.set(474,y,-40); m.castShadow=m.receiveShadow=true; scene.add(m);
@@ -366,4 +381,19 @@ export function harbor(scene) {
   boat(ferry,0,0,1.48,'#146899'); ferry.position.set(366,0,145);
   finish();
   return ferry;
+}
+
+// The sea bridge continues the avenue. landscape.js closes the gap when the port is not owned.
+export function seaBridge(scene,from,to,deckFrom=from,deckTo=to) {
+  const {box:b,finish}=batch(scene), x=(from+to)/2, w=to-from;
+  b(asphalt,x,.07,0,w,.1,19);
+  for(const s of pair) b(cream,x,.18,s*8.65,w,.08,.32);
+  for(let i=from+2;i<to;i+=9) b('#f6bc51',i,.2,0,5,.08,.36);
+  bridgeDeck(b,deckFrom,deckTo,0);
+  finish();
+}
+export function roadEnd(scene) {
+  const {box:b,finish}=batch(scene);
+  for(let i=0;i<9;i++) b(i%2?gold:ink,466,1.2,-9+2*i,1.2,2.3,2);
+  finish();
 }

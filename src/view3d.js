@@ -6,14 +6,21 @@ const at = (o, x, y, z) => { o.position.set(x, y, z); return o; };
 
 import { buildCar, SPEC } from './vehicles.js';
 import { building, place } from './businesses.js';
-import { batch, district, emptyPlot, sign, solidsIn } from './district.js';
+import { batch, district, emptyPlot, rideRails, sign, solidsIn } from './district.js';
 import { CARS } from './data/cars.js';
 import { BUILDINGS } from './data/economy.js';
 import { position, PARKED_LENGTH } from './map.js';
-import { center, heights, port, plotAt, ownedRegions, orbitCamera, FOV } from './regions.js';
+import { center, plotAt, ownedRegions, regionAt, orbitCamera, FOV } from './regions.js';
 import { landscape } from './landscape.js';
 import { harbor, hillside } from './neighborhoods.js';
+import { onsenVillage } from './onsen.js';
+import { riceValley } from './valley.js';
+import { beachIsland } from './island.js';
+import { neonBay } from './bay.js';
 import { rng } from './race.js';
+
+// Each draws one district into its own group, the first time that district is shown.
+const scenery = { heights:hillside, port:harbor, onsen:onsenVillage, valley:riceValley, island:beachIsland, bay:neonBay };
 
 const materials = new Map();
 function block(group, color, x, y, z, w, h, d) {
@@ -52,8 +59,8 @@ export function create3D(canvas) {
   function prepare(region) {
     if (areas.has(region)) return;
     const group = new THREE.Group(); scene.add(group);
-    if (region === heights) hillside(group);
-    if (region === port) ferry = harbor(group);
+    // Only the port returns something that moves.
+    ferry = scenery[region.id]?.(group) ?? ferry;
     region.plots.forEach((p,i)=>pads.set(p,emptyPlot(group,p,i)));
     areas.set(region,group);
   }
@@ -64,6 +71,7 @@ export function create3D(canvas) {
     if (reducedMotion) return;
     train.position.x += dt * 26;
     if (train.position.x > 776) train.position.x -= 1506;
+    rideRails(train);
     if (ferry) {
       ferry.position.x += dt*8;
       if (ferry.position.x>610) ferry.position.x-=300;
@@ -88,12 +96,12 @@ export function create3D(canvas) {
       if (old?.name === lot?.type) return;
       if (old) { scene.remove(old); sites.delete(i); }
       if (!lot) return;
-      const {x,z} = address, sign = Math.sign(z);
+      const {x,z,side:sign} = address;
       const g = new THREE.Group(); g.name = lot.type; sites.set(i, g); scene.add(at(g,x,0,z));
       const {box:slab,finish}=batch(g);
       slab('#c6c9ba', 0, .16, 0, 49, .48, 43);
       slab('#78859a', 0, .3, -sign*20, 48, .37, 15);
-      const drive = Math.abs(z)-24;
+      const drive = Math.abs(z-regionAt(town,i).z)-24;
       slab('#78859a', 0, .28, -sign*(18+drive/2), 13, .5, drive);
       // The factory's two rows of parked cars need deeper bays.
       const factory = lot.type === 'factory';
@@ -101,7 +109,7 @@ export function create3D(canvas) {
       for(let i=-3;i<=3;i++) {
         slab(white,8*i,.55,-sign*(factory?16.5:17), .24,.06,factory?20:8.7);
       }
-      place(g, models.get(lot.type), z);
+      place(g, models.get(lot.type), sign);
       for (const side of [-1,1]) slab('#49a463', side*23, 1.4, sign*8, 2, 2.8, 24);
       finish();
     });

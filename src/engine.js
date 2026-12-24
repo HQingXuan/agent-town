@@ -4,7 +4,7 @@ import { BUILDINGS, PAINTS, PARTS, payload, repairCost, routeTerms, sellPrice, u
 import { DIVISIONS, ORDERS, PERKS, RESTORE, SETUPS, SPONSORS, TECH } from './data/goals.js';
 import { race, stats } from './race.js';
 import { closeOrder, deliver, discount, findWreck, fresh, knows, passTime, perk, release, rivalAt, roll, scoreRound, sponsor } from './progress.js';
-import { center, factorySpaces, districtSpaces, regionById } from './regions.js';
+import { center, factorySpaces, districtSpaces, regionAt, regionById } from './regions.js';
 
 export const LOTS = center.plots.length, FLEET_LIMIT = factorySpaces;
 export const fleetLimit = town => FLEET_LIMIT + districtSpaces * (town.districts.length - 1);
@@ -24,7 +24,7 @@ export const expandCost = lot => Math.round(BUILDINGS[lot.type].cost * lot.level
 export function contract(town, car) {
   const lot = town.lots[car.route];
   const remote = car.route >= LOTS, load = payload(car.model);
-  const base = routeTerms(BUILDINGS[lot.type], remote, lot.level);
+  const base = routeTerms(BUILDINGS[lot.type], regionAt(town, car.route), lot.level);
   const pay = Math.round(base.pay * load * (1 + (remote ? .2 * perk(town, 'remote') : .15 * perk(town, 'local'))));
   const speed = Math.min(1.6, .8 + stats(car).power / 400) *
     (1 + .1 * perk(town, 'sprint') + .1 * knows(town, 'routing') + (load >= 1.5 ? .25 * perk(town, 'haulers') : 0));

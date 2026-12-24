@@ -20,14 +20,18 @@ Each delivery business costs 100% of its list price more for every one you alrea
 
 ## Expand your town
 
-Choose **Expand town** at the top right of the map to preview two neighborhoods. Once you have a factory and enough cash, buy either one first. You can keep the original eight plots as long as you like.
+Choose **Expand town** at the top right of the map to preview six districts. Once you have a factory and enough cash, buy them in any order. You can keep the original eight plots as long as you like.
 
-| District | Price | Plots added | Fleet spaces added |
+| District | Price | Trip time | Trip pay |
 | --- | ---: | ---: | ---: |
-| Momiji Heights (紅葉台), west of Sakuragawa | $1,200 | 6 | 6 |
-| Aoba Port (青葉港), east on the bay | $1,800 | 6 | 6 |
+| Momiji Heights (紅葉台), west of Sakuragawa | $1,200 | 1.5× | 1.65× |
+| Aoba Port (青葉港), east on the bay | $1,800 | 1.5× | 1.65× |
+| Inaho Valley (稲穂谷), south among the fields | $25,000 | 2× | 2.35× |
+| Akari Bay (灯湾), northeast on reclaimed land | $50,000 | 2.25× | 2.75× |
+| Yukimori Onsen (雪森温泉), north in the hills | $90,000 | 2.5× | 3.2× |
+| Nagisa Island (渚島), far east over a sea bridge | $160,000 | 3.25× | 4.4× |
 
-With both districts you can develop 20 plots and own 24 cars. Plot numbers follow purchase order. Existing buildings and assignments keep their numbers. The original factory serves every district. Deliveries to the new neighborhoods take 50% longer and pay 65% more per trip before rounding.
+Each district adds 6 plots and 6 fleet spaces. With all six you can develop 44 plots and own 48 cars. Plot numbers follow purchase order. Existing buildings and assignments keep their numbers. The original factory serves every district. Trip time and pay are compared with a delivery inside Sakuragawa, before rounding.
 
 Move the camera freely over the town:
 
@@ -38,7 +42,7 @@ Move the camera freely over the town:
 
 The camera rises over buildings instead of passing into them, then returns to the angle you chose.
 
-The overview button (⛶) resets the angle and zoom on the current district, and the district names at the bottom left jump there. Zoom out to follow the commuter line from the wooded hills across the bay, past the surrounding neighborhoods and rice fields. At a distance, plot labels become dots.
+The overview button (⛶) resets the angle and zoom on the current district, and the district names at the bottom left jump there (on a phone, swipe the row sideways). Zoom out to follow the commuter line from the wooded hills across the bay, past the surrounding neighborhoods and rice fields. At a distance, plot labels become dots.
 
 Zoom in from the avenue to see what each business does, from produce displays at the market to a car on the maintenance lift. The display cars in the bays are scenery. Your fleet parks outside.
 
@@ -50,7 +54,7 @@ The game reserves enough money to get your first route running. Income is estima
 
 - `demo/car-town.html` and `demo/town.css` define the game interface.
 - `src/engine.js` handles purchases, construction, assignments, payments and race entry. `src/progress.js` runs orders, weekly boosts, barn finds and the season. `src/data/` defines models, costs, orders, boosts, research and leagues.
-- `src/map.js` maps saved route progress to road positions. `src/view3d.js` renders the town and intertown strip with vendored Three.js. `src/regions.js` defines the district layout, save compatibility and camera rules. `src/district.js`, `src/neighborhoods.js` and `src/landscape.js` draw the streets, rail line, hillside and harbor. `src/businesses.js` builds the six businesses. `src/vehicles.js` builds the 13 body styles shared by the showroom, streets and races. `src/fallback.js` and `src/sprites.js` support browsers without WebGL.
+- `src/map.js` maps saved route progress to road positions. `src/view3d.js` renders the town and intertown strip with vendored Three.js. `src/regions.js` defines the district layout, the roads between districts, trip terms, save compatibility and camera rules. `src/district.js`, `src/neighborhoods.js` and `src/landscape.js` draw the streets, rail line, hillside and harbor. `src/onsen.js`, `src/valley.js`, `src/island.js` and `src/bay.js` each draw one outer district the first time it is shown. `src/businesses.js` builds the six businesses. `src/vehicles.js` builds the 13 body styles shared by the showroom, streets and races. `src/fallback.js` and `src/sprites.js` support browsers without WebGL.
 - `src/render.js` handles controls, saves and the simulation clock. `src/race.js` simulates the 400 m race. `src/race-view.js` replays it.
 - The earlier design notes and story bible in `docs/` describe previous versions. The player-owned game uses no resident scripts, daily events or Director.
 

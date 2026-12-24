@@ -1,9 +1,26 @@
 import { position, PARKED_LENGTH } from './map.js';
-import { plotAt, heights, port, townCamera } from './regions.js';
+import { plotAt, heights, port, regionAt, regions, townCamera } from './regions.js';
 import { BUILDINGS } from './data/economy.js';
 import { CARS } from './data/cars.js';
 import { carTop, carSide, SHAPE } from './sprites.js';
 
+// The outer districts are plain: ground, road and parking, straight from the region data.
+const grounds={ onsen:'#e9eff2', valley:'#a9c26a', island:'#efd9a0', bay:'#c9ccd0' };
+function outskirts(g) {
+  const tile=(color,x0,z0,x1,z1)=>{g.fillStyle=color;g.fillRect(Math.min(x0,x1),Math.min(z0,z1),Math.abs(x1-x0),Math.abs(z1-z0));};
+  tile('#8da970',-1000,-1000,186,1000); tile('#55bbcb',186,-1000,1400,1000);
+  for(const r of regions) if(grounds[r.id]) {
+    const xs=r.plots.map(p=>p.x);
+    tile(grounds[r.id],Math.min(...xs)-34,r.z-80,Math.max(...xs)+34,r.z+80);
+    const corners=r.via;
+    corners.slice(1).forEach(([x,z],i)=>tile('#687685',corners[i][0]-8,corners[i][1],x+8,z));
+    tile('#687685',corners[0][0]>192?466:corners[0][0],corners[0][1]-9,corners[0][0]+8,corners[0][1]+9);
+    tile('#687685',r.street[0],r.z-9,r.street[1],r.z+9);
+    for(let x=r.street[0]+2;x<r.street[1];x+=9) tile('#f8c559',x,r.z,x+5,r.z+.5);
+    tile('#85909b',r.parking-25,r.z+14,r.parking+25,r.z+48);
+    for(let j=-3;j<=3;j++) tile('#fff4db',r.parking+j*8,r.z+31,r.parking+j*8+.5,r.z+45);
+  }
+}
 // Pixel street plan for browsers without WebGL. Keep the same addresses and route coordinates.
 function streets() {
   const layer = document.createElement('canvas');
@@ -102,6 +119,7 @@ function streets() {
   for(const [x,z] of [[304,65],[309,80],[446,35]]) {
     tile(navy,x,z,28,10); tile(paper,x+1,z,26,8);tile('#da5236',x+5,z+1,12,5);
   }
+  tile(road,466,-9,34,18); // toward the island bridge
   tile('#948c83',-500,97,1000,14);
   for(let x=-500;x<500;x+=3) tile('#625451',x,98,1,12);
   for(const y of [100,107]) tile('#c9d1d7',-500,y,1000,.8);
@@ -122,7 +140,8 @@ export function create2D(canvas) {
   function preview(town,region) {
     const c=document.createElement('canvas'); c.width=656; c.height=444;
     const g=c.getContext('2d');
-    g.scale(2,2); g.translate(164-region.x,111);
+    g.scale(2,2); g.translate(164-region.x,111-region.z);
+    outskirts(g);
     g.drawImage(background,-500,-111,1000,222);
     for (const {x,z} of region.plots) {
       g.fillStyle='#e8d5b5'; g.fillRect(x-24,z-21,48,42);
@@ -132,15 +151,16 @@ export function create2D(canvas) {
   }
   function draw(town) {
     ctx.setTransform(4*zoom,0,0,4*zoom,656-4*cx*zoom,444-4*cz*zoom);
+    outskirts(ctx);
     ctx.drawImage(background,-500,-111,1000,222);
     town.lots.forEach((lot,i) => {
-      const {x,z}=plotAt(town,i);
+      const {x,z,side}=plotAt(town,i), street=regionAt(town,i).z;
       ctx.fillStyle = lot ? '#bbc5cf' : '#e8d5b5'; ctx.fillRect(x-24,z-21,48,42);
       if (!lot) {
         ctx.strokeStyle = '#fff7e7'; ctx.strokeRect(x-23,z-20,46,40); return;
       }
-      ctx.fillStyle = '#64748a'; ctx.fillRect(x-6,Math.min(z,Math.sign(z)*8),12,Math.abs(z)-8);
-      const y=z+Math.sign(z)*8;
+      ctx.fillStyle = '#64748a'; ctx.fillRect(x-6,Math.min(z,street+side*8),12,Math.abs(z-street)-8);
+      const y=z+side*8;
       ctx.fillStyle = '#fff3db'; ctx.fillRect(x-21,y-11,42,23);
       ctx.fillStyle = '#354a65'; for(const j of [-1,0,1]) ctx.fillRect(x+j*12-5,y+4,10,8);
       ctx.fillStyle = BUILDINGS[lot.type].color; ctx.fillRect(x-22,y-12,44,16);

@@ -129,7 +129,7 @@ dialog.inspection{width:min(630px,94vw)}
 #map.zoomed #mapLabel{display:none}
 
 #land{position:absolute;right:15px;top:15px;box-shadow:inset 0 -2px #d6982e,0 3px 8px #18385033}
-#districts{display:flex;position:absolute;left:12px;bottom:12px;border-radius:13px;padding:4px;background:#152d46ec;box-shadow:0 3px 10px #122c4833}
+#districts{display:flex;flex-wrap:wrap;position:absolute;left:12px;bottom:12px;max-width:calc(100% - 145px);border-radius:13px;padding:4px;background:#152d46ec;box-shadow:0 3px 10px #122c4833}
 #districts:empty{display:none}
 #districts button{padding:8px 10px;background:transparent;color:white;font-size:13px}
 #districts .here{background:#fff5d8;color:#2b3646}
@@ -137,21 +137,23 @@ dialog.inspection{width:min(630px,94vw)}
 #map.expanded.zoomed{touch-action:none}
 #map.expanded:active{cursor:grabbing}
 #map.expanded #toast{bottom:63px}
-dialog.landMenu{width:min(730px,95vw)}
 .landCards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:16px 0}
+dialog.landMenu{width:min(1000px,95vw)}
+.landMenu .landCards{grid-template-columns:repeat(auto-fit,minmax(min(270px,100%),1fr))}
 .landCards .card{display:flex;flex-direction:column}
-.landCards .green{font-weight:750;margin:9px 0 12px}
+.landCards .green{font-weight:750;margin:6px 0 10px}
 .landCards h3{font-size:18px}
 .landCards h3 span{color:var(--muted);font-size:13px}
-.landCards .landscape{display:block;width:100%;aspect-ratio:328/222;border-radius:10px;margin-bottom:12px}
+.landCards .landscape{display:block;width:100%;aspect-ratio:2;object-fit:cover;border-radius:10px;margin-bottom:10px}
 .landCards button{margin-top:auto!important}
+@media(max-width:1250px){#map.expanded #toast{bottom:90px}}
 @media(max-width:1050px){
  #districts button{padding:8px 6px;font-size:11px}
 }
 @media(max-width:810px){
  #land{right:7px;top:7px;font-size:11px;padding:6px 9px}
- #districts{left:5px;bottom:5px;padding:2px;max-width:calc(100% - 100px)}
- #districts button{flex:1;white-space:nowrap;font-size:clamp(9px,2.5vw,12px);padding:6px 4px}
+ #districts{left:5px;bottom:5px;padding:2px;max-width:calc(100% - 100px);flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;touch-action:pan-x}
+ #districts button{flex:1 0 auto;white-space:nowrap;font-size:clamp(10px,2.8vw,12px);padding:7px 7px}
  #map.expanded #toast{bottom:38px}
 }
 @media(max-width:550px){

@@ -27,10 +27,10 @@ export const payload = model => {
   if (['suv', 'monster'].includes(shape)) return 1.25;
   return 1;
 };
-// Longer trips across town pay a modest premium per minute.
-export function routeTerms(site, remote, level=1) {
+// Longer trips to other districts pay a premium per minute, set by each region.
+export function routeTerms(site, region, level=1) {
   return {
-    pay: (remote ? 1.65 : 1) * site.pay * (1 + .25 * (level - 1)),
-    seconds: (remote ? 1.5 : 1) * site.seconds,
+    pay: region.pay * site.pay * (1 + .25 * (level - 1)),
+    seconds: region.time * site.seconds,
   };
 }

@@ -18,25 +18,39 @@ function route(a,b) {
     if (prev) length += Math.hypot(x-prev.x,z-prev.z);
     points.push({x,z,length});
   }
-  const sa = Math.sign(a.z), sb = Math.sign(b.z), dx = Math.sign(b.x-a.x);
+  const from = regionById(a.region), to = regionById(b.region), sa = a.side, sb = b.side, radius = 6;
+  // Corners of the road from street to street. Only trips between the factory and a district have any.
+  const corners = [...from.via.toReversed(), ...to.via].map(([x,z]) => ({x,z}));
+  const line = [{x:a.x,z:from.z}, ...corners, {x:b.x,z:to.z}];
+  const heading = (p,q) => ({ x:Math.sign(q.x-p.x), z:Math.sign(q.z-p.z) });
   for (let i=0;i<=10;i++) {
     const angle = i*Math.PI/20;
-    point(a.x-sa*3*Math.sin(angle),sa*(Math.abs(a.z)-17+3*Math.cos(angle)));
+    point(a.x-sa*3*Math.sin(angle),from.z+sa*(Math.abs(a.z-from.z)-17+3*Math.cos(angle)));
   }
+  const dx = heading(...line).x, dx2 = heading(...line.slice(-2)).x;
   if (dx) {
-    const lane=-dx*4, x0=a.x-sa*3, x1=b.x+sb*3, radius=6;
+    const x0=a.x-sa*3, x1=b.x+sb*3;
     for(let i=0;i<=12;i++) {
       const angle=i*Math.PI/24;
-      point(x0+dx*radius*(1-Math.cos(angle)),lane+sa*radius*(1-Math.sin(angle)));
+      point(x0+dx*radius*(1-Math.cos(angle)),from.z-dx*4+sa*radius*(1-Math.sin(angle)));
     }
+    corners.forEach((c,i) => {
+      // The two left lanes meet 4 to the left of both directions of travel.
+      const p=heading(line[i],c), q=heading(c,line[i+2]);
+      const x=c.x+4*(p.z+q.z), z=c.z-4*(p.x+q.x);
+      for(let j=0;j<=12;j++) {
+        const angle=j*Math.PI/24, back=radius*(1-Math.sin(angle)), on=radius*(1-Math.cos(angle));
+        point(x-p.x*back+q.x*on,z-p.z*back+q.z*on);
+      }
+    });
     for(let i=0;i<=12;i++) {
       const angle=i*Math.PI/24;
-      point(x1-dx*radius*(1-Math.sin(angle)),lane+sb*radius*(1-Math.cos(angle)));
+      point(x1-dx2*radius*(1-Math.sin(angle)),to.z-dx2*4+sb*radius*(1-Math.cos(angle)));
     }
   }
   for(let i=0;i<=10;i++) {
     const angle=i*Math.PI/20;
-    point(b.x+sb*3*Math.cos(angle),sb*(Math.abs(b.z)-17+3*Math.sin(angle)));
+    point(b.x+sb*3*Math.cos(angle),to.z+sb*(Math.abs(b.z-to.z)-17+3*Math.sin(angle)));
   }
   const path = {points,length};
   paths.set(key,path);
@@ -45,11 +59,11 @@ function route(a,b) {
 
 export function position(town, car, index) {
   const home = plots[factoryIndex(town)];
-  const sign = Math.sign(home.z);
+  const sign = home.side;
   if (car.route == null) {
     if (index >= factorySpaces) {
       const district = regionById(town.districts[1+Math.floor((index-factorySpaces)/districtSpaces)]);
-      return { x:district.parking + (index%6-2.5)*8, z:38, dir:'N', parked:true };
+      return { x:district.parking + (index%6-2.5)*8, z:district.z+38, dir:'N', parked:true };
     }
     return { x: home.x + (index % 6 - 2.5) * 8, z: sign * (16.5 + Math.floor(index / 6) * 10), dir: sign > 0 ? 'N' : 'S', parked: true };
   }

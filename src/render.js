@@ -4,7 +4,7 @@ import { DIVISIONS, ORDERS, PERKS, RESTORE, ROUNDS, SETUPS, SPONSORS, TEAMS, TEC
 import { discount, knows, perk, rivalAt, standings } from './progress.js';
 import { CARS } from './data/cars.js';
 import { stats } from './race.js';
-import { center, regions, districtSpaces, ownedRegions, regionById, loadTown, plotAt } from './regions.js';
+import { center, regions, districtSpaces, ownedRegions, regionAt, regionById, loadTown, plotAt } from './regions.js';
 import { LABELS } from './vehicles.js';
 import { loadArt, carSide } from './sprites.js';
 import { showRace } from './race-view.js';
@@ -68,7 +68,7 @@ const image = (type,color) => `<div class="art" style="background:${color ? '#ea
 const carArt = c => image(c.model,c.paint);
 const modelName = c => CARS[c.model].name;
 const name = c => `${modelName(c)} #${c.id}`;
-const districtAt = i => regionById(plotAt(town,i).region);
+const districtAt = i => regionAt(town,i);
 const siteName = i => BUILDINGS[town.lots[i].type].name + ' · ' + (i+1) +
   (town.districts.length>1 ? ' · '+districtAt(i).name : '');
 const routes = () => town.lots.flatMap((l,i) => l && BUILDINGS[l.type].pay ? [i] : []);
@@ -159,12 +159,17 @@ function mapButtons() {
   $('land').hidden=owned.length===regions.length;
   const districts=owned.length===1?'':owned.map(r=>
     button(r.name,'visit',r.id,r===area?'here':'')).join('');
-  if ($('districts').dataset.html!==districts) $('districts').innerHTML=$('districts').dataset.html=districts;
+  if ($('districts').dataset.html!==districts) {
+    $('districts').innerHTML=$('districts').dataset.html=districts;
+    // On a phone the row scrolls sideways; keep the current district in view.
+    const here=$('districts').querySelector('.here');
+    if (here) $('districts').scrollLeft=here.offsetLeft-($('districts').clientWidth-here.offsetWidth)/2;
+  }
   // Buttons are updated in place so a camera move never drops keyboard focus or an active touch.
   const plots=$('plots');
   while (plots.children.length>town.lots.length) plots.lastChild.remove();
   town.lots.forEach((lot,i) => {
-    const {x,z}=plotAt(town,i);
+    const {x,z,side}=plotAt(town,i);
     const b=plots.children[i] || plots.appendChild(document.createElement('button'));
     const label = lot ? BUILDINGS[lot.type].name : 'Empty plot';
     const due = town.orders.some(o => o.plot === i);
@@ -175,7 +180,7 @@ function mapButtons() {
       b.dataset.cmd='plot'; b.dataset.value=i;
       b.innerHTML=`<span>${lot?label:'+'}</span>`;
     }
-    b.style.zIndex=Math.max(0,Math.round(place(b,x,z+(lot?Math.sign(z)*8:0),lot ? 16 : 0)*10)); // nearer on top
+    b.style.zIndex=Math.max(0,Math.round(place(b,x,z+(lot?side*8:0),lot ? 16 : 0)*10)); // nearer on top
   });
   for (const el of $('map').querySelectorAll('.float')) place(el,...el.spot);
 }
@@ -198,21 +203,21 @@ function camera(scale,dx,dy,focus) {
   mapButtons(); view.draw(town);
 }
 function landMenu() {
-  const options=regions.filter(r=>r!==center);
+  const options=regions.filter(r=>r!==center).sort((a,b)=>a.cost-b.cost);
   const cards=options.map(r=>{
     const owned=town.districts.includes(r.id);
     return `<section class="card"><img class="landscape" alt="${r.name} from above" src="${view.preview(town,r)}">
       <h3>${r.name} <span lang="ja">${r.kanji}</span></h3><p>${r.description}</p>
+      <p>Trips take ${r.time}× as long and pay ${r.pay}×.</p>
       <p class="green">${r.plots.length} plots · ${districtSpaces} fleet spaces</p>
-      ${owned?button('Visit district','visit',r.id,'wide'):button('Buy land · '+money(r.cost),'purchaseLand',r.id,'primary wide')}
-      <p id="reason-${r.id}"></p></section>`;
+      <p id="reason-${r.id}"></p>
+      ${owned?button('Visit district','visit',r.id,'wide'):button('Buy land · '+money(r.cost),'purchaseLand',r.id,'primary wide')}</section>`;
   }).join('');
-  popup('Expand town',`<p id="balance"></p><div class="landCards">${cards}</div>
-    <p>Cars on routes outside Sakuragawa take 50% longer and earn 65% more per trip.</p>`,'landMenu');
+  popup('Expand town',`<p id="balance"></p><div class="landCards">${cards}</div>`,'landMenu');
   updateLand();
 }
 function updateLand() {
-  $('balance').textContent='Cash '+money(town.cash) + (town.districts.length===1?' · Buy either district first.':'') + ' Your existing plots stay in place.';
+  $('balance').textContent='Cash '+money(town.cash) + ' · Buy districts in any order. Your existing plots stay in place.';
   for(const b of modal.querySelectorAll('[data-cmd="purchaseLand"]')) {
     const id=b.dataset.value,reason=landError(town,id);
     b.disabled=!!reason;
@@ -224,7 +229,7 @@ function buildPanel() {
   return `<h2>Construction</h2><p>${selectedPlot != null ? 'Choose a building for plot '+(selectedPlot+1)+'.' : 'Select a building, then choose an empty plot.'}</p><div class="stack">` +
     Object.entries(BUILDINGS).map(([type,b]) => {
       const reason = buildError(town,type), built = !b.pay && has(town,type);
-      const base=b.pay && routeTerms(b,district!==center);
+      const base=b.pay && routeTerms(b,district);
       return `<button data-cmd="choose" data-value="${type}" class="entry ${placing===type?'selected':''}" title="${reason || b.name}" ${reason?'disabled':''}>
         ${image(type)}<div class="copy"><h3>${b.name}</h3><p>${b.info || money(Math.round(base.pay))+' / trip · '+base.seconds+'s base'}</p></div><span class="price">${built?'Built':money(buildCost(town,type))}</span></button>`;
     }).join('') + '</div>' + (reserve(town) ? `<div class="notice">Keep ${money(reserve(town))} for ${!town.cars.length && !routes().length ? 'a starter car and a depot' : town.cars.length ? 'your first depot' : 'your first car'}.</div>` : '');
@@ -363,7 +368,7 @@ function siteMenu(i) {
   if (l.type === 'factory') return buyMenu();
   let body = '';
   if (b.pay) {
-    body = `<p>Level ${l.level} · ${staff.length}/${capacity(town,i)} cars · ${money(Math.round(routeTerms(b,districtAt(i)!==center,l.level).pay))} base pay</p>`;
+    body = `<p>Level ${l.level} · ${staff.length}/${capacity(town,i)} cars · ${money(Math.round(routeTerms(b,districtAt(i),l.level).pay))} base pay</p>`;
     if (l.level < 3) body += `<div class="line"><div><b>Expand site</b><p>+1 car and +25% base pay</p></div>${button(money(expandCost(l)),'expand',i,'primary',town.cash < expandCost(l)+reserve(town))}</div>`;
   }
   body += '<div class="stack">'+town.cars.map(c => {

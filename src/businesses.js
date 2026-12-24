@@ -10,8 +10,8 @@ const names={factory:'自動車工場', shop:'整備工場', market:'青果市�
 const tire=new T.TorusGeometry(2.4,.86,6,16), tread=new T.MeshStandardMaterial({color:rubber,flatShading:true});
 
 // Puts a business on its site, facing the avenue, and records its volume for the camera.
-export function place(site, model, z) {
-  const b=model.clone(), sign=Math.sign(z);
+export function place(site, model, side) {
+  const b=model.clone(), sign=Math.sign(side);
   if(sign>0) b.rotation.y=Math.PI;
   b.position.set(0,.3,sign*8); site.add(b);
   site.updateMatrixWorld(true);

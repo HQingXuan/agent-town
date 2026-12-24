@@ -299,25 +299,33 @@ export function district(scene) {
   }
   // Canal, parapets, bridge and the commuter line along the lower edge.
   ground('#62b9c6',0,122,384,17,.25);
-  for(const z of [113,131]) b('#bbc3bc',0,.74,z,384,1.5,2);
+  for(const z of [113,131]) for(const [x,w] of [[-174.5,35],[-74.5,133],[74.5,133],[174.5,35]]) b('#bbc3bc',x,.74,z,w,1.5,2);
   for(let i=0;i<130;i++) ground('#96d6d9',r()*376-188,115+r()*14,2+r()*6,.35,.35);
   for(const x of cross) {
     ground(asphalt,x,122,16,20,.63);
     for(const s of [-1,1]) b('#c35439',x+8*s,1.8,122,.65,2.6,20);
   }
-  ground('#8b8f92',0,103,384,16,.7);
-  for(let x=-192;x<192;x+=2.4) ground('#715e55',x,103,.9,11,.8);
-  for(const z of [99,107]) b('#ced6d6',0,1,z,384,.47,.6);
-  for(let x=-181;x<192;x+=34) {
-    b(slate,x,8,96,.65,16,.65);
-    b(slate,x,16,101,.56,.64,12);
+  // Low viaduct: cars bound for the south pass under the trains.
+  for(let x=-249;x<249;x+=6) {
+    const y=railHeight(x+3), slope=Math.atan((railHeight(x+6)-railHeight(x))/6);
+    b('#a9aca6',x+3,y+.05,103,6.25,1.3,14,0,0,slope);
+    if(y<4) b('#8f9487',x+3,y/2-.3,103,6,y,13);
+    for(const i of [0,2,4]) b('#715e55',x+i+1,y+.72,103,.9,.16,11,0,0,slope);
+    for(const z of [99,107]) b('#ced6d6',x+3,y+1,z,6.2,.47,.6,0,0,slope);
+    for(const z of [96.3,109.7]) b('#bbc3bc',x+3,y+1.1,z,6.2,1,.5,0,0,slope);
+    b(slate,x+3,y+15.8,103,6.2,.17,.17,0,0,slope);
   }
-  b(slate,0,15.8,103,384,.17,.17);
+  for(const s of [-1,1]) for(const x of [20,52,84,116,133,165,184]) {
+    const y=railHeight(x);
+    b('#8f9487',s*x,y/2-.3,103,3,y,10);
+    b(slate,s*x,y+8,96,.65,16,.65);
+    b(slate,s*x,y+16,101,.56,.64,12);
+  }
   finish();
   const train = new T.Group(); scene.add(train);
-  const railway=batch(train), car=railway.box;
   for(let i=-1;i<=1;i++) {
-    const x=i*49;
+    const carriage=new T.Group(), {box:car,finish:done}=batch(carriage), x=0;
+    carriage.position.x=i*49; train.add(carriage);
     car('#33465a',x,2,0,45,2,8);
     car('#f4ebe0',x,7,0,48,9,10);
     car('#36aa94',x,5,0,48.1,2,10.3);
@@ -332,12 +340,24 @@ export function district(scene) {
         car('#36576c',x+j*5,8.1,s*5.4,door?2.8:4,3.6,.27);
       }
     }
+    done();
   }
-  railway.finish(); train.position.set(-54,.85,103);
+  train.position.set(-54,.85,103); rideRails(train);
   return train;
 }
+// Rises between the edge of town and the outer boulevards, high enough for the tallest car.
+export function railHeight(x) {
+  const t=Math.max(0,Math.min(1,(249-Math.abs(x))/91));
+  return 9.9*t*t*(3-2*t);
+}
+export function rideRails(train) {
+  for(const carriage of train.children) {
+    const x=train.position.x+carriage.position.x, back=railHeight(x-17), front=railHeight(x+17);
+    carriage.position.y=(back+front)/2; carriage.rotation.z=Math.atan((front-back)/34);
+  }
+}
 
-export function emptyPlot(scene,{x,z},index) {
+export function emptyPlot(scene,{x,z,side},index) {
   const lot=new T.Group(); scene.add(lot); lot.position.set(x,0,z);
   const {box:b,finish}=batch(lot), r=rng(index+27);
   const surface=['#e7d4b6','#e4d8bf','#e9d6b9','#e1ceb2'][index%4];
@@ -357,8 +377,8 @@ export function emptyPlot(scene,{x,z},index) {
     }
   }
   for(const s of [-1,1]) {
-    b('#ed9143',s*17,1.35,-Math.sign(z)*19,.86,2.3,.85);
-    b(ivory,s*17,1.55,-Math.sign(z)*19,.9,.45,.9);
+    b('#ed9143',s*17,1.35,-side*19,.86,2.3,.85);
+    b(ivory,s*17,1.55,-side*19,.9,.45,.9);
   }
   finish(); return lot;
 }

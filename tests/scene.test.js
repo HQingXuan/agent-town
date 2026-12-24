@@ -11,7 +11,11 @@ const {hillside,harbor}=await import('../src/neighborhoods.js');
 const {building,place}=await import('../src/businesses.js');
 const {SPEC}=await import('../src/vehicles.js');
 const {position,PARKED_LENGTH}=await import('../src/map.js');
-const {center,heights,port,plotAt,orbitCamera}=await import('../src/regions.js');
+const {onsenVillage}=await import('../src/onsen.js');
+const {riceValley}=await import('../src/valley.js');
+const {beachIsland}=await import('../src/island.js');
+const {neonBay}=await import('../src/bay.js');
+const {center,heights,port,regions,regionById,plotAt,orbitCamera}=await import('../src/regions.js');
 const {BUILDINGS}=await import('../src/data/economy.js');
 
 test('a full fleet of the longest and widest models parks with gaps, clear of road and factory',()=>{
@@ -33,7 +37,9 @@ const types=Object.keys(BUILDINGS), models=new Map(types.map(t=>[t,building(t)])
 function world(districts,shift) {
   const scene=new T.Scene(), show=landscape(scene);
   district(scene);
-  for (const [region,draw] of [[heights,hillside],[port,harbor]]) {
+  const outer=[[heights,hillside],[port,harbor],[regionById('onsen'),onsenVillage],[regionById('valley'),riceValley],
+    [regionById('island'),beachIsland],[regionById('bay'),neonBay]];
+  for (const [region,draw] of outer) {
     const owned=districts.includes(region.id);
     show(region,owned);
     if (owned) { const g=new T.Group(); scene.add(g); draw(g); }
@@ -98,5 +104,22 @@ test('the known camera case lifts out of the apartment; shop fronts keep their l
     const only=orbitCamera(); Object.assign(only.state,front); only.view(open);
     only.solids=[...solids.slice(0,-town.lots.length),solids.at(i-town.lots.length)];
     assert.ok(only.eye()[1]<30,`front view of plot ${i} stays low`);
+  }
+});
+
+test('the camera eye stays outside every building in the four outer districts, alone and all together',()=>{
+  const all=regions.filter(r=>r!==center).map(r=>r.id);
+  for (const ids of [['onsen'],['valley'],['bay'],['island'],all]) {
+    const {town,solids}=world(['center',...ids],1), rig=orbitCamera(), s=rig.state;
+    rig.solids=solids;
+    for (const id of ids) {
+      const r=regionById(id);
+      for (let x=r.x-170;x<=r.x+170;x+=34) for (let z=r.z-130;z<=r.z+130;z+=26)
+      for (const dist of [22,45,85,150,300]) for (const tilt of [.4,.9]) for (let yaw=0;yaw<6.28;yaw+=.7) {
+        Object.assign(s,{x,z,dist,yaw,tilt}); rig.view(town);
+        const eye=rig.eye(), hit=inside(solids,eye,Math.max(1,rig.distance()*.02));
+        if (hit) assert.fail(`eye ${eye} is in a building: ${JSON.stringify({id,x,z,dist,yaw,tilt,hit})}`);
+      }
+    }
   }
 });

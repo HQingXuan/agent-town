@@ -2,7 +2,7 @@
 import { CARS } from './data/cars.js';
 import { BUILDINGS, payload, routeTerms } from './data/economy.js';
 import { DIVISIONS, ORDERS, ORDER_LIMIT, PERKS, RACE_GAP, RUST, SPONSORS, TEAMS, WEEK } from './data/goals.js';
-import { center } from './regions.js';
+import { regionAt } from './regions.js';
 import { rng } from './race.js';
 
 const FORECASTS = [10, 30, 50, 70, 90], WRECK_LIMIT = 3;
@@ -27,7 +27,7 @@ function spawnOrder(town) {
   const kinds = Object.keys(ORDERS), able = kinds.filter(k => town.cars.some(ORDERS[k].fits));
   // One in five may need a car the player does not own yet, as a reason to buy or find it.
   const kind = pick(town, roll(town) < .2 ? kinds : able), plot = pick(town, sites);
-  const lot = town.lots[plot], base = routeTerms(BUILDINGS[lot.type], plot >= center.plots.length, lot.level);
+  const lot = town.lots[plot], base = routeTerms(BUILDINGS[lot.type], regionAt(town, plot), lot.level);
   const loads = 2 + Math.floor(roll(town) * Math.min(5, 1 + town.cars.length));
   const time = Math.round(30 + loads * base.seconds * (.5 + .4 * roll(town)) + 20 * perk(town, 'calm'));
   const order = { id: town.orderId++, kind, goods: pick(town, ORDERS[kind].goods), plot, loads, done: 0, time, left: time,
