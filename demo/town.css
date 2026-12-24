@@ -189,3 +189,10 @@ button small{display:block;text-transform:none;letter-spacing:0;font-weight:600;
 @media(prefers-reduced-motion:reduce){.plot.due span,.trackwrap.wet::after{animation:none}}
 @media(max-width:1020px){.tab{font-size:12px;gap:3px}.tab svg{width:16px}}
 @media(max-width:550px){.stats{gap:8px}.stats small{font-size:9px;letter-spacing:.2px}.stats b{font-size:15px}}
+
+/* Free 3D camera. The 2D fallback keeps the rules above. */
+#plots{z-index:0}
+#map.free{cursor:grab;touch-action:none}
+#map.free:active{cursor:grabbing}
+#map.far .plot{width:4.5%;height:6%}
+#map.far .plot span{font-size:0;width:13px;min-width:0;height:13px;padding:0;border:2px solid #fff;border-radius:50%}

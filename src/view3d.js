@@ -9,7 +9,7 @@ import { district, emptyPlot, sign } from './district.js';
 import { CARS } from './data/cars.js';
 import { BUILDINGS } from './data/economy.js';
 import { position } from './map.js';
-import { center, heights, port, plotAt, ownedRegions, townCamera } from './regions.js';
+import { center, heights, port, plotAt, ownedRegions, orbitCamera, FOV } from './regions.js';
 import { harbor, hillside } from './neighborhoods.js';
 import { rng } from './race.js';
 
@@ -112,8 +112,8 @@ export function create3D(canvas) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
-  const scene = new THREE.Scene(), camera = new THREE.OrthographicCamera(-164, 164, 111, -111, 1, 900);
-  camera.position.set(107, 315, 325); camera.lookAt(0, 0, 0); camera.updateMatrixWorld();
+  const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(FOV, 328/222, 1, 6000);
+  const rig = orbitCamera();
   const sun = light(scene);
   const train = district(scene);
   const areas = new Map(), pads = new Map();
@@ -182,7 +182,9 @@ export function create3D(canvas) {
     renderer.render(scene, camera);
   }
   function project(x, z, y = 0) {
-    const v = new THREE.Vector3(x,y,z).project(camera);
+    const v = new THREE.Vector3(x,y,z).applyMatrix4(camera.matrixWorldInverse);
+    if (v.z > -camera.near) return [-999,-999]; // behind the camera
+    v.applyMatrix4(camera.projectionMatrix);
     return [(v.x + 1)*50, (1-v.y)*50];
   }
   // Use the same renderer for static catalog images, before drawing the next frame.
@@ -253,30 +255,36 @@ export function create3D(canvas) {
     target.onkeydown=e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();angle+=e.key==='ArrowLeft'?-.24:.24;display();}};
     display();
   }
-  const pan=townCamera(camera.matrixWorld.elements[0]);
-  function frame(anchor,offset,vertical,zoom) {
-    camera.position.x=107+anchor;
-    camera.left=offset-164/zoom; camera.right=offset+164/zoom;
-    camera.top=-vertical+111/zoom; camera.bottom=-vertical-111/zoom;
+  function frame() {
+    const {x,z} = rig.state, dist = rig.distance();
+    camera.position.set(...rig.eye()); camera.lookAt(x,0,z);
+    camera.near = Math.max(1,dist*.02); // keeps road markings from flickering far out
     camera.updateProjectionMatrix(); camera.updateMatrixWorld();
-    sun.position.x=anchor-120; sun.target.position.x=anchor;
+    // The shadow box follows the view and grows with it.
+    const half = Math.max(100,Math.min(800,dist*1.2)), far = Math.max(1,half/220);
+    sun.position.set(x-120*far,220*far,z+100*far); sun.target.position.set(x,0,z);
+    Object.assign(sun.shadow.camera, { left:-half, right:half, top:half, bottom:-half, far:600*far });
+    sun.shadow.camera.updateProjectionMatrix();
+    sun.shadow.normalBias = .15*far;
   }
-  let current={anchor:0,offset:0,vertical:0,zoom:1,nearest:center};
-  function setCamera(...args) {
-    current=pan(...args);
-    frame(current.anchor,current.offset,current.vertical,current.zoom);
-    return current;
+  frame();
+  function setCamera(town,scale,dx,dy,focus) {
+    if (focus) rig.reset(focus);
+    const state = rig.view(town);
+    frame();
+    return state;
   }
   function preview(town,region) {
     prepare(region);
     const group=areas.get(region);
     group.visible=true;
     if (!town.districts.includes(region.id)) for(const p of region.plots) pads.get(p).visible=true;
-    frame(region.x,0,0,1);
+    const saved={...rig.state};
+    rig.reset(region); frame();
     renderer.setSize(656,444,false); renderer.render(scene,camera);
     const image=canvas.toDataURL('image/jpeg',.92);
     renderer.setSize(1476,999,false);
-    frame(current.anchor,current.offset,current.vertical,current.zoom);
+    Object.assign(rig.state,saved); frame();
     sync(town); draw(town);
     return image;
   }
@@ -284,7 +292,7 @@ export function create3D(canvas) {
     strip ||= createStrip();
     return strip(car,rival);
   }
-  return { sync, draw, project, thumbnail, startRace, animate: reducedMotion ? null : animate, inspect, setCamera, preview };
+  return { sync, draw, project, thumbnail, startRace, animate: reducedMotion ? null : animate, inspect, setCamera, preview, rig };
 }
 
 // The intertown strip has its own stage. A visiting car never joins the town scene.

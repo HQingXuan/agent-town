@@ -38,3 +38,6 @@ Alex found nothing to do after a few minutes of buying cars and setting routes, 
 - **The season replaced free races and the Grand Prix.** One race per simulated minute ends the endless prize farming. Races stay automatic; the choices are car, tires and sponsor.
 - **Growth gets dearer.** Without rising prices a scripted player filled the fleet in under ten minutes. Cost: late-game cash still has little to buy beyond upgrades.
 - **All luck comes from `town.seed`.** Saves replay the same and the tests are deterministic.
+
+## 2026-12-24: free camera
+- **The 3D town has a perspective camera that orbits a point on the ground** (`orbitCamera` in `src/regions.js`, no OrbitControls). Cost: the flat 2D fallback keeps its own `townCamera`, so there are two sets of camera rules, and the plain edges of the ground are now visible until scenery catches up.

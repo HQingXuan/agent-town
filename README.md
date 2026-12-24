@@ -29,7 +29,14 @@ Choose **Expand town** at the top right of the map to preview two neighborhoods.
 
 With both districts you can develop 20 plots and own 24 cars. Plot numbers follow purchase order. Existing buildings and assignments keep their numbers. The original factory serves every district. Deliveries to the new neighborhoods take 50% longer and pay 65% more per trip before rounding.
 
-Drag along the avenue or choose a district name at the bottom left to jump there. Use the map’s **+** and **−** controls to zoom. The overview button centers the current district. Click any vehicle preview in the factory or under **Manage** to see the original side sprite and rotate the 3D model by dragging or pressing the arrow keys.
+Move the camera freely over the town:
+
+- **Zoom:** mouse wheel, trackpad scroll or pinch (toward the pointer), or the map’s **+** and **−** buttons.
+- **Rotate and tilt:** drag with the right button. **Q** and **E** also rotate.
+- **Move:** drag with the left button, or use **W A S D**.
+- **Touch:** one finger moves; two fingers pinch to zoom and twist to rotate.
+
+The overview button (⛶) resets the angle and zoom on the current district, and the district names at the bottom left jump there. Zoomed far out, plot labels become dots. Browsers without WebGL keep the flat map: drag, **+**, **−** and overview. Click any vehicle preview in the factory or under **Manage** to see the original side sprite and rotate the 3D model by dragging or pressing the arrow keys.
 
 The game reserves enough money to get your first route running. Income is estimated per simulated minute. Time advances while the game is visible and unpaused. Switch between 1×, 2× and 4× speed. Progress saves to this browser and origin under `car-town-owner-v1`. The old story save is untouched. **New town** asks before replacing the current owner save.
 
@@ -37,7 +44,7 @@ The game reserves enough money to get your first route running. Income is estima
 
 - `demo/car-town.html` and `demo/town.css` define the game interface.
 - `src/engine.js` handles purchases, construction, assignments, payments and race entry. `src/progress.js` runs orders, weekly boosts, barn finds and the season. `src/data/` defines models, costs, orders, boosts, research and leagues.
-- `src/map.js` maps saved route progress to road positions. `src/view3d.js` renders the town and intertown strip with vendored Three.js. `src/regions.js` defines the district layout, save compatibility and camera bounds. `src/district.js` and `src/neighborhoods.js` draw the streets, rail line, hillside and harbor. `src/vehicles.js` builds the 13 body styles shared by the showroom, streets and races. `src/fallback.js` and `src/sprites.js` support browsers without WebGL.
+- `src/map.js` maps saved route progress to road positions. `src/view3d.js` renders the town and intertown strip with vendored Three.js. `src/regions.js` defines the district layout, save compatibility and camera rules. `src/district.js` and `src/neighborhoods.js` draw the streets, rail line, hillside and harbor. `src/vehicles.js` builds the 13 body styles shared by the showroom, streets and races. `src/fallback.js` and `src/sprites.js` support browsers without WebGL.
 - `src/render.js` handles controls, saves and the simulation clock. `src/race.js` simulates the 400 m race. `src/race-view.js` replays it.
 - The earlier design notes and story bible in `docs/` describe previous versions. The player-owned game uses no resident scripts, daily events or Director.
 

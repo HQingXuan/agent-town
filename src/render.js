@@ -157,25 +157,43 @@ function mapButtons() {
   $('areaName').textContent=area.kanji+'  '+area.name;
   const owned=ownedRegions(town);
   $('land').hidden=owned.length===regions.length;
-  $('districts').innerHTML=owned.length===1?'':owned.map(r=>
+  const districts=owned.length===1?'':owned.map(r=>
     button(r.name,'visit',r.id,r===area?'here':'')).join('');
-  $('plots').innerHTML = town.lots.map((lot,i) => {
+  if ($('districts').dataset.html!==districts) $('districts').innerHTML=$('districts').dataset.html=districts;
+  // Buttons are updated in place so a camera move never drops keyboard focus or an active touch.
+  const plots=$('plots');
+  while (plots.children.length>town.lots.length) plots.lastChild.remove();
+  town.lots.forEach((lot,i) => {
     const {x,z}=plotAt(town,i);
-    const [left,top] = view.project(x,z+(lot?Math.sign(z)*8:0),lot ? 16 : 0);
-    if (left<0 || left>100 || top<0 || top>100) return '';
+    const b=plots.children[i] || plots.appendChild(document.createElement('button'));
     const label = lot ? BUILDINGS[lot.type].name : 'Empty plot';
     const due = town.orders.some(o => o.plot === i);
-    return `<button class="plot ${lot?'built':placing?'ready':''} ${due?'due':''}" style="left:${left}%;top:${top}%" aria-label="${label} ${i+1}${due?', order waiting':''}" data-cmd="plot" data-value="${i}"><span>${lot?label:'+'}</span></button>`;
-  }).join('');
+    const cls = `plot ${lot?'built':placing?'ready':''} ${due?'due':''}`;
+    const aria = `${label} ${i+1}${due?', order waiting':''}`;
+    if (b.className!==cls || b.getAttribute('aria-label')!==aria) {
+      b.className=cls; b.setAttribute('aria-label',aria);
+      b.dataset.cmd='plot'; b.dataset.value=i;
+      b.innerHTML=`<span>${lot?label:'+'}</span>`;
+    }
+    b.style.zIndex=Math.max(0,Math.round(place(b,x,z+(lot?Math.sign(z)*8:0),lot ? 16 : 0)*10)); // nearer on top
+  });
+  for (const el of $('map').querySelectorAll('.float')) place(el,...el.spot);
+}
+function place(el,x,z,y) {
+  const [left,top] = view.project(x,z,y);
+  el.hidden = left<0 || left>100 || top<0 || top>100;
+  el.style.left=left+'%'; el.style.top=top+'%';
+  return top;
 }
 function camera(scale,dx,dy,focus) {
-  $('map').querySelectorAll('.float').forEach(el=>el.remove());
+  if (!view.rig) $('map').querySelectorAll('.float').forEach(el=>el.remove());
   const previous=area;
   const state=view.setCamera(town,scale,dx,dy,focus);
   area=state.nearest; zoom=state.zoom;
-  $('map').classList.toggle('zoomed',zoom>1);
+  $('map').classList.toggle('zoomed',state.zoomed ?? zoom>1);
+  $('map').classList.toggle('far',!!state.far);
   $('map').classList.toggle('expanded',town.districts.length>1);
-  $('zoomOut').disabled=zoom<=1; $('zoomIn').disabled=zoom>=2.65;
+  $('zoomOut').disabled=!(state.canOut ?? zoom>1); $('zoomIn').disabled=!(state.canIn ?? zoom<2.65);
   if (previous!==area && tab==='Build' && selectedPlot==null) $('panel').innerHTML=buildPanel();
   mapButtons(); view.draw(town);
 }
@@ -435,7 +453,7 @@ document.addEventListener('click', e => {
       if (buildError(town,v)) return toast(buildError(town,v));
       if (selectedPlot != null && !town.lots[selectedPlot]) return build(v,selectedPlot);
       tab = 'Build'; placing = v; selectedPlot = null;
-      if (!$('plots').querySelector('.plot:not(.built)')) {
+      if (!$('plots').querySelector('.plot:not(.built):not([hidden])')) {
         const local=town.lots.findIndex((l,i)=>!l && districtAt(i)===area);
         camera(1,0,0,local>=0?area:districtAt(town.lots.indexOf(null)));
       }
@@ -518,10 +536,9 @@ function announce(news) {
 }
 function payout({lot,pay,order}) {
   if (order) toast(orderTitle(order)+' done! Bonus '+money(order.bonus)+(order.deal?' · Sponsor pays '+money(order.deal):''));
-  const el = document.createElement('div'), {x,z} = plotAt(town,lot), [left,top] = view.project(x,z,18);
-  if(left<0 || left>100 || top<0 || top>100) return;
+  const el = document.createElement('div'), {x,z} = plotAt(town,lot);
+  el.spot = [x,z,18]; place(el,...el.spot);
   el.className = order ? 'float big' : 'float'; el.textContent = '+'+money(pay);
-  el.style.left = left+'%'; el.style.top = top+'%';
   $('map').append(el); setTimeout(()=>el.remove(),1600);
 }
 let last = performance.now(), savedAt = last;
@@ -550,7 +567,8 @@ function loop(now) {
 }
 window.addEventListener('pagehide',save);
 document.addEventListener('visibilitychange',() => { if (document.hidden) save(); last = performance.now(); });
-if (view.setCamera) {
+if (view.rig) freeCamera();
+else if (view.setCamera) {
   const map=$('map'), controls=$('camera');
   controls.hidden=false;
   let drag, moved=false;
@@ -571,5 +589,92 @@ if (view.setCamera) {
   });
   map.onpointerup=map.onpointercancel=()=>{drag=null;};
   map.addEventListener('click',e=>{if(moved){moved=false;e.stopPropagation();}},true);
+}
+function freeCamera() {
+  const map=$('map'), rig=view.rig, points=new Map(), keys=new Set();
+  const HUD='#camera,#land,#districts';
+  const MOVES={KeyW:[0,1],KeyS:[0,-1],KeyA:[-1,0],KeyD:[1,0]}, TURNS={KeyQ:-1,KeyE:1};
+  let moved=false, zoomLeft=0, zoomAt=[0,0], frame=0, last=0, pinch=1;
+  const screen=(x,y) => {
+    const r=map.getBoundingClientRect();
+    return [(x-r.left)/r.width*2-1, 1-(y-r.top)/r.height*2];
+  };
+  // Inputs change the rig at once; the page is redrawn at most once per frame.
+  const redraw=() => { frame ||= requestAnimationFrame(step); };
+  function step(now) {
+    const dt=last ? Math.min(.05,(now-last)/1000) : 1/60;
+    frame=0;
+    if (modal.open) keys.clear();
+    for (const key of keys) {
+      if (MOVES[key]) rig.move(town,...MOVES[key].map(v=>v*dt*.8));
+      else rig.rotate(TURNS[key]*dt*1.8);
+    }
+    if (zoomLeft) { // eased, so notched wheels glide
+      const part=Math.abs(zoomLeft)<.005 ? zoomLeft : zoomLeft*(1-Math.exp(-dt*18));
+      zoomLeft-=part; rig.zoom(town,Math.exp(part),...zoomAt);
+    }
+    camera();
+    last = keys.size || zoomLeft ? now : 0;
+    if (last) redraw();
+  }
+  function zoomBy(amount,at=[0,0]) {
+    zoomLeft=Math.max(-1.5,Math.min(1.5,zoomLeft+amount)); zoomAt=at; redraw();
+  }
+  $('map').classList.add('free');
+  $('camera').hidden=false;
+  $('zoomIn').onclick=()=>zoomBy(-.47);
+  $('zoomOut').onclick=()=>zoomBy(.47);
+  $('overview').onclick=()=>{ zoomLeft=0; camera(1,0,0,area); };
+  map.addEventListener('wheel',e=>{
+    e.preventDefault(); // no page scroll or browser zoom over the map
+    const delta=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?400:1);
+    zoomBy(Math.max(-.3,Math.min(.3,delta*(e.ctrlKey?.01:.0018))),screen(e.clientX,e.clientY));
+  },{passive:false});
+  // Safari reports a trackpad pinch as gesture events. Touch screens are handled by the pointers below.
+  map.addEventListener('gesturestart',e=>{e.preventDefault(); pinch=1;});
+  map.addEventListener('gesturechange',e=>{
+    e.preventDefault();
+    if (points.size) return;
+    rig.zoom(town,pinch/e.scale,...screen(e.clientX,e.clientY)); pinch=e.scale; redraw();
+  });
+  map.addEventListener('contextmenu',e=>e.preventDefault());
+  map.addEventListener('pointerdown',e=>{
+    if ((e.button!==0 && e.button!==2) || e.target.closest(HUD)) return;
+    moved=points.size>0; // a second finger is never a click
+    points.set(e.pointerId,{x:e.clientX,y:e.clientY,button:e.button});
+  });
+  const pair=() => {
+    const [a,b]=points.values();
+    return { mid:screen((a.x+b.x)/2,(a.y+b.y)/2), gap:Math.hypot(b.x-a.x,b.y-a.y)||1, angle:Math.atan2(b.y-a.y,b.x-a.x) };
+  };
+  map.addEventListener('pointermove',e=>{
+    const p=points.get(e.pointerId);
+    if (!p) return;
+    if (!e.buttons) return points.delete(e.pointerId);
+    const dx=e.clientX-p.x, dy=e.clientY-p.y;
+    if (!moved && Math.hypot(dx,dy)<5) return;
+    moved=true; map.setPointerCapture(e.pointerId);
+    const before=points.size===2 && pair(), from=screen(p.x,p.y);
+    p.x=e.clientX; p.y=e.clientY;
+    if (before) {
+      const after=pair(), turn=after.angle-before.angle;
+      rig.drag(town,before.mid,after.mid);
+      rig.zoom(town,before.gap/after.gap,...after.mid);
+      rig.rotate(Math.atan2(Math.sin(turn),Math.cos(turn)));
+    } else if (points.size===1) {
+      if (p.button===2) rig.rotate(-dx*.008,dy*.006);
+      else rig.drag(town,from,screen(p.x,p.y));
+    }
+    redraw();
+  });
+  for (const type of ['pointerup','pointercancel']) addEventListener(type,e=>points.delete(e.pointerId));
+  map.addEventListener('click',e=>{ if (moved && e.detail) { moved=false; e.stopPropagation(); } },true);
+  addEventListener('keydown',e=>{
+    if (e.metaKey || e.ctrlKey || e.altKey) return keys.clear();
+    if (!(e.code in MOVES || e.code in TURNS) || modal.open || e.target.closest?.('input,select,textarea,[contenteditable]')) return;
+    e.preventDefault(); keys.add(e.code); redraw();
+  });
+  addEventListener('keyup',e=>keys.delete(e.code));
+  addEventListener('blur',()=>{ keys.clear(); points.clear(); });
 }
 render(); camera(1,0,0,center); requestAnimationFrame(loop);

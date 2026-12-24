@@ -57,3 +57,81 @@ export function townCamera(horizontal=1) {
     return { anchor,offset,vertical,zoom,nearest };
   };
 }
+
+// The 3D view orbits a point on the ground. The 2D fallback keeps townCamera above.
+export const FOV=35;
+const CLOSEST=22, SHOPFRONT=70, DEFAULT={dist:352, yaw:Math.atan2(107,325), tilt:.745};
+export function orbitCamera(aspect=328/222) {
+  const state={x:0,z:0,...DEFAULT};
+  const clamp=(x,min,max)=>Math.max(min,Math.min(max,x));
+  const tan=Math.tan(FOV*Math.PI/360);
+  // A car on open ground can be approached closer than your buildings, so a whole shop stays in view.
+  let buildings=[];
+  const closest=()=>CLOSEST+(SHOPFRONT-CLOSEST)*Math.max(0,...buildings.map(b=>
+    clamp(1-Math.max(Math.abs(state.x-b.x)-24,Math.abs(state.z-b.z)-22)/6,0,1)));
+  const distance=()=>Math.max(state.dist,closest());
+  // Never flat enough to see the horizon, and steeper up close so the eye stays above the roofs.
+  const pitch=()=>clamp(state.tilt,Math.max(.4,Math.asin(Math.min(.9,26/distance()))),1.45);
+  function eye() {
+    const p=pitch(), dist=distance(), flat=dist*Math.cos(p);
+    return [state.x+flat*Math.sin(state.yaw), dist*Math.sin(p), state.z+flat*Math.cos(state.yaw)];
+  }
+  // Ground point under a screen position; nx and ny run from -1 to 1, ny upward.
+  function ground(nx,ny) {
+    const p=pitch(), sin=Math.sin(state.yaw), cos=Math.cos(state.yaw), [x,y,z]=eye();
+    const right=clamp(nx,-1,1)*tan*aspect, up=clamp(ny,-1,1)*tan;
+    const forward=Math.cos(p)+up*Math.sin(p), t=y/(Math.sin(p)-up*Math.cos(p));
+    return [x+t*(right*cos-forward*sin), z-t*(right*sin+forward*cos)];
+  }
+  function limits(town) {
+    const owned=ownedRegions(town), first=owned[0].x, last=owned.at(-1).x;
+    return { owned, far:(last-first+384)*1.15, left:first-170, right:last+170 };
+  }
+  function settle(town) {
+    const l=limits(town);
+    buildings=town.lots.flatMap((lot,i) => {
+      if (!lot) return [];
+      const {x,z}=plotAt(town,i);
+      return [{x,z:z+Math.sign(z)*8}];
+    });
+    state.dist=clamp(state.dist,CLOSEST,l.far);
+    state.x=clamp(state.x,l.left,l.right);
+    state.z=clamp(state.z,-130,130);
+    return l;
+  }
+  return {
+    state, distance, pitch, eye, ground,
+    reset(region) { Object.assign(state,DEFAULT,{x:region.x,z:0}); },
+    // Scaling about the ground point under the pointer keeps that point under the pointer.
+    zoom(town,factor,nx=0,ny=0) {
+      const {far}=settle(town), from=distance();
+      const [x,z]=ground(nx,ny), dist=clamp(from*factor,CLOSEST,far), k=dist/from;
+      state.dist=dist; state.x=x+(state.x-x)*k; state.z=z+(state.z-z)*k;
+      settle(town);
+    },
+    drag(town,from,to) {
+      const a=ground(...from), b=ground(...to);
+      state.x+=a[0]-b[0]; state.z+=a[1]-b[1]; settle(town);
+    },
+    // Right and forward follow the view, in multiples of the viewing distance.
+    move(town,right,forward) {
+      const dist=distance();
+      const sin=Math.sin(state.yaw), cos=Math.cos(state.yaw);
+      state.x+=(right*cos-forward*sin)*dist;
+      state.z-=(right*sin+forward*cos)*dist;
+      settle(town);
+    },
+    rotate(yaw,tilt=0) {
+      state.yaw=(state.yaw+yaw)%(Math.PI*2);
+      if (tilt) state.tilt=clamp(pitch()+tilt,.4,1.45);
+    },
+    view(town) {
+      const {owned,far}=settle(town);
+      return {
+        nearest:owned.reduce((a,b)=>Math.abs(state.x-a.x)<Math.abs(state.x-b.x)?a:b),
+        canIn:distance()>closest()+1e-6, canOut:distance()<far,
+        zoomed:distance()<300, far:distance()>560,
+      };
+    },
+  };
+}
