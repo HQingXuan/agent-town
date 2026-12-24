@@ -3,10 +3,12 @@ import * as T from '../vendor/three/three.module.min.js';
 import { batch } from './district.js';
 import { rng } from './race.js';
 import { heights, port, regions, regionById } from './regions.js';
+import { snowCountry } from './onsen.js';
 import { roadEnd, seaBridge } from './neighborhoods.js';
 
 const road='#687481', stone='#bac0b6', cream='#fff2d4', slate='#455972';
 const leaves=['#368364','#579d62','#72af62','#95be59','#488e72'];
+const firs=['#387968','#54967b','#6ca78e'];
 const roofs=['#557487','#a55f49','#536379','#447d77','#697591'];
 const plaster=['#e1d6bd','#f7e7cc','#e1e4dd','#f3cfab','#cfddda'];
 
@@ -32,10 +34,12 @@ export function landscape(scene) {
     const x=196+random()*1420,z=random()*2700-1350;
     if(x>640 || Math.abs(z)>205) layer(i%4?'#80d2d2':'#c8efdc',x,z,3+random()*16,.8,-1.36);
   }
-  function grove(x,z,size=1,y=0) {
+  function grove(x,z,size=1,y=0,winter=false) {
     const {box:b,ball}=owner(x,z);
     b('#75523c',x,y+5*size,z,1.6*size,10*size,1.6*size);
-    ball(pick(leaves),x,y+10*size,z,7*size,(7+random()*6)*size,7*size,0,random()*4);
+    const color=pick(winter?firs:leaves), h=(7+random()*6)*size, angle=random()*4;
+    ball(color,x,y+10*size,z,7*size,h,7*size,0,angle);
+    if(winter) ball('#d7e9f0',x,y+10*size+h*.62,z,6.67*size,h*.55,6.67*size,0,angle);
   }
   // Sand, tidal rocks and little wooded islands interrupt the seawall beyond the docks.
   for(const [cx,cz,r] of [[365,-421,186],[344,561,146],[420,963,250],[400,-900,220],
@@ -67,10 +71,13 @@ export function landscape(scene) {
       const gap=Math.min(...regions.flatMap(r=>r.land).map(([x0,z0,x1,z1])=>
         Math.hypot(Math.max(x0-x,0,x-x1),Math.max(z0-z,0,z-z1))))-58;
       const peak=115+54*Math.sin(z*.012+x*.017)+random()*78;
-      const y=Math.min(1,Math.max(0,Math.min(rise,gap*2)/245))*peak-2, wooded=y>0?ball:()=>{};
+      // Lower the saddle immediately behind Yukimori so the reverse view clears the treetops.
+      const saddle=Math.max(0,1-Math.max(0,Math.abs(x)-155,Math.abs(z+839)-115)/160);
+      const y=Math.min(1,Math.max(0,Math.min(rise,gap*2)/245))*peak*(1-.48*saddle)-2;
+      const wooded=y>0?ball:()=>{};
       const p=[x,y,z]; row.push(p);
       if(rise>0) for(let k=0;k<(rise<340?4:1);k++)
-        wooded(pick(leaves),x+random()*24-12,y+6,z+random()*24-12,13+random()*10,15+random()*16,16);
+        wooded(pick(saddle>.7?firs:leaves),x+random()*24-12,y+6,z+random()*24-12,13+random()*10,15+random()*16,16);
       if(!i || !j) continue;
       const prev=grid[j-1];
       for(const tri of [[row[i-1],p,prev[i]],[prev[i],prev[i-1],row[i-1]]]) {
@@ -183,9 +190,13 @@ export function landscape(scene) {
     b(stone,x,9,103,10,23,25);
     b('#243447',x-s*5,8,103,1,17,15);
   }
-  // Woods on the flat ground kept for the hot-spring village.
+  // The snow line stays in place when the village replaces the forest.
+  snowCountry(permanent);
   const [[west,north,east,south]]=regionById('onsen').land;
-  for(let i=0;i<150;i++) grove(west+12+random()*(east-west-24),north+12+random()*(south-north-24),.9+random()*1.3);
+  for(let i=0;i<150;i++) {
+    const x=west+12+random()*(east-west-24), z=north+12+random()*(south-north-24), k=.9+random()*1.3;
+    grove(x,z,k,0,i%3!==0);
+  }
   finish(); wild.forEach(w=>w.draw.finish());
 
   // No empty expansion pads until purchase. Preview and ownership switch the whole group.
