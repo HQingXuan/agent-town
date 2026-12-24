@@ -9,7 +9,7 @@ const asphalt='#687481', wood='#995331', white='#fffdf2', steel='#939fa5';
 const pair=[-1,1];
 
 function street(scene,region) {
-  const {box:b,ball,finish}=batch(scene), side=Math.sign(region.x);
+  const {box:b,ball,finish,solid}=batch(scene), side=Math.sign(region.x);
   const random=rng(71+side);
   function tree(x,z,y=0,k=1,autumn=false) {
     const colors=autumn ? (random()<.55?['#c84129','#fa6930','#ff994b']:['#e38b25','#ffc139','#ffe68c']) :
@@ -61,11 +61,11 @@ function street(scene,region) {
   b(ink,p-23,5,23,.69,10,.69);
   b('#2873a5',p-23,9,23,5,5,.7);
   sign(scene,'P','#2873a5',p-23,9,23.4,6,4.9);
-  return {b,ball,tree,beam,road,finish,random};
+  return {b,ball,tree,beam,road,finish,solid,random};
 }
 
 export function hillside(scene) {
-  const {b,ball,tree,beam,road,finish,random}=street(scene,heights);
+  const {b,ball,tree,beam,road,finish,solid,random}=street(scene,heights);
   b('#d5c6ad',-340,-.5,0,296,1,340);
   road(-487,0,400); road(-204,41,82);
   b(asphalt,-339.5,.08,169,295,.15,9);
@@ -77,8 +77,10 @@ export function hillside(scene) {
   // Stepped stone embankments and narrow streets climbing the slope.
   for(let j=0;j<4;j++) {
     const z=-91-36*j,y=6+j*9;
+    const built=solid();
     b('#8f9487',-340,y/2,z,294,y,36);
     b('#9fb673',-340,y,z,294,.6,35);
+    built();
     for(let i=0;i<42;i++) b(i%3?'#a2a295':'#b6b3a3',-483+i*7,y-3,z+18,6.8,5.7,.52);
     b('#ded2bc',-340,y+.2,z+18,294,.8,1.7);
     for(let x=-476;x<-201;x+=18) {
@@ -101,6 +103,7 @@ export function hillside(scene) {
   }
   // Timber facades, tiled ridges and shop curtains.
   function townhouse(x,y,z,w,h,accent,label) {
+    const built=solid();
     b('#f3dfbd',x,y+h/2,z,w,h,15);
     rearFacade(b,x,y,z-7.5,w,h);
     for(const s of pair) {
@@ -118,6 +121,7 @@ export function hillside(scene) {
       for(let i=-3;i<=3;i++) b(wood,x+i*w*.12,y+12,z+8.4,.5,4,.4);
     }
     if(label) sign(scene,label,accent,x,y+9.7,z+10.5,w*.86,3.3);
+    built();
   }
   for(let j=0;j<3;j++) for(let i=0;i<11;i++) {
     if(!j && i>=2 && i<=6) continue;
@@ -129,6 +133,7 @@ export function hillside(scene) {
   const cx=-375,cz=-66;
   b('#ada395',cx,3,cz,60,6,54);
   for(let j=0;j<10;j++) b('#e1d8bf',cx,3-j*.29,-39+j*2,21,6-j*.58,2.1);
+  const pagoda=solid();
   for(let level=0;level<3;level++) {
     const y=6+level*13,w=27-4*level;
     b('#a92d23',cx,y+5,cz,w,11,w);
@@ -150,6 +155,7 @@ export function hillside(scene) {
   }
   b(ink,cx,53,cz,.8,15,.8);
   for(let i=0;i<6;i++) b(gold,cx,49+i*1.7,cz,4-i*.48,.77,4-i*.48);
+  pagoda();
   for(const s of pair) {
     b(red,cx+10*s,10,-23,2.5,20,2.6,0,0,-s*.055);
     b(ink,cx+9.5*s,1.55,-23,3.3,3.1,3.3);
@@ -212,7 +218,7 @@ export function hillside(scene) {
 }
 
 export function harbor(scene) {
-  const {b,ball,tree,beam,road,finish,random}=street(scene,port);
+  const {b,ball,tree,beam,road,finish,solid,random}=street(scene,port);
 
   for(let j=0;j<800;j++) b(j%3?'#8ed6db':'#cfefdf',194+random()*420,-1.39,random()*410-205,1+random()*8,.08,.35+random()*.52);
   function quay(x,z,w,d) {
@@ -238,6 +244,7 @@ export function harbor(scene) {
   road(204,39,78);
   // Ferry terminal entrance and the covered fish market, facing the street.
   function market(x,z,w,accent,text) {
+    const built=solid();
     b('#fff1d1',x,6,z,w,12,15);
     rearFacade(b,x,0,z-7.5,w,12);
     b(ink,x,5,z+7.7,w-2,9,.5);
@@ -251,6 +258,7 @@ export function harbor(scene) {
       ball(j%2?'#8ec4cd':'#f39e74',x+w*.18*j,3.1,z+9,w*.07,.8,1);
     }
     sign(scene,text,accent,x,11,z+8,w*.91,4.3);
+    built();
   }
   market(214,-79,36,'#207591','青葉水産');
   market(253,-79,37,red,'海鮮食堂');
@@ -278,12 +286,14 @@ export function harbor(scene) {
   }
   // Corrugated freight containers below twin ship-to-shore cranes.
   function container(x,y,z,c) {
+    const built=solid();
     b(c,x,y+3.5,z,17.4,7,7.6);
     for(let i=-7;i<=7;i+=2) {
       b(c,x+i,y+3.5,z+3.9,.6,6.6,.44);
       b(c,x+i,y+7,z,.6,.4,7.4);
     }
     for(const s of pair) b(cream,x+8.8,y+3.3,z+1.7*s,.23,6,.3);
+    built();
   }
   for(let j=0;j<4;j++) for(let i=0;i<8;i++) {
     const x=211+i*19,z=-151+j*11;
@@ -291,6 +301,7 @@ export function harbor(scene) {
   }
   for(let i=0;i<4;i++) container(350+i*19,0,-77,colors[i%5]);
   function crane(x,z,k) {
+    const built=solid();
     const orange='#f26b35';
     for(const s of pair) {
       const a=z+7*s;
@@ -310,6 +321,7 @@ export function harbor(scene) {
     b('#8cd6e9',x+11,27*k,z,6.1,2,7.2);
     for(const j of [-3,3]) b(tile,x+31,21*k,z+j,.46,14*k,.46);
     b(gold,x+31,14*k,z,4,2,10);
+    built();
   }
   crane(346,-101,1.12); crane(431,-87,.92);
   // The end of the avenue turns onto a narrow breakwater with a striped beacon.
@@ -320,6 +332,7 @@ export function harbor(scene) {
   function tower(y,top,base,h,c) {
     const m=new T.Mesh(new T.CylinderGeometry(top,base,h,12),new T.MeshStandardMaterial({color:c,flatShading:true}));
     m.position.set(474,y,-40); m.castShadow=m.receiveShadow=true; scene.add(m);
+    (scene.userData.solids ||= []).push(new T.Box3().setFromObject(m));
   }
   for(let j=0;j<5;j++) tower(3.4+j*6.8,7-j*.68,7.68-j*.68,6.8,j%2?red:cream);
   tower(34,7,7,1.7,ink); tower(37.5,3.9,3.9,6,gold); tower(42,.2,6,4.2,red);

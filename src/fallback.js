@@ -1,8 +1,8 @@
-import { position } from './map.js';
+import { position, PARKED_LENGTH } from './map.js';
 import { plotAt, heights, port, townCamera } from './regions.js';
 import { BUILDINGS } from './data/economy.js';
 import { CARS } from './data/cars.js';
-import { carTop, carSide } from './sprites.js';
+import { carTop, carSide, SHAPE } from './sprites.js';
 
 // Pixel street plan for browsers without WebGL. Keep the same addresses and route coordinates.
 function streets() {
@@ -148,7 +148,8 @@ export function create2D(canvas) {
     });
     town.cars.forEach((c,i) => {
       const p = position(town,c,i);
-      carTop(ctx,p.x,p.z,p.dir,CARS[c.model].shape,c.paint,c.cond,p.parked ? .6 : 1.25);
+      const {shape} = CARS[c.model];
+      carTop(ctx,p.x,p.z,p.dir,shape,c.paint,c.cond,p.parked ? Math.min(.6, PARKED_LENGTH / SHAPE[shape].L) : 1.25);
     });
   }
   function thumbnail(type, paint) {

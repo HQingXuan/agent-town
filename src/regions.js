@@ -72,13 +72,24 @@ export function orbitCamera(aspect=328/222) {
   const distance=()=>Math.max(state.dist,closest());
   // Never flat enough to see the horizon, and steeper up close so the eye stays above the roofs.
   const pitch=()=>clamp(state.tilt,Math.max(.4,Math.asin(Math.min(.9,26/distance()))),1.45);
+  // The eye rises over buildings without touching the chosen tilt. The rise ramps in from a
+  // distance, so turning, zooming and panning never make it jump.
+  let solids=[];
   function eye() {
     const p=pitch(), dist=distance(), flat=dist*Math.cos(p);
-    return [state.x+flat*Math.sin(state.yaw), dist*Math.sin(p), state.z+flat*Math.cos(state.yaw)];
+    const x=state.x+flat*Math.sin(state.yaw), z=state.z+flat*Math.cos(state.yaw);
+    const margin=1+1.2*Math.max(1,dist*.02); // clears the near plane
+    let y=dist*Math.sin(p);
+    for (const {min,max} of solids) {
+      const gap=Math.hypot(Math.max(min.x-x,0,x-max.x), Math.max(min.z-z,0,z-max.z));
+      y=Math.max(y, max.y+margin-1.5*Math.max(0,gap-margin));
+    }
+    return [x,y,z];
   }
   // Ground point under a screen position; nx and ny run from -1 to 1, ny upward.
   function ground(nx,ny) {
-    const p=pitch(), sin=Math.sin(state.yaw), cos=Math.cos(state.yaw), [x,y,z]=eye();
+    const sin=Math.sin(state.yaw), cos=Math.cos(state.yaw), [x,y,z]=eye();
+    const p=Math.atan2(y, Math.hypot(x-state.x, z-state.z)); // the angle actually looked down
     const right=clamp(nx,-1,1)*tan*aspect, up=clamp(ny,-1,1)*tan;
     const forward=Math.cos(p)+up*Math.sin(p), t=y/(Math.sin(p)-up*Math.cos(p));
     return [x+t*(right*cos-forward*sin), z-t*(right*sin+forward*cos)];
@@ -101,6 +112,7 @@ export function orbitCamera(aspect=328/222) {
   }
   return {
     state, distance, pitch, eye, ground,
+    set solids(boxes) { solids=boxes; },
     reset(region) { Object.assign(state,DEFAULT,{x:region.x,z:0}); },
     // Scaling about the ground point under the pointer keeps that point under the pointer.
     zoom(town,factor,nx=0,ny=0) {

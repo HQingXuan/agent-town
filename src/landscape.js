@@ -11,7 +11,7 @@ const plaster=['#e1d6bd','#f7e7cc','#e1e4dd','#f3cfab','#cfddda'];
 
 export function landscape(scene) {
   const random=rng(359), pick=list=>list[Math.floor(random()*list.length)];
-  const {box:b,ball,finish}=batch(scene,false);
+  const {box:b,ball,finish,solid}=batch(scene,false);
   const layer=(c,x,z,w,d,y=.08)=>b(c,x,y-.1,z,w,.2,d);
   // Below the furthest ground ray, with extra room for the corners of the viewport.
   b('#50b9ca',0,-3,0,12000,3,12000);
@@ -67,7 +67,7 @@ export function landscape(scene) {
   scene.add(new T.Mesh(hills,new T.MeshLambertMaterial({vertexColors:true,flatShading:true,side:T.DoubleSide})));
 
   function block(draw,x,z,w,d,high=false) {
-    const {box,ball}=draw, roof=pick(roofs),h=high?23+Math.floor(random()*4)*7:10+Math.floor(random()*2)*6;
+    const built=draw.solid(), {box,ball}=draw, roof=pick(roofs),h=high?23+Math.floor(random()*4)*7:10+Math.floor(random()*2)*6;
     box(pick(plaster),x,h/2-.1,z,w,h,d);
     if(high) {
       box('#bbbdb5',x,h,z,w+1,1,d+1);
@@ -82,9 +82,10 @@ export function landscape(scene) {
       box('#6f8a97',x+s*w/2,h-4,z,d*.03,3,d*.52);
     }
     box(slate,x-w*.27,3,z+d/2,4,6,.8);
+    built();
     if(random()<.45) ball(pick(leaves),x+w*.55,5,z+d*.5,4,7,4);
   }
-  const suburb={box:b,ball};
+  const suburb={box:b,ball,solid};
   function street(x,z,w,d) {
     const vertical=w<d;
     layer(road,x,z,w,d,vertical?.18:.11);

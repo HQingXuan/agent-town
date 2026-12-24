@@ -2,6 +2,9 @@ import { center, plotAt, regionById, factorySpaces, districtSpaces } from './reg
 export const plots = center.plots;
 export const factoryIndex = town => town.lots.findIndex(l => l?.type === 'factory');
 
+// Parked cars are shrunk to this length, which leaves a gap between the factory's two rows.
+export const PARKED_LENGTH = 8.5;
+
 // Sample the center of each lane once. Arc length keeps a car moving at constant
 // speed through curved junctions and the semicircles at each loading bay.
 const paths = new Map();
@@ -48,7 +51,7 @@ export function position(town, car, index) {
       const district = regionById(town.districts[1+Math.floor((index-factorySpaces)/districtSpaces)]);
       return { x:district.parking + (index%6-2.5)*8, z:38, dir:'N', parked:true };
     }
-    return { x: home.x + (index % 6 - 2.5) * 8, z: sign * (17 + Math.floor(index / 6) * 9), dir: sign > 0 ? 'N' : 'S', parked: true };
+    return { x: home.x + (index % 6 - 2.5) * 8, z: sign * (16.5 + Math.floor(index / 6) * 10), dir: sign > 0 ? 'N' : 'S', parked: true };
   }
   const to = plotAt(town,car.route);
   const {points,length} = car.progress < .5 ? route(home,to) : route(to,home);

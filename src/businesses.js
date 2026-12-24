@@ -9,6 +9,15 @@ const red='#e74a39', wood='#b7743d', rubber='#252f41', sides=[-1,1];
 const names={factory:'自動車工場', shop:'整備工場', market:'青果市場', depot:'宅配便', freight:'運輸倉庫', airport:'航空貨物'};
 const tire=new T.TorusGeometry(2.4,.86,6,16), tread=new T.MeshStandardMaterial({color:rubber,flatShading:true});
 
+// Puts a business on its site, facing the avenue, and records its volume for the camera.
+export function place(site, model, z) {
+  const b=model.clone(), sign=Math.sign(z);
+  if(sign>0) b.rotation.y=Math.PI;
+  b.position.set(0,.3,sign*8); site.add(b);
+  site.updateMatrixWorld(true);
+  site.userData.solids=[new T.Box3().setFromObject(b)];
+}
+
 export function building(type) {
   const g=new T.Group(), color=BUILDINGS[type].color;
   const {box:b,ball,finish}=batch(g);

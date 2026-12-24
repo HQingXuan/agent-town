@@ -26,6 +26,9 @@ export function sign(parent, text, bg, x, y, z, w, h, vertical = false) {
 
 const cube=new T.BoxGeometry(), crown=new T.IcosahedronGeometry(1,0);
 const scenery=new T.MeshStandardMaterial({roughness:.92,flatShading:true});
+const unit=new T.Box3(new T.Vector3(-.5,-.5,-.5),new T.Vector3(.5,.5,.5));
+// Volumes of everything built in the visible parts of the scene.
+export const solidsIn = scene => [scene,...scene.children.filter(o=>o.visible)].flatMap(o=>o.userData.solids ?? []);
 export function batch(parent, shadows=true) {
   const boxes=[], crowns=[], matrix = new T.Object3D();
   function put(list,color,x,y,z,w,h,d,rx=0,ry=0,rz=0) {
@@ -38,7 +41,16 @@ export function batch(parent, shadows=true) {
     list.forEach(([m,c],i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,c);});
     mesh.castShadow=mesh.receiveShadow=shadows; parent.add(mesh);
   }
-  return { box:(...args)=>put(boxes,...args), ball:(...args)=>put(crowns,...args),
+  // Call before drawing a building and call the result after it: the camera stays out of that volume.
+  function solid() {
+    const from=boxes.length;
+    return () => {
+      const bounds=new T.Box3();
+      for (const [m] of boxes.slice(from)) bounds.union(unit.clone().applyMatrix4(m));
+      (parent.userData.solids ||= []).push(bounds);
+    };
+  }
+  return { solid, box:(...args)=>put(boxes,...args), ball:(...args)=>put(crowns,...args),
     finish(){ flush(boxes,cube); flush(crowns,crown); } };
 }
 
@@ -60,7 +72,7 @@ export function rearFacade(b,x,y,z,w,h) {
 
 export function district(scene) {
   const r=rng(427), pick=xs=>xs[Math.floor(r()*xs.length)];
-  const {box:b,ball,finish}=batch(scene);
+  const {box:b,ball,finish,solid}=batch(scene);
   const ground=(color,x,z,w,d,h=.12)=>b(color,x,h-.05,z,w,.1,d);
   b('#c7c4b9',0,-1,7,384,2,394);
   // A shopping avenue, a north-south boulevard and smaller residential streets.
@@ -126,7 +138,7 @@ export function district(scene) {
     b('#f4ecda',x,.54,z,4.3,.89,3.9); b('#6e9462',x,1,z,3.9,.4,3.4); tree(x,z,pink,k);
   }
   for(const s of [-1,1]) {
-    for(const x of [-135,-70,-18,20,83,135]) planter(x,13*s,(x===-70||x===135||x===20)&&s<0 || x===83&&s>0,.7+r()*.35);
+    for(const x of [-135,-70,-18,18,83,135]) planter(x,13*s,(x===-70||x===135||x===18)&&s<0 || x===83&&s>0,.7+r()*.35);
     for(const z of [-72,-35,38,67,135]) planter(11*s,z,z===38,.78);
     for(const x of [-124,-92,-38,43,115]) planter(x,78*s,x===43||x===-124,.94);
   }
@@ -153,6 +165,7 @@ export function district(scene) {
   const walls=['#ffe5bc','#f6ebd9','#f8f2e6','#d5e3dc','#ffd2ba','#eddcca','#f6e5c4'];
   const roofs=['#4c6479','#4e7284','#497575','#9d6050','#566279'];
   function house(x,z,w,d,floors,style,shop=false) {
+    const built=solid();
     const h=8+floors*7, wall=pick(walls), roof=pick(roofs), f=z+d/2;
     const [label,accent]=stores[style%stores.length];
     b(wall,x,h/2,z,w,h,d);
@@ -215,6 +228,7 @@ export function district(scene) {
       b(roof,x,7.3,f+1,7,.6,2.4);
       for(const side of [-1,1]) b('#80a0ac',x+side*w*.3,4.5,f+.18,w*.24,3.5,.42);
     }
+    built();
   }
 
   // Lived-in perimeter blocks and narrow shops between the developable parcels.
@@ -247,13 +261,14 @@ export function district(scene) {
   }
   // Corner stores, lanterns and overhead direction boards give the junctions distinct landmarks.
   for (const [x,z] of [[-76,-41],[76,41]]) {
-    const front=z+9.5;
+    const front=z+9.5, built=solid();
     for(const [i,color] of ['#208f76',ivory,'#f69239'].entries())
       b(color,x,7.2+i*.84,front+1.56,15.65,.85,.45);
     b('#2e7661',x-7,10.6,front+2.7,.5,21,.5);
     b(ivory,x-7,19.5,front+2.7,6.4,6,1);
     sign(scene,'24H','#208f76',x-7,19.5,front+3.24,6.1,3);
     b('#f69239',x-7,17.57,front+3.25,6.1,.75,.11);
+    built();
   }
   for(const [x,z] of [[76,-41],[-76,41]]) {
     const f=z+9.5;

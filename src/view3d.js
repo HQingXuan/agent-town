@@ -5,11 +5,11 @@ const box = (w, h, d, m) => { const g = new THREE.Mesh(new THREE.BoxGeometry(w, 
 const at = (o, x, y, z) => { o.position.set(x, y, z); return o; };
 
 import { buildCar, SPEC } from './vehicles.js';
-import { building } from './businesses.js';
-import { batch, district, emptyPlot, sign } from './district.js';
+import { building, place } from './businesses.js';
+import { batch, district, emptyPlot, sign, solidsIn } from './district.js';
 import { CARS } from './data/cars.js';
 import { BUILDINGS } from './data/economy.js';
-import { position } from './map.js';
+import { position, PARKED_LENGTH } from './map.js';
 import { center, heights, port, plotAt, ownedRegions, orbitCamera, FOV } from './regions.js';
 import { landscape } from './landscape.js';
 import { harbor, hillside } from './neighborhoods.js';
@@ -95,12 +95,13 @@ export function create3D(canvas) {
       slab('#78859a', 0, .3, -sign*20, 48, .37, 15);
       const drive = Math.abs(z)-24;
       slab('#78859a', 0, .28, -sign*(18+drive/2), 13, .5, drive);
+      // The factory's two rows of parked cars need deeper bays.
+      const factory = lot.type === 'factory';
+      if (factory) slab('#78859a', 0, .3, -sign*11.5, 48, .37, 10);
       for(let i=-3;i<=3;i++) {
-        slab(white,8*i,.55,-sign*17, .24,.06,8.7);
+        slab(white,8*i,.55,-sign*(factory?16.5:17), .24,.06,factory?20:8.7);
       }
-      const b = models.get(lot.type).clone();
-      if(sign>0) b.rotation.y=Math.PI;
-      g.add(at(b, 0, .3, sign*8));
+      place(g, models.get(lot.type), z);
       for (const side of [-1,1]) slab('#49a463', side*23, 1.4, sign*8, 2, 2.8, 24);
       finish();
     });
@@ -108,13 +109,15 @@ export function create3D(canvas) {
     for (const c of town.cars) if (!cars.has(c)) {
       const m = buildCar(CARS[c.model].shape, c.paint, c.model); cars.set(c,m); scene.add(m);
     }
+    avoidBuildings();
   }
+  function avoidBuildings() { rig.solids = solidsIn(scene); frame(); }
   const yaw = { E: 0, W: Math.PI, N: Math.PI/2, S: -Math.PI/2 };
   function draw(town) {
     town.cars.forEach((c, i) => {
       const p = position(town,c,i), m = cars.get(c);
       at(m, p.x, .59, p.z); m.rotation.y = p.yaw ?? yaw[p.dir];
-      m.scale.setScalar(p.parked ? Math.min(.85, 10 / SPEC[CARS[c.model].shape].L) : Math.min(1.13, 16 / SPEC[CARS[c.model].shape].L));
+      m.scale.setScalar(p.parked ? Math.min(.85, PARKED_LENGTH / SPEC[CARS[c.model].shape].L) : Math.min(1.13, 16 / SPEC[CARS[c.model].shape].L));
     });
     renderer.render(scene, camera);
   }
@@ -218,7 +221,7 @@ export function create3D(canvas) {
     group.visible=true; showDistrict(region,true);
     if (!town.districts.includes(region.id)) for(const p of region.plots) pads.get(p).visible=true;
     const saved={...rig.state};
-    rig.reset(region); frame();
+    rig.reset(region); avoidBuildings();
     renderer.setSize(656,444,false); renderer.render(scene,camera);
     const image=canvas.toDataURL('image/jpeg',.92);
     renderer.setSize(1476,999,false);
