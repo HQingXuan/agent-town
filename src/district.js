@@ -24,7 +24,9 @@ export function sign(parent, text, bg, x, y, z, w, h, vertical = false) {
   return mesh;
 }
 
-export function batch(parent) {
+const cube=new T.BoxGeometry(), crown=new T.IcosahedronGeometry(1,0);
+const scenery=new T.MeshStandardMaterial({roughness:.92,flatShading:true});
+export function batch(parent, shadows=true) {
   const boxes=[], crowns=[], matrix = new T.Object3D();
   function put(list,color,x,y,z,w,h,d,rx=0,ry=0,rz=0) {
     matrix.position.set(x,y,z); matrix.scale.set(w,h,d); matrix.rotation.set(rx,ry,rz);
@@ -32,19 +34,19 @@ export function batch(parent) {
   }
   function flush(list, geometry) {
     if (!list.length) return;
-    const mesh=new T.InstancedMesh(geometry,new T.MeshStandardMaterial({roughness:.92,flatShading:true}),list.length);
+    const mesh=new T.InstancedMesh(geometry,scenery,list.length);
     list.forEach(([m,c],i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,c);});
-    mesh.castShadow=mesh.receiveShadow=true; parent.add(mesh);
+    mesh.castShadow=mesh.receiveShadow=shadows; parent.add(mesh);
   }
   return { box:(...args)=>put(boxes,...args), ball:(...args)=>put(crowns,...args),
-    finish(){ flush(boxes,new T.BoxGeometry()); flush(crowns,new T.IcosahedronGeometry(1,0)); } };
+    finish(){ flush(boxes,cube); flush(crowns,crown); } };
 }
 
 export function district(scene) {
   const r=rng(427), pick=xs=>xs[Math.floor(r()*xs.length)];
   const {box:b,ball,finish}=batch(scene);
   const ground=(color,x,z,w,d,h=.12)=>b(color,x,h-.05,z,w,.1,d);
-  b('#c7c4b9',0,-1,0,384,2,590);
+  b('#c7c4b9',0,-1,7,384,2,394);
   // A shopping avenue, a north-south boulevard and smaller residential streets.
   const cross=[-149,0,149], rows=[-95,0,85,161];
   for(const z of rows) {
@@ -205,7 +207,7 @@ export function district(scene) {
       house(x,-119,21.8,24,1+Math.floor(r()*5),i+10,true);
       house(x,140,21.6,22,1+Math.floor(r()*2),i+14,false);
     }
-    house(x,-162,22,30,4+Math.floor(r()*4),i+11);
+    if(cross.every(q=>Math.abs(x-q)>20)) house(x,-162,22,30,4+Math.floor(r()*4),i+11);
   }
   for(const x of [-76,76]) for(const s of [-1,1]) {
     house(x,s*41,15,19,1,x<0?3:2,true);

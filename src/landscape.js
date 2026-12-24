@@ -1,0 +1,196 @@
+// The railway and shoreline stay in place when an expansion replaces the local streets.
+import * as T from '../vendor/three/three.module.min.js';
+import { batch } from './district.js';
+import { rng } from './race.js';
+import { heights, port } from './regions.js';
+
+const road='#687481', stone='#bac0b6', cream='#fff2d4', slate='#455972';
+const leaves=['#368364','#579d62','#72af62','#95be59','#488e72'];
+const roofs=['#557487','#a55f49','#536379','#447d77','#697591'];
+const plaster=['#e1d6bd','#f7e7cc','#e1e4dd','#f3cfab','#cfddda'];
+
+export function landscape(scene) {
+  const random=rng(359), pick=list=>list[Math.floor(random()*list.length)];
+  const {box:b,ball,finish}=batch(scene,false);
+  const layer=(c,x,z,w,d,y=.08)=>b(c,x,y-.1,z,w,.2,d);
+  // Below the furthest ground ray, with extra room for the corners of the viewport.
+  b('#50b9ca',0,-3,0,12000,3,12000);
+  b('#95bb76',-2904,-2.05,0,6192,4,12000);
+  for(let i=0;i<1900;i++) {
+    const x=196+random()*1420,z=random()*2700-1350;
+    if(x>640 || Math.abs(z)>205) layer(i%4?'#80d2d2':'#c8efdc',x,z,3+random()*16,.8,-1.36);
+  }
+  function grove(x,z,size=1,y=0) {
+    b('#75523c',x,y+5*size,z,1.6*size,10*size,1.6*size);
+    ball(pick(leaves),x,y+10*size,z,7*size,(7+random()*6)*size,7*size,0,random()*4);
+  }
+  // Sand, tidal rocks and little wooded islands interrupt the seawall beyond the docks.
+  for(const [cx,cz,r] of [[365,-421,186],[344,561,146],[420,963,250],[400,-900,220],
+    [812,120,150],[641,-552,83],[529,474,56],[1080,-248,126],[960,800,340]]) {
+    for(let i=0;i<16;i++) {
+      const z=cz+(random()-.5)*r,w=(.21+random()*.39)*r;
+      const x=Math.max(166+w,cx+(random()-.5)*r);
+      ball('#efcf91',x,-4,z,w,7,w*.81);
+      ball('#609963',x,-5,z,w*.87,w*.44,w*.71);
+      for(let k=0;k<4;k++) ball(pick(leaves),x+(random()-.5)*w*.64,w*.29,z+(random()-.5)*w*.5,11,16,11);
+    }
+  }
+  for(const s of [-1,1]) for(let j=0;j<144;j++) {
+    const z=s*(j*6+230), size=11+8*Math.sin(j*.18)+random()*9;
+    ball('#e6cc92',191,-1,z,size,3,size,0,j);
+    ball('#83b56b',187,-1,z,size*.88,5,size*.88,0,j);
+    if(j%3===0) grove(179,z,.6+random(),2);
+  }
+  // A faceted ridge runs down the west side and wraps round the northern suburbs.
+  const points=[], colors=[], rgb=new T.Color(), grid=[];
+  for(let j=0;j<=90;j++) {
+    const row=[]; grid.push(row);
+    for(let i=0;i<=55;i++) {
+      const x=186-38*i-random()*20,z=(j-45)*38+random()*20;
+      const rise=Math.max(-x-606, -z-(x<-230?310:470), z-1090);
+      const y=Math.min(1,Math.max(0,rise/245))*(115+54*Math.sin(z*.012+x*.017)+random()*78)-2;
+      const p=[x,y,z]; row.push(p);
+      if(y>0) for(let k=0;k<(rise<340?4:1);k++)
+        ball(pick(leaves),x+random()*24-12,y+6,z+random()*24-12,13+random()*10,15+random()*16,16);
+      if(!i || !j) continue;
+      const prev=grid[j-1];
+      for(const tri of [[row[i-1],p,prev[i]],[prev[i],prev[i-1],row[i-1]]]) {
+        rgb.set(pick(['#61965e','#72a25f','#68a86d','#588f69']));
+        for(const v of tri) {points.push(...v);colors.push(rgb.r,rgb.g,rgb.b);}
+      }
+    }
+  }
+  const hills=new T.BufferGeometry();
+  hills.setAttribute('position',new T.Float32BufferAttribute(points,3));
+  hills.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+  hills.computeVertexNormals();
+  scene.add(new T.Mesh(hills,new T.MeshLambertMaterial({vertexColors:true,flatShading:true,side:T.DoubleSide})));
+
+  function block(draw,x,z,w,d,high=false) {
+    const {box,ball}=draw, roof=pick(roofs),h=high?23+Math.floor(random()*4)*7:10+Math.floor(random()*2)*6;
+    box(pick(plaster),x,h/2-.1,z,w,h,d);
+    if(high) {
+      box('#bbbdb5',x,h,z,w+1,1,d+1);
+      box(cream,x+w*.21,h+2,z,6,5,7);
+    } else for(const s of [-1,1]) box(roof,x,h+1.6,z+s*d*.24,w+2,1.3,d*.6+1,s*.34);
+    for(const s of [-1,1]) {
+      for(let y=h-4;y>=4;y-=7) {
+        box('#628496',x,y,z+s*d/2,w*.8,3,.6);
+        box(cream,x,y,z+s*(d/2+.33),.69,3,.38);
+        if(high) box('#eadfc8',x,y-2,z+s*(d/2+.7),w,1.6,2);
+      }
+      box('#6f8a97',x+s*w/2,h-4,z,d*.03,3,d*.52);
+    }
+    box(slate,x-w*.27,3,z+d/2,4,6,.8);
+    if(random()<.45) ball(pick(leaves),x+w*.55,5,z+d*.5,4,7,4);
+  }
+  const suburb={box:b,ball};
+  function street(x,z,w,d) {
+    const vertical=w<d;
+    layer(road,x,z,w,d,vertical?.18:.11);
+    const len=Math.max(w,d);
+    for(let j=6-len/2;j<len/2;j+=12)
+      layer(cream,x+(vertical?0:j),z+(vertical?j:0),vertical?.45:5,vertical?5:.45,vertical?.26:.16);
+  }
+  // Blocks give way to irrigated strips and farm lanes south of the canal.
+  function field(x,z,w,d) {
+    layer('#d6ca8a',x,z,w,d,.02);
+    for(let j=0;j<3;j++) {
+      const a=x+w*(j-1)/3;
+      layer(pick(['#b3c957','#7bb062','#e7c655','#a7cb75','#92beb0']),a,z,w/3-2,d-3,.12);
+      for(let i=-2;i<=2;i++) layer('#d2dc84',a+i*w/17,z,.48,d-6,.2);
+    }
+  }
+  for(const x of [-149,0,149]) {
+    street(x,-365,16,235);
+    street(x,693,16,891);
+  }
+  street(-487,670,15,940);
+  street(-328,671,11,904);
+  for(const z of [-391,-299,-208,224,320,416,512,608,704,800,896,992]) {
+    const left=z===-299?-487:z<0?-149:-487;
+    street((left+149)/2,z,149-left,12);
+    for(const x of [-410,-245,-75,75]) {
+      if(x<left || (z<0 && x<-190)) continue;
+      const mid=z+(z<0?-45:48);
+      if((z>300 && random()<.53) || z>600 || z===-391) {
+        field(x,mid,122,73);
+        for(let i=0;i<4;i++) grove(x-57+i*31,mid+38,.7+random()*.48);
+      } else {
+        layer('#cbc9b3',x,mid,125,74,.01);
+        for(let j=-1;j<=1;j+=2) for(let i=-2;i<=2;i++) {
+          const a=x+i*24, c=mid+j*19;
+          if(random()<.19) grove(a,c,1.3);
+          else block(suburb,a,c,18+random()*4,18+random()*6,random()<.29);
+        }
+        street(x,mid,x<-190?162:149,6);
+      }
+    }
+  }
+  for(let i=0;i<13;i++) block(suburb,-470+i*22,193,19,19,i%4===2);
+  for(let i=0;i<220;i++) {
+    const x=-570+random()*365,z=-233-random()*88;
+    if(Math.abs(x+487)>21 && Math.abs(z+299)>18) grove(x,z,.75+random()*1.65);
+  }
+  for(let i=0;i<160;i++) {
+    const z=random()*1120-150;
+    if(Math.abs(z)>29 && Math.abs(z-112)>28) grove(-580+random()*61,z,1+random()*1.5);
+  }
+  street(-616,0,72,18);
+  street(-487,-249.5,15,99);
+  layer(road,-487,122,15,22,.62);
+  for(const x of [-495,-479]) b('#ac5039',x,1.6,122,.8,2.4,20);
+  for(let i=0;i<9;i++) grove(-171,-224-19*i,.72+random()*.45);
+  // The canal runs up to the foothills. The elevated track crosses the bay into a tunnel.
+  layer('#55b3be',-659,122,118,17,.25);
+  for(const z of [113,131]) b(stone,-659,.7,z,118,1.5,2);
+  for(const s of [-1,1]) {
+    b('#898d91',s*516,-.8,103,648,3,16);
+    for(let x=193;x<840;x+=2.4) b('#776054',x*s,.75,103,.9,.1,11);
+    for(const z of [99,107]) b('#ced6d6',s*516,1,z,648,.47,.6);
+    for(let x=208;x<840;x+=34) {
+      b(slate,x*s,8,96,.65,16,.65);
+      b(slate,x*s,16,101,.56,.64,12);
+      if(s===1 && x>290) b(stone,x,-2,103,5,5,19);
+    }
+    b(slate,s*516,15.8,103,648,.17,.17);
+    const x=s>0?690:-644;
+    ball('#598f5e',x+s*75,0,103,87,57,67);
+    b(stone,x,9,103,10,23,25);
+    b('#243447',x-s*5,8,103,1,17,15);
+  }
+  finish();
+
+  // No empty expansion pads until purchase. Preview and ownership switch the whole group.
+  const outside=new Map();
+  for(const region of [heights,port]) {
+    const group=new T.Group(), draw=batch(group), west=region===heights;
+    scene.add(group); outside.set(region,group);
+    const length=west?388:159, x=(192+length/2)*(west?-1:1);
+    draw.box('#c8c5ac',x,-1,0,length,2,west?342:236);
+    for(const z of [-95,0,85,161]) {
+      if(!west && z===161) continue;
+      const span=west?(z===0?388:295):143;
+      draw.box(road,(192+span/2)*(west?-1:1),.07,z,span,.1,z===0?19:13);
+      for(let i=6;i<span;i+=9) draw.box(cream,(192+i)*(west?-1:1),.23,z,5,.08,.38);
+    }
+    if(west) {
+      draw.box('#4aabb2',-396,.22,122,408,.22,17);
+      for(const z of [113,131]) draw.box(stone,-396,.57,z,408,1.3,1.6);
+      draw.box(road,-487,.21,0,15,.33,400);
+    } else {
+      draw.box(road,335,.19,-5,12,.2,180);
+      draw.box('#ccc9b4',229,-1,170,74,2,78);
+      draw.box(road,228,.1,161,72,.18,10);
+      for(const a of [210,242]) for(const z of [143,187]) block(draw,a,z,22,17);
+    }
+    for(let i=0;i<(west?10:5);i++) {
+      const a=(208+i*27)*(west?-1:1);
+      if(west && a<-470) continue;
+      for(const z of west?[-141,-67,-34,39,66,145]:[-63,-34,37,66])
+        block(draw,a,z,22,19,random()<.2);
+    }
+    draw.finish();
+  }
+  return (region,visible)=>{if(outside.has(region)) outside.get(region).visible=!visible;};
+}

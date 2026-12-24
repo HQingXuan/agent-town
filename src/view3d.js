@@ -10,6 +10,7 @@ import { CARS } from './data/cars.js';
 import { BUILDINGS } from './data/economy.js';
 import { position } from './map.js';
 import { center, heights, port, plotAt, ownedRegions, orbitCamera, FOV } from './regions.js';
+import { landscape } from './landscape.js';
 import { harbor, hillside } from './neighborhoods.js';
 import { rng } from './race.js';
 
@@ -115,6 +116,9 @@ export function create3D(canvas) {
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(FOV, 328/222, 1, 6000);
   const rig = orbitCamera();
   const sun = light(scene);
+  scene.fog = new THREE.Fog('#c6e6e8');
+  scene.background = scene.fog.color;
+  const showDistrict = landscape(scene);
   const train = district(scene);
   const areas = new Map(), pads = new Map();
   let ferry;
@@ -132,7 +136,7 @@ export function create3D(canvas) {
   function animate(dt) {
     if (reducedMotion) return;
     train.position.x += dt * 26;
-    if (train.position.x > 670) train.position.x -= 1340;
+    if (train.position.x > 776) train.position.x -= 1506;
     if (ferry) {
       ferry.position.x += dt*8;
       if (ferry.position.x>610) ferry.position.x-=300;
@@ -144,7 +148,10 @@ export function create3D(canvas) {
   function sync(town) {
     const owned=ownedRegions(town);
     for (const region of owned) prepare(region);
-    for (const [region,group] of areas) group.visible=owned.includes(region);
+    for (const [region,group] of areas) {
+      group.visible=owned.includes(region);
+      showDistrict(region,group.visible);
+    }
     for (const [i,site] of sites) if (i>=town.lots.length) { scene.remove(site); sites.delete(i); }
 
     town.lots.forEach((lot, i) => {
@@ -257,6 +264,7 @@ export function create3D(canvas) {
   }
   function frame() {
     const {x,z} = rig.state, dist = rig.distance();
+    scene.fog.near=dist*.87+45; scene.fog.far=dist+1000;
     camera.position.set(...rig.eye()); camera.lookAt(x,0,z);
     camera.near = Math.max(1,dist*.02); // keeps road markings from flickering far out
     camera.updateProjectionMatrix(); camera.updateMatrixWorld();
@@ -277,7 +285,7 @@ export function create3D(canvas) {
   function preview(town,region) {
     prepare(region);
     const group=areas.get(region);
-    group.visible=true;
+    group.visible=true; showDistrict(region,true);
     if (!town.districts.includes(region.id)) for(const p of region.plots) pads.get(p).visible=true;
     const saved={...rig.state};
     rig.reset(region); frame();

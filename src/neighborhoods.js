@@ -39,15 +39,6 @@ function street(scene,region) {
       for(let i=-1;i<=1;i++) ball(i===-1?'#36edba':'#5e6e7d',x+s*3+i*1.4,10.6,s*11+.6,.58,.58,.27);
     }
   }
-  // Rails run from the hillside station, through Sakuragawa and out over the bay.
-  b('#898d91',396*side,-1,103,408,3.4,16);
-  for(let x=193;x<600;x+=2.4) b('#776054',x*side,.75,103,.9,.1,11);
-  for(const z of [99,107]) b('#ced6d6',396*side,1,z,408,.47,.6);
-  for(let x=208;x<600;x+=34) {
-    b(tile,x*side,8,96,.65,16,.65);
-    b(tile,x*side,16,101,.56,.64,12);
-  }
-  b(tile,396*side,15.8,103,408,.17,.17);
   const end=side>0?468:580, mid=side*(192+end)/2, length=end-192;
   b(asphalt,mid,.07,0,length,.1,19);
   for(const s of pair) {
@@ -75,8 +66,12 @@ function street(scene,region) {
 
 export function hillside(scene) {
   const {b,ball,tree,beam,road,finish,random}=street(scene,heights);
-  b('#d5c6ad',-396,-1,0,408,2,590);
+  b('#d5c6ad',-340,-.5,0,296,1,340);
   road(-487,0,400); road(-204,41,82);
+  b(asphalt,-339.5,.08,169,295,.15,9);
+  b(asphalt,-198,.09,165,12,.16,17);
+  b(asphalt,-188,.09,-151,9,.16,122);
+  b(asphalt,-169,.13,-208,40,.16,12);
   b(asphalt,-339,.1,81,295,.18,12);
   for(let x=-476;x<-192;x+=9) b(cream,x,.24,81,5,.1,.36);
   // Stepped stone embankments and narrow streets climbing the slope.
@@ -93,7 +88,7 @@ export function hillside(scene) {
   }
   for(let i=0;i<65;i++) {
     const x=-600+random()*72,z=random()*380-200;
-    if (Math.abs(z)<30) continue;
+    if (Math.abs(z)<45 || Math.abs(z-111)<49) continue;
     ball('#7d9d65',x,0,z,30,12+random()*28,30);
     tree(x,z,20,1+random(),true);
   }
@@ -210,7 +205,7 @@ export function hillside(scene) {
 
 export function harbor(scene) {
   const {b,ball,tree,beam,road,finish,random}=street(scene,port);
-  b('#50b9ca',416,-3,0,448,3,590);
+
   for(let j=0;j<800;j++) b(j%3?'#8ed6db':'#cfefdf',194+random()*420,-1.39,random()*410-205,1+random()*8,.08,.35+random()*.52);
   function quay(x,z,w,d) {
     b('#85969b',x,-1.65,z,w,3.1,d);
@@ -227,8 +222,11 @@ export function harbor(scene) {
   quay(396,49,78,72);
   quay(282,-130,180,75);
   quay(231,178,78,94);
-  b('#9cabad',192,0,122,2,1,17);
+  // The canal opens into the harbor between two quays.
   road(319,-38,107);
+  b(asphalt,255,.1,-95,126,.18,12);
+  b(asphalt,228,.1,161,72,.18,9);
+  b(asphalt,198,.11,84,12,.2,13);
   road(204,39,78);
   // Ferry terminal entrance and the covered fish market, facing the street.
   function market(x,z,w,accent,text) {
@@ -257,7 +255,7 @@ export function harbor(scene) {
   for(const x of [207,228,249]) {
     market(x,150,19,x===228?red:'#27718c','港町');
     tree(x+3,133,0,.82);
-    for(let j=0;j<3;j++) container(x,0,169+j*9,colors[j]);
+    for(let j=0;j<3;j++) container(x,0,174+j*9,colors[j]);
   }
   for(const x of [284,349,429]) {
     b(steel,x,5.8,24,.72,12,.72);

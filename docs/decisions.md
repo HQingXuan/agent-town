@@ -41,3 +41,6 @@ Alex found nothing to do after a few minutes of buying cars and setting routes, 
 
 ## 2026-12-24: free camera
 - **The 3D town has a perspective camera that orbits a point on the ground** (`orbitCamera` in `src/regions.js`, no OrbitControls). Cost: the flat 2D fallback keeps its own `townCamera`, so there are two sets of camera rules, and the plain edges of the ground are now visible until scenery catches up.
+
+## 2026-12-24: scenery beyond the plots
+- **The coast, hills and rail line stay in place during expansion.** A preview or purchase swaps out the ordinary streets on that land. Cost: both versions of a visited neighborhood stay in memory. Distant scenery shares instanced primitives and skips the shadow pass.
