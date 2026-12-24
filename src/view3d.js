@@ -55,12 +55,14 @@ export function create3D(canvas) {
   const showDistrict = landscape(scene);
   const train = district(scene);
   const areas = new Map(), pads = new Map();
+  const animations = new Map();
   let ferry;
   function prepare(region) {
     if (areas.has(region)) return;
     const group = new THREE.Group(); scene.add(group);
-    // Only the port returns something that moves.
-    ferry = scenery[region.id]?.(group) ?? ferry;
+    const motion = scenery[region.id]?.(group);
+    if (region.id === 'port') ferry = motion;
+    else if (motion) animations.set(group,motion);
     region.plots.forEach((p,i)=>pads.set(p,emptyPlot(group,p,i)));
     areas.set(region,group);
   }
@@ -69,6 +71,7 @@ export function create3D(canvas) {
 
   function animate(dt) {
     if (reducedMotion) return;
+    for (const [group,move] of animations) if (group.visible) move(dt);
     train.position.x += dt * 26;
     if (train.position.x > 776) train.position.x -= 1506;
     rideRails(train);

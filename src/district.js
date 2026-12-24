@@ -29,7 +29,7 @@ const scenery=new T.MeshStandardMaterial({roughness:.92,flatShading:true});
 const unit=new T.Box3(new T.Vector3(-.5,-.5,-.5),new T.Vector3(.5,.5,.5));
 // Volumes of everything built in the visible parts of the scene.
 export const solidsIn = scene => [scene,...scene.children.filter(o=>o.visible)].flatMap(o=>o.userData.solids ?? []);
-export function batch(parent, shadows=true) {
+export function batch(parent, shadows=true, material=scenery) {
   const boxes=[], crowns=[], matrix = new T.Object3D();
   function put(list,color,x,y,z,w,h,d,rx=0,ry=0,rz=0) {
     matrix.position.set(x,y,z); matrix.scale.set(w,h,d); matrix.rotation.set(rx,ry,rz);
@@ -37,7 +37,7 @@ export function batch(parent, shadows=true) {
   }
   function flush(list, geometry) {
     if (!list.length) return;
-    const mesh=new T.InstancedMesh(geometry,scenery,list.length);
+    const mesh=new T.InstancedMesh(geometry,material,list.length);
     list.forEach(([m,c],i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,c);});
     mesh.castShadow=mesh.receiveShadow=shadows; parent.add(mesh);
   }
