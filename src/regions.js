@@ -1,3 +1,4 @@
+import { CARS } from './data/cars.js';
 import { fresh } from './progress.js';
 
 // Every district has one street running east to west at z, with plots on both sides of it.
@@ -55,7 +56,13 @@ export function loadTown(saved) {
   if (!Array.isArray(ids) || ids[0] !== center.id || new Set(ids).size !== ids.length ||
       !ids.every(regionById) || saved.lots.length !== ids.reduce((n,id)=>n+regionById(id).plots.length,0)) return null;
   const { cup, ...town } = saved; // the season replaced the old three-round cup
-  return { ...fresh(), ...town, districts:ids };
+  const loaded = { ...fresh(), ...town, districts:ids };
+  // Before passenger work a bus carried 1.5 loads. One on an order keeps that until it returns, and the player hears about the change once.
+  if (!saved.rules) for (const c of loaded.cars) if (CARS[c.model]?.shape === 'bus') {
+    if (c.job) c.load = 1.5;
+    if ((c.job ? c.back : c.route) != null) loaded.busNews = true;
+  }
+  return loaded;
 }
 
 // Pan between districts at street scale. Further zooming allows free movement

@@ -53,6 +53,7 @@ test('the guide never hides an order that is about to end, and stops teaching a 
   assert.equal(nextStep(town,{ placing: 'depot' })[5],'Orders','even while placing a building');
   town.orders = []; town.season.wait = 60; town.wrecks = []; town.cash = 1e6;
   while (town.cars.length < 12) town.cars.push({ ...town.cars[0], id: 500 + town.cars.length });
-  for (const c of town.cars) c.route = routes(town)[0], c.cond = 20, delete c.job;
+  // All trucks on cargo: a bus there would get a suggestion to move.
+  for (const c of town.cars) c.model = 'rusty-pickup', c.route = routes(town)[0], c.cond = 20, delete c.job;
   assert.equal(nextStep(town)[1],'Your fleet is working');
 });

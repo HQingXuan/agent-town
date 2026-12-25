@@ -1,9 +1,9 @@
 // Only player commands change construction, fleet ownership or assignments.
 import { CARS } from './data/cars.js';
 import { BUILDINGS, PAINTS, PARTS, repairCost, sellPrice, upgradeCost } from './data/economy.js';
-import { DIVISIONS, ORDERS, PERKS, RESTORE, SETUPS, SPONSORS, TECH } from './data/goals.js';
+import { DIVISIONS, ORDERS, orderWork, PERKS, RESTORE, SETUPS, SPONSORS, TECH } from './data/goals.js';
 import { race } from './race.js';
-import { closeOrder, contract, deliver, discount, findWreck, fresh, knows, passTime, perk, release, rivalAt, roll, scoreRound, settle, sponsor, wear } from './progress.js';
+import { carries, closeOrder, contract, deliver, discount, findWreck, fresh, knows, passTime, perk, release, rivalAt, roll, scoreRound, settle, sponsor, wear } from './progress.js';
 export { contract };
 import { center, factorySpaces, districtSpaces, regionById } from './regions.js';
 
@@ -29,6 +29,12 @@ export function income(town) {
     const { pay, seconds } = contract(town, { ...c, route: regular(c) });
     return sum + 60 * pay / seconds;
   }, 0));
+}
+
+// A passenger order needs no more cars once the seats on the way are enough.
+export function staffed(town, order) {
+  const crew = town.cars.filter(c => c.job === order.id), left = order.loads - order.done;
+  return orderWork(order.kind) === 'people' ? crew.reduce((sum, c) => sum + carries(order, c), 0) >= left : crew.length >= left;
 }
 
 // Work repeats only for assigned cars. Wear slows a route but never strands the player.
@@ -207,7 +213,7 @@ export function act(town, a) {
     if (!order) return no('Order is gone');
     if (c.job) return no('Already on an order');
     if (!ORDERS[order.kind].fits(c)) return no('Needs: ' + ORDERS[order.kind].needs);
-    if (town.cars.filter(car => car.job === order.id).length >= order.loads - order.done) return no('Enough cars on this order');
+    if (staffed(town, order)) return no('Enough cars on this order');
     const part = settle(town, c);
     c.back = c.route; c.job = order.id;
     c.route = order.plot; c.progress = 0;
@@ -215,7 +221,7 @@ export function act(town, a) {
   }
   if (a.type === 'assign') {
     if (a.plot !== null) {
-      if (!lot || !BUILDINGS[lot.type].pay) return no('Choose a delivery business');
+      if (!lot || !BUILDINGS[lot.type].pay) return no('Choose a business');
       if (!c.job && c.route === a.plot) return no('Already assigned');
       if (workers(town, a.plot).filter(w => w !== c).length >= capacity(town, a.plot)) return no('Route is full');
     }
