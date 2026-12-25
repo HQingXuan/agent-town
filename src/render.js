@@ -8,6 +8,7 @@ import { center, regions, districtSpaces, ownedRegions, regionAt, regionById, lo
 import { LABELS } from './vehicles.js';
 import { loadArt, carSide } from './sprites.js';
 import { showRace } from './race-view.js';
+import { claimSave } from './tab.js';
 
 const $ = id => document.getElementById(id);
 const money = n => '$' + n.toLocaleString('en-US');
@@ -15,6 +16,8 @@ const SAVE = 'car-town-owner-v1';
 const freshTown = () => ({ ...newTown(), seed: Date.now() % 1e9 }); // every new town rolls its own luck
 let town = freshTown(), view, speed = 1, paused = false, tab = 'Build', paint = PAINTS[0];
 let placing = 'factory', selectedCar, selectedPlot, racing = false, sound = true, setup = 'balanced', held = false, stale = false;
+let outdated = () => false, retired = false;
+try { outdated = claimSave(localStorage); } catch { /* Local saves are optional. */ }
 try {
   const saved = loadTown(JSON.parse(localStorage.getItem(SAVE)));
   if (saved) {
@@ -24,6 +27,7 @@ try {
   sound = localStorage.getItem('car-town-sound') !== 'off';
 } catch { /* Local saves are optional. */ }
 function save() {
+  if (retire()) return;
   try { localStorage.setItem(SAVE, JSON.stringify(town)); }
   catch { toast('Storage unavailable. This session is temporary.'); }
 }
@@ -109,6 +113,13 @@ function popup(title,body,cls='') {
   modal.className = cls;
   modal.innerHTML = `<div class="row"><h2>${title}</h2>${button('Close','close')}</div>${body}`;
   if (!modal.open) modal.showModal();
+}
+// A newer tab owns the save: this one stops the clock, never saves again and offers to reload.
+function retire() {
+  if (!retired && !outdated()) return false;
+  retired = true; racing = false;
+  popup('Car Town is open in another tab','<p>Your newest progress is there, so this tab has stopped saving. Reload to carry on here.</p><div class="actions">'+button('Reload','reload','','primary')+'</div>');
+  return true;
 }
 function command(a) {
   const result = act(town,a);
@@ -405,6 +416,8 @@ function seasonEnd(f) {
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-cmd]');
   if (!b || racing) return;
+  if (b.dataset.cmd === 'reload') return location.reload();
+  if (b.dataset.cmd !== 'close' && retire()) return;
   const {cmd, value:v} = b.dataset, n = Number(v);
   const car = id => town.cars.find(c => c.id === id);
   switch (cmd) {
@@ -552,7 +565,7 @@ function loop(now) {
   if (now-last < 1000/32) { requestAnimationFrame(loop); return; }
   const dt = Math.max(0,Math.min(.25,(now-last)/1000))*speed; last = now;
   const working=town.cars.some(c=>c.route!=null);
-  if (!paused && !racing && !document.hidden) {
+  if (!paused && !racing && !retired && !document.hidden) {
     if (!modal.open) view.animate?.(dt);
     const {payouts,news} = tick(town,dt);
     if (payouts.length || news.length) {
@@ -571,6 +584,7 @@ function loop(now) {
   requestAnimationFrame(loop);
 }
 window.addEventListener('pagehide',save);
+window.addEventListener('storage',retire);
 document.addEventListener('visibilitychange',() => { if (document.hidden) save(); last = performance.now(); });
 if (view.rig) freeCamera();
 else if (view.setCamera) {

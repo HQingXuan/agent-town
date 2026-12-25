@@ -178,3 +178,16 @@ test('5,000 mixed commands keep the economy, plots and cars valid', () => {
     }
   }
 });
+
+test('only the newest tab may save', async () => {
+  const { claimSave } = await import('../src/tab.js');
+  const kept = new Map(), storage = { setItem: (k, v) => kept.set(k, v), getItem: k => kept.get(k) ?? null };
+  const first = claimSave(storage);
+  assert.equal(first(), false);
+  const second = claimSave(storage);
+  assert.deepEqual([first(), second()], [true, false]);
+  const reloaded = claimSave(storage);
+  assert.deepEqual([second(), reloaded()], [true, false], 'reloading a tab takes the save back');
+  kept.clear();
+  assert.equal(reloaded(), false, 'cleared storage is not another tab');
+});
