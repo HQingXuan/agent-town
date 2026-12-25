@@ -207,6 +207,7 @@ function guide() {
 }
 let area=center, zoom=1;
 const plotNames = { factory:'Factory', depot:'Depot', shop:'Workshop', market:'Market', freight:'Freight', airport:'Cargo hub', taxi:'Taxi stand', bus:'Bus terminal', hotel:'Hotel' };
+const scenicDistricts = new Set(['valley','bay','onsen','island']);
 function mapButtons() {
   $('areaName').textContent=area.kanji+'  '+area.name;
   const owned=ownedRegions(town);
@@ -214,7 +215,8 @@ function mapButtons() {
   const districts=owned.length===1?'':owned.map(r=>
     button(r.name,'visit',r.id,r===area?'here':'')).join('');
   if ($('districts').dataset.html!==districts) {
-    $('districts').innerHTML=$('districts').dataset.html=districts;
+    $('districts').dataset.html=districts;
+    fill($('districts'),districts);
     // On a phone the row scrolls sideways; keep the current district in view.
     const here=$('districts').querySelector('.here');
     if (here) $('districts').scrollLeft=here.offsetLeft-($('districts').clientWidth-here.offsetWidth)/2;
@@ -223,11 +225,13 @@ function mapButtons() {
   const plots=$('plots');
   while (plots.children.length>town.lots.length) plots.lastChild.remove();
   town.lots.forEach((lot,i) => {
-    const {x,z,side}=plotAt(town,i);
+    const {x,z,side,region}=plotAt(town,i);
+    // On the outer streets, pin the markers to the plot frontage to leave the scenery behind it visible.
+    const frontage = view.rig && scenicDistricts.has(region);
     const b=plots.children[i] || plots.appendChild(document.createElement('button'));
     const label = lot ? BUILDINGS[lot.type].name : 'Empty plot';
     const due = town.orders.some(o => o.plot === i);
-    const cls = `plot ${lot?'built':placing?'ready':''} ${due?'due':''}`;
+    const cls = `plot ${lot?'built':placing?'ready':''} ${due?'due':''}${frontage?' frontage':''}`;
     const work = lot && BUILDINGS[lot.type].work;
     const used = work ? workers(town,i).length : 0;
     const places = work ? capacity(town,i) : 0;
@@ -239,7 +243,8 @@ function mapButtons() {
       const seats = work ? `<b class="places${available?' open':''}">${used}/${places}</b>` : '';
       b.innerHTML=`<span>${lot?(work?icon(work):'')+`<b class="plotName">${label}</b><b class="plotShort">${plotNames[lot.type]}</b>`+seats:'+'}</span>`;
     }
-    b.style.zIndex=Math.max(0,Math.round(place(b,x,z+(lot?side*8:0),lot ? 16 : 0)*10)); // nearer on top
+    const top = frontage ? place(b,x,z-side*14,0) : place(b,x,z+(lot?side*8:0),lot ? 16 : 0);
+    b.style.setProperty('--depth',Math.max(0,Math.round(top*10))); // nearer on top
   });
   for (const el of $('map').querySelectorAll('.float')) place(el,...el.spot);
 }
@@ -258,7 +263,7 @@ function camera(scale,dx,dy,focus) {
   $('map').classList.toggle('far',!!state.far);
   $('map').classList.toggle('expanded',town.districts.length>1);
   $('zoomOut').disabled=!(state.canOut ?? zoom>1); $('zoomIn').disabled=!(state.canIn ?? zoom<2.65);
-  if (previous!==area && tab==='Build' && selectedPlot==null) $('panel').innerHTML=buildPanel();
+  if (previous!==area && tab==='Build' && selectedPlot==null) fill($('panel'),buildPanel());
   mapButtons(); view.draw(town);
 }
 function landMenu() {
@@ -802,7 +807,10 @@ function freeCamera() {
     redraw();
   });
   for (const type of ['pointerup','pointercancel']) addEventListener(type,e=>points.delete(e.pointerId));
-  map.addEventListener('click',e=>{ if (moved && e.detail) { moved=false; e.stopPropagation(); } },true);
+  map.addEventListener('click',e=>{
+    if (moved && e.detail && !e.target.closest(HUD)) e.stopPropagation();
+    moved=false;
+  },true);
   addEventListener('keydown',e=>{
     if (e.metaKey || e.ctrlKey || e.altKey) return keys.clear();
     if (!(e.code in MOVES || e.code in TURNS) || modal.open || e.target.closest?.('input,select,textarea,[contenteditable]')) return;
