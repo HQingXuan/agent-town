@@ -35,9 +35,29 @@ test('closing the race window at any moment finishes the race exactly once', asy
   let done = 0, pending = 0;
   globalThis.requestAnimationFrame = () => ++pending;
   globalThis.cancelAnimationFrame = () => { pending = 0; };
-  const start = () => showRace(modal, { model: 'mochi-mini' }, result, () => {}, () => done++, { startRace: () => ({ canvas: {}, draw() {} }) });
+  const start = () => showRace(modal, { model: 'mochi-mini' }, result, { play() {}, race: () => () => {} }, () => done++, { startRace: () => ({ canvas: {}, draw() {} }) });
   start(); modal.close();
   assert.deepEqual([done, pending], [1, 0], 'Esc mid-race');
   start(); parts['#finish'].onclick(); parts['#finish'].onclick();
   assert.equal(done, 2, 'Skip race, then Continue');
+});
+
+test('the replay counts down, starts the engines once and always stops them', async t => {
+  const { showRace } = await import('../src/race-view.js');
+  t.after(() => { delete globalThis.requestAnimationFrame; delete globalThis.cancelAnimationFrame; });
+  let next;
+  globalThis.requestAnimationFrame = f => { next = f; };
+  globalThis.cancelAnimationFrame = () => {};
+  const run = { time: 9, trace: Array.from({ length: 181 }, (_, i) => i * 2) }, rival = { town: 'Rival', model: 'mochi-mini' };
+  for (const leave of ['skip', 'close', 'early', 'finish']) {
+    const parts = { '#finish': {}, '#result': {}, '#near': {}, '#far': {}, canvas: { replaceWith() {} } }, heard = [];
+    const modal = Object.assign(new EventTarget(), { showModal() {}, close() { this.dispatchEvent(new Event('close')); }, querySelector: q => parts[q] });
+    const sound = { play: name => heard.push(name), race: () => { heard.push('engines'); return () => heard.push('quiet'); } };
+    const start = performance.now();
+    showRace(modal, { model: 'mochi-mini' }, { a: run, b: run, rival, won: leave !== 'skip', prize: 0, round: 0 }, sound, () => {}, { startRace: () => ({ canvas: {}, draw() {} }) });
+    if (leave !== 'early') for (const s of [-.01, 1.1, 1.2, 2.1, 3.1, 3.2, 4]) next(start + s * 1000);
+    if (leave === 'close') modal.close(); else if (leave === 'finish') next(start + 9000); else parts['#finish'].onclick();
+    assert.deepEqual(heard, { early: ['count', 'win'], close: ['count', 'count', 'count', 'go', 'engines', 'quiet'] }[leave] ??
+      ['count', 'count', 'count', 'go', 'engines', 'quiet', leave === 'skip' ? 'loss' : 'win'], leave);
+  }
 });

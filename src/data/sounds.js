@@ -18,6 +18,7 @@ export const WAVES = {
 };
 
 // gap: seconds before the same sound may play again, whatever the game speed. vary: pitch steps to choose from.
+// rank: when several things happen at once only the highest is heard; 5 when not given.
 export const SOUNDS = {
   build: { label: 'Build', vol: 0.87, notes: [
     hiss(0, 1900, .06, .5, { q: 2 }), slide(0, 240, 170, .09, .5, 'mallet'), hiss(.15, 2200, .06, .5, { q: 2 }), slide(.15, 270, 190, .09, .5, 'mallet'),
@@ -26,11 +27,11 @@ export const SOUNDS = {
     ...[4, 7].flatMap(p => [tone(0, p, .1, .4, 'organ'), tone(.15, p, .2, .4, 'organ')]), tone(.36, 16, .5, .2, 'box'), tone(.43, 19, .7, .2, 'box')] },
   assign: { label: 'Assign a route', vol: 0.86, notes: [slide(0, 95, 170, .26, .5, 'synth'), tone(.1, 12, .3, .3), tone(.2, 19, .5, .3)] },
   recall: { label: 'Recall', vol: 1, notes: [tone(0, 19, .3, .3), tone(.1, 12, .4, .3), slide(.1, 160, 85, .3, .4, 'synth')] },
-  payout: { label: 'Payout', vol: 0.5, gap: 5, vary: [0, 2, 4, 7, 9], notes: [tone(0, 24, .22, .3, 'box'), tone(.075, 31, .6, .3, 'box')] },
-  order: { label: 'Order done', vol: 0.72, gap: 1, notes: [...run([12, 16, 19, 24], .09, .5, .3, 'keys'), tone(.36, 28, .9, .2, 'box'), tone(.36, 7, .9, .25)] },
-  hurry: { label: 'Order about to end', vol: 1.25, gap: 4, notes: [0, .22, .6, .82].map((at, i) => slide(at, i % 2 ? 690 : 920, i % 2 ? 640 : 850, .09, .4, 'mallet')) },
-  notice: { label: 'News: an order, a new week or a race', vol: 0.93, gap: 2, notes: [tone(0, 14, .35, .3, 'mallet'), tone(.13, 21, .5, .3, 'mallet')] },
-  barn: { label: 'Barn find', vol: 0.68, notes: [
+  payout: { label: 'Payout', rank: 1, vol: 0.5, gap: 5, vary: [0, 2, 4, 7, 9], notes: [tone(0, 24, .22, .3, 'box'), tone(.075, 31, .6, .3, 'box')] },
+  order: { label: 'Order done', rank: 3, vol: 0.72, gap: 1, notes: [...run([12, 16, 19, 24], .09, .5, .3, 'keys'), tone(.36, 28, .9, .2, 'box'), tone(.36, 7, .9, .25)] },
+  hurry: { label: 'Order about to end', rank: 2.5, vol: 1.25, gap: 4, notes: [0, .22, .6, .82].map((at, i) => slide(at, i % 2 ? 690 : 920, i % 2 ? 640 : 850, .09, .4, 'mallet')) },
+  notice: { label: 'News: an order, a new week or a race', rank: 2, vol: 0.93, gap: 2, notes: [tone(0, 14, .35, .3, 'mallet'), tone(.13, 21, .5, .3, 'mallet')] },
+  barn: { label: 'Barn find', rank: 4, vol: 0.68, notes: [
     slide(0, 280, 520, .55, 1.2, 'noise', { q: 14, rise: .1, hold: .5 }), slide(.62, 120, 70, .2, .4), ...run([7, 9, 14, 16, 21, 26], .11, 1, .25, 'box', .7)] },
   restore: { label: 'Restore step or repair', vol: 1, notes: [
     ...[0, 1, 2, 3, 4].map(i => hiss(i * .055, 2400 + i * 240, .035, .6, { q: 5 })), ...[0, 1, 2].map(i => hiss(.42 + i * .055, 2700 + i * 240, .035, .6, { q: 5 })), tone(.66, 21, .8, .25, 'box')] },
@@ -41,7 +42,7 @@ export const SOUNDS = {
     ...[0, 1, 2].map(i => slide(i * .09, 420 + i * 130, 760 + i * 180, .08, .35)), tone(.32, 14, .4, .26, 'box'), tone(.44, 21, .4, .26, 'box'), tone(.62, 19, 1, .26, 'box')] },
   boost: { label: 'Weekly boost', vol: 0.78, notes: [
     slide(0, 450, 2600, .5, .3, 'noise', { rise: .35, q: 1.5 }), ...[2, 7, 12, 14, 19].map((p, i) => tone(.38 + i * .03, p, 1.1, .2))] },
-  goal: { label: 'Goal reached', vol: 0.82, gap: 1, notes: [tone(0, 12, .25, .28), tone(.13, 9, .25, .28), tone(.26, 14, .3, .28), ...[4, 7, 16, 19].map(p => tone(.44, p, 1.3, .2)), tone(.44, 28, 1.3, .12, 'box')] },
+  goal: { label: 'Goal reached', rank: 6, vol: 0.82, gap: 1, notes: [tone(0, 12, .25, .28), tone(.13, 9, .25, .28), tone(.26, 14, .3, .28), ...[4, 7, 16, 19].map(p => tone(.44, p, 1.3, .2)), tone(.44, 28, 1.3, .12, 'box')] },
   count: { label: 'Race countdown', vol: 1.15, notes: [tone(0, 12, .22, .35, 'organ', { hold: .4 })] },
   go: { label: 'Go!', vol: 0.52, notes: [12, 19, 24].map(p => tone(0, p, .6, .25, 'organ', { hold: .5 })) },
   win: { label: 'Race won', vol: 0.8, notes: [...run([7, 12, 14, 16, 21], .1, .4, .26, 'keys'), ...[0, 7, 16, 19, 24].map(p => tone(.56, p, 1.7, .18)), ...run([28, 31, 36], .12, .9, .1, 'box', .7)] },
@@ -49,8 +50,11 @@ export const SOUNDS = {
     tone(0, 16, .6, .22, 'flute'), tone(.26, 14, .5, .22, 'flute'), tone(.5, 9, .6, .22, 'flute'), ...[-5, 0, 4, 7, 14].map(p => tone(.8, p, 1.7, .16, 'keys', { rise: .05 }))] },
 };
 // Which sound a player command makes. A race has its own countdown, and an assignment to no plot is a recall.
+// fill and hire are fleet commands: one sound, however many cars.
 export const COMMANDS = { build: 'build', remove: 'recall', expand: 'upgrade', buy: 'buy', sell: 'buy', scrap: 'buy', assign: 'assign', dispatch: 'assign',
-  restore: 'restore', repair: 'restore', upgrade: 'upgrade', purchaseLand: 'district', research: 'research', perk: 'boost', sponsor: 'goal' };
+  restore: 'restore', repair: 'restore', upgrade: 'upgrade', purchaseLand: 'district', research: 'research', perk: 'boost', sponsor: 'goal',
+  fund: 'build', repaint: 'upgrade', livery: 'upgrade', title: 'assign', swapGoal: 'assign', fill: 'assign', hire: 'buy' };
+export const NEWS = { order: 'notice', week: 'notice', race: 'notice', wreck: 'barn' };
 
 // beds never stop while the camera is near: the level swings `rate` times a second by `depth`. events come every few seconds.
 const air = (hz, vol, more) => ({ wave: 'noise', hz, vol, ...more });

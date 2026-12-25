@@ -1,7 +1,7 @@
 // What should be heard, without touching the browser: the mix of places, the bars of music and the pace of the engine.
 import { rng } from './race.js';
 import { regions } from './regions.js';
-import { COMMANDS, LIVELY, MOODS, PHRASES, SCALES } from './data/sounds.js';
+import { COMMANDS, LIVELY, MOODS, PHRASES, SCALES, SOUNDS } from './data/sounds.js';
 
 const smooth = (x, from, to) => { const t = Math.max(0, Math.min(1, (x - from) / (to - from))); return t * t * (3 - 2 * t); };
 
@@ -82,6 +82,8 @@ export function conductor(seed) {
 
 // ---------- town events ----------
 export const soundFor = command => command.type === 'assign' && command.plot === null ? 'recall' : COMMANDS[command.type];
+// Several things in one moment make one sound: the most important.
+export const chief = names => names.filter(n => SOUNDS[n]).sort((a, b) => (SOUNDS[b].rank ?? 5) - (SOUNDS[a].rank ?? 5))[0];
 // Orders to warn about: a car of yours is on it and little time is left. Each order warns once; `warned` holds their ids.
 export function closing(town, warned) {
   for (const id of warned) if (!town.orders.some(o => o.id === id)) warned.delete(id);

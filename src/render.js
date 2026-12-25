@@ -9,6 +9,9 @@ import { LABELS } from './vehicles.js';
 import { loadArt, carSide } from './sprites.js';
 import { showRace } from './race-view.js';
 import { claimSave } from './tab.js';
+import { createSound } from './sound.js';
+import { soundFor } from './score.js';
+import { NEWS } from './data/sounds.js';
 import { bestRate, candidates as candidatesOf, cargoText, carName as name, compactMoney, crew as crewOf, money, nextStep, orderTitle, perMinute, rankRoutes, routes as routesOf } from './guide.js';
 import { act, can, goalsShown, paints, projectBoard, tick } from './goals.js';
 import { confirm, plan } from './commands.js';
@@ -20,7 +23,7 @@ const $ = id => document.getElementById(id);
 const SAVE = 'car-town-owner-v1';
 const freshTown = () => ({ ...newTown(), seed: Date.now() % 1e9 }); // every new town rolls its own luck
 let town = freshTown(), view, speed = 1, paused = false, tab = 'Build', paint = PAINTS[0];
-let placing = 'factory', selectedCar, racer, selectedPlot, racing = false, sound = true, setup = 'balanced', held = false, stale = false;
+let placing = 'factory', selectedCar, racer, selectedPlot, racing = false, setup = 'balanced', held = false, stale = false;
 let outdated = () => false, retired = false;
 try { outdated = claimSave(localStorage); } catch { /* Local saves are optional. */ }
 try {
@@ -29,8 +32,8 @@ try {
     town = saved;
     placing = has(town,'factory') ? null : 'factory';
   }
-  sound = localStorage.getItem('car-town-sound') !== 'off';
 } catch { /* Local saves are optional. */ }
+const sound = createSound({ seed: town.seed + town.week });
 function save() {
   if (retire()) return;
   try { localStorage.setItem(SAVE, JSON.stringify(town)); }
@@ -70,17 +73,6 @@ const earnsWith = model => {
   return `<p class="works">${workTag('cargo',' '+times(cargo))}${workTag('people',' '+times(people))}</p>` +
     (home ? `<p>${times(payload(model,home))} at a ${BUILDINGS[home].name.toLowerCase()}</p>` : '');
 };
-let audio;
-function beep(freq = 730) {
-  if (!sound || !window.AudioContext) return;
-  audio ||= new AudioContext();
-  if (audio.state === 'suspended') audio.resume();
-  const osc = audio.createOscillator(), gain = audio.createGain();
-  osc.frequency.value = freq;
-  gain.gain.setValueAtTime(.06,audio.currentTime);
-  gain.gain.exponentialRampToValueAtTime(.001,audio.currentTime+.18);
-  osc.connect(gain).connect(audio.destination); osc.start(); osc.stop(audio.currentTime+.19);
-}
 function toast(message,hold) {
   if (toast.held && !hold) { toast.next = message; return; } // a reached goal stays readable; the newest other message follows
   $('toast').textContent = message; toast.held = hold;
@@ -100,7 +92,7 @@ function hear(news = []) {
 }
 function cheer() {
   if (!cheers.length || modal.open || racing || toast.held) return;
-  toast(goalNews(cheers),true); beep(1320); cheers = [];
+  toast(goalNews(cheers),true); sound.ring('goal'); cheers = [];
 }
 const image = (type,color) => `<div class="art" style="background:${color ? '#eaf2fa' : BUILDINGS[type].color+'20'}"><img alt="" src="${view.thumbnail(type,color)}"></div>`;
 const carArt = c => image(c.model,c.paint);
@@ -170,12 +162,12 @@ function refreshWindow() {
 // A newer tab owns the save: this one stops the clock, never saves again and offers to reload.
 function retire() {
   if (!retired && !outdated()) return false;
-  retired = true; racing = false;
+  retired = true; racing = false; sound.pause(true);
   popup('Car Town is open in another tab','<p>Your newest progress is there, so this tab has stopped saving. Reload to carry on here.</p><div class="actions">'+button('Reload','reload','','primary')+'</div>');
   return true;
 }
-const command = a => finish(act(town,a));
-function finish(result) {
+const command = a => finish(act(town,a),a);
+function finish(result,a) {
   if (!result.ok) {
     if (modal.open) {
       const message = modal.querySelector('.error') ?? document.createElement('p');
@@ -183,7 +175,7 @@ function finish(result) {
     } else toast(result.error);
     return false;
   }
-  hear(result.news); save(); beep(); cheer(); return result;
+  hear(result.news); save(); sound.ring(soundFor(a)); cheer(); return result;
 }
 function statsBar() {
   const rate = income(town);
@@ -197,7 +189,10 @@ function statsBar() {
   $('weekLeft').textContent = town.offer ? 'Boost!' : clock(town.weekLeft);
   $('title').textContent = TITLES[town.goals?.title]?.name ?? '';
   $('count').textContent = town.lots.filter(Boolean).length + ' / ' + town.lots.length + ' plots';
-  $('sound').innerHTML = icon(sound ? 'on' : 'off');
+  $('sound').innerHTML = icon(sound.on ? 'on' : 'off');
+  $('silent').hidden = sound.on;
+  const {x,z} = view.rig?.state ?? area;
+  sound.follow({ x, z, height: view.rig?.distance() ?? 352/zoom, districts: town.districts, raceDay: !!town.season.sponsor && town.season.wait === 0 });
 }
 function guide() {
   const [section,title,hint,label,cmd,value] = nextStep(town,{ tab, placing, goal: tab !== 'Goals' && goalStep(town) || undefined });
@@ -480,9 +475,10 @@ function runRace() {
   racing = true; // before the command, so no message gives the result away
   const r = command({type:'race',car:car.id,setup});
   if (!r) { racing = false; return; }
-  showRace(modal,car,r.result,beep,() => { racing=false; render(); if (r.result.final) seasonEnd(r.result.final); cheer(); }, view);
+  showRace(modal,car,r.result,sound,() => { racing=false; render(); if (r.result.final) seasonEnd(r.result.final); cheer(); }, view);
 }
 function seasonEnd(f) {
+  if (f.promoted || f.place === 1) sound.ring('goal');
   const rank = ['1st','2nd','3rd','4th','5th','6th'][f.place-1];
   popup(f.place===1?'Season champions!':'Season over: '+rank,`<p>${f.division} · +${money(f.cash)} and ${f.rp} research points</p>
     ${f.promoted?`<div class="notice">Promoted to the ${DIVISIONS[town.season.div].name}. Bigger prizes, faster rivals.</div>`:''}
@@ -572,7 +568,7 @@ document.addEventListener('click', e => {
     case 'hireMenu': { const again = () => popup('Buy a car for '+siteName(n),hireChoices(town,n),'',again); return again(); }
     case 'hire': { const [model,plot] = v.split('/'); return planMenu({type:cmd,model,paint,plot:plot?Number(plot):undefined}); }
     case 'confirmPlan': {
-      const r = finish(confirm(town,shown));
+      const r = finish(confirm(town,shown),shown.ask);
       if (!r) return;
       const {ask,rows,cost} = r.result, many = rows.length+' car'+(rows.length===1?'':'s');
       switchTab('Fleet');
@@ -661,6 +657,7 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && !modal.open) { placing = selectedPlot = null; render(); }
 });
 function updatePause() {
+  sound.pause(paused || retired);
   $('pause').textContent = paused ? '▶' : 'Ⅱ';
   $('pause').title = paused ? 'Resume' : 'Pause';
   $('pause').setAttribute('aria-label',$('pause').title);
@@ -668,9 +665,13 @@ function updatePause() {
 $('pause').onclick = () => { paused = !paused; updatePause(); toast(paused?'Simulation paused':'Simulation running'); };
 $('speed').onclick = () => { speed = speed===4?1:speed*2; $('speed').textContent = speed+'×'; };
 $('sound').onclick = () => {
-  sound=!sound; statsBar(); beep();
-  try { localStorage.setItem('car-town-sound',sound?'on':'off'); } catch {}
+  sound.toggle(); statsBar(); sound.play('assign');
 };
+for (const slider of $('volumes').querySelectorAll('input')) {
+  slider.value = sound.volumes[slider.name];
+  slider.oninput = () => sound.setVolume(slider.name,Number(slider.value));
+  if (slider.name === 'sounds') slider.onchange = () => sound.play('assign'); // the other two are already playing
+}
 $('reset').onclick = () => popup('Start a new town?', '<p>This replaces your current town, cars and cash with eight empty plots and $2,000.</p><div class="actions">'+button('Keep playing','close')+button('Start over','reset','','danger')+'</div>');
 
 function announce(news) {
@@ -681,7 +682,7 @@ function announce(news) {
     if (n.type === 'wreck') toast('Barn find! A rusty '+CARS[n.wreck.model].name+' is waiting in Fleet');
     if (n.type === 'week') toast('Week '+town.week+': choose a boost');
     if (n.type === 'race') toast('Race day against '+teamName(town.season.round+1));
-    if (!modal.open && ['order','wreck','week','race'].includes(n.type)) beep(n.type === 'wreck' ? 1320 : 880);
+    if (!modal.open) sound.ring(NEWS[n.type]);
   }
 }
 function payout({lot,pay,order}) {
@@ -691,7 +692,7 @@ function payout({lot,pay,order}) {
   el.className = order ? 'float big' : 'float'; el.textContent = '+'+money(pay);
   $('map').append(el); setTimeout(()=>el.remove(),1600);
 }
-let last = performance.now(), savedAt = last, chimed = 0;
+let last = performance.now(), savedAt = last;
 function loop(now) {
   // The map is mostly static. Limit redraws while the train and cars are moving.
   if (now-last < 1000/32) { requestAnimationFrame(loop); return; }
@@ -702,14 +703,14 @@ function loop(now) {
     const {payouts,news} = tick(town,dt);
     if (payouts.length || news.length) {
       announce(news); payouts.forEach(payout);
-      // A busy town would beep without pause: finished orders always sound, plain loads every five seconds at most.
-      if (!modal.open && payouts.length && (now-chimed > 5000 || payouts.some(p => p.order))) { beep(1050); chimed = now; }
+      if (!modal.open) for (const {order} of payouts) sound.ring(order?.deal ? 'goal' : order ? 'order' : 'payout');
       refresh();
     }
     else if (!modal.open) {
       if (view.animate || working) view.draw(town);
       progress(); statsBar();
     }
+    if (!modal.open) sound.orders(town);
     cheer();
     if (payouts.length || working && now-savedAt>2000) { save(); savedAt = now; }
   }

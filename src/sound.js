@@ -1,7 +1,7 @@
 // Plays the score with Web Audio. createMixer works on any audio context, so the output can also be rendered and measured.
 import { rng } from './race.js';
 import { SOUNDS, PLACES, WAVES } from './data/sounds.js';
-import { closing, conductor, nearestPlace, placeMix, revs } from './score.js';
+import { chief, closing, conductor, nearestPlace, placeMix, revs } from './score.js';
 
 const VOICES = 96; // effects are skipped beyond this many of their notes at once
 const REPLAY = 2.4; // race-view.js shows a race at this pace
@@ -150,11 +150,11 @@ export function createMixer(ctx, { seed = 1, volumes }) {
 }
 
 // The game's sound. It waits for the first click or key, and stops completely while muted, paused or hidden.
-export function createSound({ seed, page = globalThis, storage = page.localStorage } = {}) {
+export function createSound({ seed, page = globalThis } = {}) {
   const volumes = { sounds: .7, places: .7, music: .7 }, warned = new Set();
-  const read = name => { try { return storage.getItem(name); } catch { return null; } };
-  const write = (name, value) => { try { storage.setItem(name, value); } catch { /* Settings are optional. */ } };
-  let on = read('car-town-sound') !== 'off', touched = false, paused = false, live = false, ctx, mixer, timer, scene = {};
+  const read = name => { try { return page.localStorage.getItem(name); } catch { return null; } };
+  const write = (name, value) => { try { page.localStorage.setItem(name, value); } catch { /* Settings are optional. */ } };
+  let on = read('car-town-sound') !== 'off', touched = false, paused = false, live = false, ctx, mixer, timer, scene = {}, moment = [];
   try {
     const saved = JSON.parse(read('car-town-volumes'));
     for (const c in volumes) if (saved?.[c] >= 0 && saved[c] <= 1) volumes[c] = Number(saved[c]);
@@ -173,7 +173,8 @@ export function createSound({ seed, page = globalThis, storage = page.localStora
       setTimeout(() => { if (!live) ctx.suspend(); }, 180);
     }
   }
-  const touch = () => { touched = true; sync(); };
+  // Keys such as Esc or Shift do not count for the browser, which would refuse to start and warn.
+  const touch = () => { if (page.navigator?.userActivation?.hasBeenActive === false) return; touched = true; sync(); };
   for (const type of ['click', 'keydown']) page.addEventListener(type, touch, true);
   page.document.addEventListener('visibilitychange', sync);
 
@@ -184,12 +185,17 @@ export function createSound({ seed, page = globalThis, storage = page.localStora
     setVolume(channel, value) { volumes[channel] = value; write('car-town-volumes', JSON.stringify(volumes)); mixer?.volume(channel); },
     pause(value) { paused = value; sync(); },
     play(name) { return live && mixer.play(name); },
+    // For town events and commands: everything rung in the same step of the game becomes one sound.
+    ring(name) {
+      if (!moment.length) queueMicrotask(() => { const names = moment; moment = []; this.play(chief(names)); });
+      moment.push(name);
+    },
     race(...run) { return live ? mixer.race(...run) : () => {}; },
     // Where the camera looks: { x, z, height, districts, raceDay }. Cheap enough to call on every camera move.
     follow(view) {
       scene = { mix: placeMix(view), raceDay: view.raceDay, mood: view.mood };
       if (mixer) mixer.scene = scene;
     },
-    orders(town) { if (closing(town, warned).length) this.play('hurry'); },
+    orders(town) { if (closing(town, warned).length) this.ring('hurry'); },
   };
 }

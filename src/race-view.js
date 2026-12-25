@@ -10,7 +10,7 @@ function distance(run, time) {
   return a + (b-a)*(step-i);
 }
 
-export function showRace(modal, car, result, beep, done, view) {
+export function showRace(modal, car, result, sound, done, view) {
   const { rival, a, b, won, prize, round, wet, deal } = result;
   const me = CARS[car.model], other = CARS[rival.model];
   modal.className = 'race';
@@ -58,25 +58,28 @@ export function showRace(modal, car, result, beep, done, view) {
       ctx.fillStyle='#fff'; ctx.font='bold 12px system-ui'; ctx.fillText(label,front-84,y-44);
     }
   }
-  let frame, start=performance.now(), previous;
+  let frame, start=performance.now(), previous, hush = () => {};
   function end() {
-    cancelAnimationFrame(frame);
+    cancelAnimationFrame(frame); hush();
     draw(Math.min(a.time,b.time));
     const heading = won?'You win!':rival.town+' wins';
     text.innerHTML = `${heading} ${prize?' +$'+prize.toLocaleString('en-US'):''}<p>${deal?'Sponsor bonus +$'+deal.toLocaleString('en-US')+' &nbsp; / &nbsp; ':''}${me.name} · ${a.time.toFixed(2)}s &nbsp; / &nbsp; ${other.name} · ${b.time.toFixed(2)}s</p>`;
-    beep(won?960:260);
+    sound.play(won?'win':'loss');
     finish.textContent = 'Continue';
     finish.onclick = () => modal.close();
   }
   function animate(now) {
     const elapsed = (now-start)/1000, t=Math.max(0,(elapsed-3)*2.4);
-    const count = Math.max(0,Math.ceil(3-elapsed));
-    if(count!==previous) { beep(count?430:860); previous=count; }
+    const count = Math.max(0,Math.min(3,Math.ceil(3-elapsed))); // the first frame may carry a time before the start
+    if(count!==previous) {
+      sound.play(count?'count':'go'); previous=count;
+      if(!count) hush=sound.race(a,b,wet);
+    }
     text.textContent=count || (t<1?'GO!':t.toFixed(2)+' s');
     if(t>=Math.min(a.time,b.time)) return end();
     draw(t); frame=requestAnimationFrame(animate);
   }
   // Chrome lets a second Esc close the window, so every way out ends the race here.
-  modal.addEventListener('close',() => { cancelAnimationFrame(frame); done(); },{ once:true });
+  modal.addEventListener('close',() => { cancelAnimationFrame(frame); hush(); done(); },{ once:true });
   finish.onclick=end; animate(start);
 }

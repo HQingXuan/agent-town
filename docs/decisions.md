@@ -78,3 +78,11 @@ Late money had nothing left to buy after about half an hour. Alex asked for more
 - **The Goals tab waits for the first paid trip, and the guide names a goal only when nothing else needs attention.** Cost: a player who never opens the tab learns about goals from messages.
 - **The game says that town projects are not on the map yet.** `DRAWN` in `src/goals-view.js` removes those lines once they are.
 - **A repainted car becomes a new object,** because the 3D town paints a car only when it first sees it.
+
+## 2026-12-24: sound and music
+- **All sound is made in code with Web Audio, from data in `src/data/sounds.js`.** No files to load or license. Cost: it sounds stylized, and a change needs a listener, because tests only check levels and rules.
+- **One moment makes one sound.** Whatever happens in the same step of the game rings together and only the most important is heard, so an old town with many goals reached plays one fanfare. Cost: building the plot that completes a goal plays the goal and not the hammer.
+- **Pause silences everything, including the player's own actions.** Cost: building while paused gives no sound.
+- **Race day music lasts one piece,** because a race waits for the player as long as they like.
+- **Music and variations use their own dice, started from `town.seed`,** and never `roll(town)`. Sound cannot change what happens in a town.
+- **The volume sliders are a native popover beside the mute button.** Cost: browsers from before 2024 show them open all the time.

@@ -27,7 +27,7 @@ test('a skipped replay still shows the off-camera lane at the winning instant',a
   t.after(()=>{delete globalThis.requestAnimationFrame; delete globalThis.cancelAnimationFrame;});
   const car={model:'mochi-mini'}, rival={...car,town:'Rival'};
   const a={time:2,trace:Array.from({length:41},(_,i)=>i*3)}, b={time:1,trace:[0]};
-  showRace(modal,car,{a,b,rival,won:false,round:0},()=>{},()=>{},
+  showRace(modal,car,{a,b,rival,won:false,round:0},{play(){},race:()=>()=>{}},()=>{},
     {startRace:()=>({canvas:{},draw(){}})});
   parts['#finish'].onclick();
   assert.equal(parts['#near'].textContent,'60 m');

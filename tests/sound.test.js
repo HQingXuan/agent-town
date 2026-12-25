@@ -1,8 +1,9 @@
 // The sound rules, without a browser. A small stand-in for Web Audio counts nodes and moves the clock.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { MOODS, PHRASES, PLACES, SOUNDS, COMMANDS, WAVES } from '../src/data/sounds.js';
-import { bar, closing, conductor, nearestPlace, PIECE, pitch, placeMix, revs, soundFor, triad } from '../src/score.js';
+import { readFileSync } from 'node:fs';
+import { MOODS, NEWS, PHRASES, PLACES, SOUNDS, COMMANDS, WAVES } from '../src/data/sounds.js';
+import { bar, chief, closing, conductor, nearestPlace, PIECE, pitch, placeMix, revs, soundFor, triad } from '../src/score.js';
 import { createMixer, createSound } from '../src/sound.js';
 import { CARS } from '../src/data/cars.js';
 import { regions } from '../src/regions.js';
@@ -105,6 +106,35 @@ test('music waits for the camera to settle, and race day lasts one piece', () =>
   assert.equal(next({ place: 'port' }).lively, false);
   assert.equal(next({ place: 'port', raceDay: true }).lively, true, 'the next race day is lively again');
   assert.equal(next({ mood: null }).notes.length, 0);
+});
+
+test('every command has a sound, and news and fleet commands reuse them', () => {
+  const read = f => readFileSync(new URL('../src/' + f, import.meta.url), 'utf8');
+  const cases = [...(read('engine.js') + read('goals.js')).matchAll(/case '(\w+)'/g)].map(m => m[1]).filter(c => c !== 'race');
+  assert.ok(cases.includes('livery') && cases.includes('build'));
+  for (const type of [...cases, 'dispatch', 'assign', 'fill', 'hire']) assert.ok(SOUNDS[soundFor({ type, plot: 1 })], type + ' is silent');
+  for (const name of Object.values(NEWS)) assert.ok(SOUNDS[name]);
+});
+
+test('several things at once make one sound, the most important', async () => {
+  assert.equal(chief(['payout', 'order', undefined, 'goal', 'build']), 'goal');
+  assert.equal(chief(['notice', 'payout', 'build']), 'build');
+  assert.equal(chief([undefined]), undefined);
+  const { page, heard } = browser(), sound = createSound({ page }), played = [];
+  heard.click();
+  sound.play = name => { played.push(name); };
+  for (let i = 0; i < 30; i++) sound.ring(i % 2 ? 'payout' : 'goal');
+  await null;
+  sound.ring('order'); await null;
+  assert.deepEqual(played, ['goal', 'order']);
+  sound.toggle();
+});
+
+test('a key the browser does not accept as a first touch opens nothing', () => {
+  const { page, made, heard } = browser();
+  page.navigator = { userActivation: { hasBeenActive: false } };
+  createSound({ page }); heard.keydown();
+  assert.equal(made.length, 0);
 });
 
 test('an order warns once, and only while your car is on it', () => {
