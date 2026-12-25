@@ -12,6 +12,12 @@ export function stats(car) {
   return { power: b.power * (1 + 0.08 * (u.engine || 0) + 0.12 * (u.turbo || 0)), grip: b.grip + (u.tires || 0), weight: b.weight * (1 - 0.04 * (u.weight || 0)) };
 }
 
+// Power for its weight, after wear and race parts. This decides most races; grip adds a little, and more in the rain.
+export function hpPerTonne(car) {
+  const s = stats(car), up = car.up || {};
+  return Math.round(s.power * (.6 + .4 * car.cond / 100) * (1 + .05 * (up.nitro || 0) + .06 * (up.aero || 0)) / s.weight * 1000);
+}
+
 // ---------- drag race sim ----------
 // A 400 m run in fixed steps. Same inputs (as step numbers) always give the same time, so the browser can play it live
 // and the engine can replay it to decide the winner. Four gears; shift in the green zone for a perfect shift, one nitro shot.

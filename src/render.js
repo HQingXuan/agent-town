@@ -3,7 +3,7 @@ import { BUILDINGS, PAINTS, PARTS, payload, repairCost, routeTerms, sellPrice, u
 import { DIVISIONS, ORDERS, PERKS, RESTORE, ROUNDS, SETUPS, SPONSORS, TEAMS, TECH } from './data/goals.js';
 import { discount, knows, perk, rivalAt, standings } from './progress.js';
 import { CARS } from './data/cars.js';
-import { stats } from './race.js';
+import { hpPerTonne, stats } from './race.js';
 import { center, regions, districtSpaces, ownedRegions, regionAt, regionById, loadTown, plotAt } from './regions.js';
 import { LABELS } from './vehicles.js';
 import { loadArt, carSide } from './sprites.js';
@@ -15,7 +15,7 @@ const $ = id => document.getElementById(id);
 const SAVE = 'car-town-owner-v1';
 const freshTown = () => ({ ...newTown(), seed: Date.now() % 1e9 }); // every new town rolls its own luck
 let town = freshTown(), view, speed = 1, paused = false, tab = 'Build', paint = PAINTS[0];
-let placing = 'factory', selectedCar, selectedPlot, racing = false, sound = true, setup = 'balanced', held = false, stale = false;
+let placing = 'factory', selectedCar, racer, selectedPlot, racing = false, sound = true, setup = 'balanced', held = false, stale = false;
 let outdated = () => false, retired = false;
 try { outdated = claimSave(localStorage); } catch { /* Local saves are optional. */ }
 try {
@@ -300,11 +300,10 @@ function racePanel() {
   const deal = SPONSORS[s.sponsor];
   if (!deal) return top + '<div class="notice">Choose a sponsor for this season.</div><div class="stack">' + Object.entries(SPONSORS).map(([id,p]) =>
     `<button class="entry" data-cmd="sponsor" data-value="${id}"><div class="copy"><h3>${p.name}</h3><p>${p.text}</p></div><span class="price">+${money(p.pay*d.prize)}</span></button>`).join('') + '</div>';
-  const cars = town.cars;
-  selectedCar = (cars.find(c => c.id === selectedCar) ?? cars[0])?.id;
-  return top + `<div class="card stackTop"><div class="row">${image(rival.model,rival.paint)}<div class="copy"><small>Next rival</small><h3>${rival.town}</h3><p>${m.name} · ${Math.round(stats(rival).power)} hp · ${stats(rival).grip} grip</p></div><span class="price">+${money(d.prize)}</span></div>
-      <p class="forecast">Rain chance <b>${s.rain}%</b>. High grip helps in the rain.</p></div>` +
-    (cars.length ? `<select aria-label="Your race car" id="driver">${cars.map(c => `<option value="${c.id}" ${c.id===selectedCar?'selected':''}>${name(c)} · ${Math.round(stats(c).power)} hp · ${stats(c).grip} grip · ${cond(c)}${c.route!=null?' · working':''}</option>`).join('')}</select>
+  const cars = [...town.cars].sort((a,b) => hpPerTonne(b)-hpPerTonne(a)), chosen = (cars.find(c => c.id === racer) ?? cars[0])?.id;
+  return top + `<div class="card stackTop"><div class="row">${image(rival.model,rival.paint)}<div class="copy"><small>Next rival</small><h3>${rival.town}</h3><p>${m.name} · <b>${hpPerTonne(rival)} hp per tonne</b> · ${stats(rival).grip} grip</p></div><span class="price">+${money(d.prize)}</span></div>
+      <p class="forecast">More power for its weight wins. Rain chance <b>${s.rain}%</b>: grip helps in the rain.</p></div>` +
+    (cars.length ? `<select aria-label="Your race car" id="driver">${cars.map(c => `<option value="${c.id}" ${c.id===chosen?'selected':''}>${name(c)} · ${hpPerTonne(c)} hp per tonne · ${stats(c).grip} grip · ${cond(c)}${c.route!=null?' · working':''}</option>`).join('')}</select>
       <div class="setups" role="group" aria-label="Tires">${Object.entries(SETUPS).map(([id,p]) => `<button data-cmd="setup" data-value="${id}" aria-pressed="${setup===id}" class="${setup===id?'chosen':''}">${p.name}<small>${p.text}</small></button>`).join('')}</div>
       ${button(ready?'Race':'<span id="wait"></span>','race','','primary wide',!ready)}` :
       '<div class="notice">Buy a car to race it.</div><div class="actions">'+button('View fleet','tab','Fleet')+'</div>') +
@@ -384,8 +383,8 @@ function build(type,plot) {
   switchTab(type==='factory' || (town.cars.length && routes().length) ? 'Fleet' : 'Build');
 }
 function runRace() {
-  const car = town.cars.find(c => c.id === selectedCar);
-  const r = command({type:'race',car:selectedCar,setup});
+  const car = town.cars.find(c => c.id === Number($('driver').value));
+  const r = command({type:'race',car:car.id,setup});
   if (!r) return;
   racing = true;
   showRace(modal,car,r.result,beep,() => { racing=false; render(); if (r.result.final) seasonEnd(r.result.final); }, view);
@@ -497,14 +496,14 @@ document.addEventListener('click', e => {
       modal.close();
       if (command({type:cmd,car:n,plot:n})) switchTab(cmd==='sell'?'Fleet':'Build');
       return;
-    case 'enter': selectedCar=n; switchTab('Race'); return;
+    case 'enter': racer=n; switchTab('Race'); return;
     case 'race': return runRace();
     case 'reset':
       town = freshTown(); speed = 1; paused = false; $('speed').textContent = '1×'; updatePause();
-      selectedCar = null; paint = PAINTS[0]; save(); switchTab('Build'); camera(1,0,0,center); placing = 'factory'; render(); return;
+      selectedCar = racer = null; paint = PAINTS[0]; save(); switchTab('Build'); camera(1,0,0,center); placing = 'factory'; render(); return;
   }
 });
-$('panel').onchange = e => { if (e.target.id === 'driver') { selectedCar = Number(e.target.value); e.target.blur(); } };
+$('panel').onchange = e => { if (e.target.id === 'driver') { racer = Number(e.target.value); e.target.blur(); } };
 // The click event lands after pointerup, so catch up one task later.
 const catchUp = () => setTimeout(() => { if (stale) refresh(); });
 const letGo = () => { held = false; catchUp(); };

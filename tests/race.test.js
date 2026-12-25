@@ -18,6 +18,14 @@ test('driving matters: perfect shifts and nitro beat lazy driving, and the engin
   assert.ok(drive(.9, true) < drive(.6, false) * 0.93);
 });
 
+test('hp per tonne ranks stock cars the way races do', async () => {
+  const { hpPerTonne, race } = await import('../src/race.js');
+  const car = model => ({ model, cond: 100, up: {}, skill: .7 });
+  assert.ok(hpPerTonne(car('mochi-mini')) > hpPerTonne(car('iron-ox')));
+  assert.ok(hpPerTonne({ ...car('mochi-mini'), cond: 0 }) < hpPerTonne(car('mochi-mini')));
+  let wins = 0; for (let i = 0; i < 40; i++) wins += race(car('mochi-mini'),car('iron-ox'),i).winner === 'a';
+  assert.ok(wins > 30,`${wins} of 40`);
+});
 test('closing the race window at any moment finishes the race exactly once', async () => {
   const { showRace } = await import('../src/race-view.js');
   const parts = { '#finish': {}, '#result': {}, canvas: { replaceWith() {} } };
