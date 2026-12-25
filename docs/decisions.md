@@ -66,3 +66,15 @@ Alex asked to separate cargo and people, with trucks best at one and buses and l
 - **"Big rig week" covers buses and limos as well**, so no boost was added and boosts in old towns do not favor cargo. Cost: small cars still have no speed boost of their own.
 - **Saves carry `rules: 2`.** An older one loads unchanged, tells the player once about a bus on cargo, and a bus already on an order still counts as 1.5 loads until it returns. Cost: a small upgrade step in `loadTown` to keep.
 - **Prices were tuned on 80 seeds for each of three simulated players.** A limo at the hotel earns 10% less than an Iron Ox at an air cargo hub, and the same once its engine is upgraded. Cost: the simulated players still favor cargo, about 5 of 6 businesses for the keen one, and rarely build taxi stands, which nearly tie with depots.
+
+## 2026-12-24: town goals, prizes and fleet commands
+Late money had nothing left to buy after about half an hour. Alex asked for more to do.
+- **Goals live outside the engine.** `src/goals.js` wraps `act` and `tick` and reads what happened. Cost: code that calls the engine directly is not counted.
+- **Race goals score points, not wins.** Legend Cup rivals improve forever, so a goal that needs a win would become impossible in an old town. Cost: some race goals can be reached by losing often.
+- **Everything new is saved under `town.goals`,** made the first time an older town opens, with credit for what that save still shows. Cost: old orders were never recorded by kind and start at zero.
+- **Projects cost minutes of income, not fixed sums,** so they stay worth saving for. The first payment fixes the price, and money added stays with its project. Cost: a richer town pays more for the same stage.
+- **Prizes after the first league are 3.5 to 5% of a minute's income.** Racing earns a regular player about 7 to 11% of income after minute 10, and about 5% between minutes 30 and 45. Cost: prize amounts change as the town grows.
+- **A fleet command does exactly what its preview showed, or nothing.** Cost: a preview left open is redrawn when the town changes.
+- **The Goals tab waits for the first paid trip, and the guide names a goal only when nothing else needs attention.** Cost: a player who never opens the tab learns about goals from messages.
+- **The game says that landmarks and projects are not on the map yet.** `DRAWN` in `src/goals-view.js` removes those lines once they are.
+- **A repainted car becomes a new object,** because the 3D town paints a car only when it first sees it.
