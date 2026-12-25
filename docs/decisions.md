@@ -86,3 +86,9 @@ Late money had nothing left to buy after about half an hour. Alex asked for more
 - **Race day music lasts one piece,** because a race waits for the player as long as they like.
 - **Music and variations use their own dice, started from `town.seed`,** and never `roll(town)`. Sound cannot change what happens in a town.
 - **The volume sliders are a native popover beside the mute button.** Cost: browsers from before 2024 show them open all the time.
+
+## 2026-12-25: a parking space with every expansion
+A player who expanded their sites ran out of cars to fill them: 36 places but 18 cars with two districts.
+- **Every site expansion adds one fleet space,** so the limit (12, plus 6 a district, plus 1 an expansion) always stays above the places at the sites, extra docks aside. It is worked out from the sites, so saves need no change. Cost: up to 132 cars. Over 12 seeds a simulated player reaches about 90 cars instead of 48 and earns about 70% more after half an hour. The first ten minutes, the pace of goals and the last district do not change, so prices stayed as they were.
+- **Removing an expanded site takes its fleet spaces but no cars.** Cost: the player can own more cars than the limit and cannot buy until there is room again.
+- **A regular car rests in its own space for 15% of the trip and drives a little faster on the way,** so time and pay stay the same. Cost: cars helping with an order, and those at an extra dock, still turn around without stopping.

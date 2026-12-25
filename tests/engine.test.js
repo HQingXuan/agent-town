@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { act, advance, capacity, contract, income, newTown, reserve, tick, workers } from '../src/engine.js';
+import { fleetLimit, act, advance, capacity, contract, income, newTown, reserve, tick, workers } from '../src/engine.js';
 import { BUILDINGS } from '../src/data/economy.js';
 import { CARS } from '../src/data/cars.js';
 import { DIVISIONS, PERKS, SPONSORS, TECH } from '../src/data/goals.js';
@@ -254,4 +254,17 @@ test('only the newest tab may save', async () => {
   assert.deepEqual([second(), reloaded()], [true, false], 'reloading a tab takes the save back');
   kept.clear();
   assert.equal(reloaded(), false, 'cleared storage is not another tab');
+});
+test('every site expansion makes room for one more car, and removing the site takes only the room', () => {
+  const t=starter(); t.cash=1e7; const base=fleetLimit(t);
+  while(t.cars.length<base) buy(t);
+  deny(t,{type:'buy',model:'rusty-pickup'});
+  for(const n of [1,2]) {
+    doIt(t,{type:'expand',plot:7}); assert.equal(fleetLimit(t),base+n);
+    buy(t); deny(t,{type:'buy',model:'rusty-pickup'});
+  }
+  for(const c of t.cars) if(c.route!=null) assign(t,c.id,null);
+  doIt(t,{type:'remove',plot:7});
+  assert.equal(fleetLimit(t),base); assert.equal(t.cars.length,base+2);
+  build(t,'depot',7); assign(t,1,7);
 });

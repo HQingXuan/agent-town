@@ -1,6 +1,6 @@
 import { landmarks } from './goals.js';
 import { locations } from './landmarks.js';
-import { position, PARKED_LENGTH } from './map.js';
+import { position, BAYS, PARKED_LENGTH } from './map.js';
 import { plotAt, heights, port, regionAt, regions, townCamera } from './regions.js';
 import { BUILDINGS } from './data/economy.js';
 import { CARS } from './data/cars.js';
@@ -175,6 +175,7 @@ export function create2D(canvas) {
         ctx.strokeStyle = '#fff7e7'; ctx.strokeRect(x-23,z-20,46,40); return;
       }
       ctx.fillStyle = '#64748a'; ctx.fillRect(x-6,Math.min(z,street+side*8),12,Math.abs(z-street)-8);
+      if (BUILDINGS[lot.type].pay) for (const bay of BAYS.slice(0,lot.level)) { ctx.fillStyle = '#3fa7b5'; ctx.fillRect(x+bay-3.7,z-side*17-4.3,7.4,8.6); }
       const y=z+side*8;
       ctx.fillStyle = '#fff3db'; ctx.fillRect(x-21,y-11,42,23);
       ctx.fillStyle = '#354a65'; for(const j of [-1,0,1]) ctx.fillRect(x+j*12-5,y+4,10,8);

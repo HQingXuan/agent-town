@@ -65,14 +65,14 @@ export function growth(town) {
       add(cost,gain,cost,['Fleet','Buy another car',`Your ${b.name.toLowerCase()} has a free place. ${CARS[m].name} would earn about ${minute(gain)} with ${WORK[b.work].toLowerCase()}.`,'Buy car','buyMenu']);
     }
   }
-  if (!open.length) {
+  if (!open.length || !room) {
     for (const i of routes(town)) {
       const lot = town.lots[i], cost = expandCost(lot), b = BUILDINGS[lot.type];
       if (lot.level >= 3) continue;
-      const bigger = withLot(i,{ ...lot, level: lot.level+1 }), car = filler(bigger,i);
+      const bigger = withLot(i,{ ...lot, level: lot.level+1 }), car = filler(bigger,i), fits = town.cars.length < fleetLimit(bigger);
       const uplift = workers(town,i).reduce((sum,c) => sum + perMinute(bigger,c,i) - perMinute(town,c,i),0);
-      add(cost,uplift + (room || idle ? car.gain : 0) ,cost + (room && !idle ? car.cost : 0),
-        ['Build',`Expand your ${b.name.toLowerCase()}`,'Every route is full. This adds a place for one car and 25% more pay.','Expand','plot',i]);
+      add(cost,uplift + (fits || idle ? car.gain : 0),cost + (fits && !idle ? car.cost : 0),
+        ['Build',`Expand your ${b.name.toLowerCase()}`,(room ? 'Every route is full.' : 'Your fleet is full.') + ' This adds a parking space, room for one more car and 25% more pay.','Expand','plot',i]);
     }
     const plot = town.lots.indexOf(null);
     if (plot >= 0 && (room || idle)) for (const type of Object.keys(BUILDINGS)) if (BUILDINGS[type].pay) {
