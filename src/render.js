@@ -288,7 +288,7 @@ function ordersPanel() {
         needsCars(o)&&!team.length?'<p class="warn">No free car qualifies. Try the factory, upgrades or a barn find.</p>':''}</div>`;
   }).join('') + '</div><p>Every trip earns normal pay. The bonus needs the whole order done before the clock runs out.</p>';
 }
-const sendButton = (o,c) => button(`${name(c)}<small>${Math.ceil(trip(o,c))}s a trip · ${orderWork(o.kind)==='people'?carries(o,c)+' passengers':carries(o,c)+'× load'} · ${money(contract(town,{...c,route:o.plot}).pay)}</small>`,'dispatch',c.id+'/'+o.id,'send '+(c.route==null?'blue':''));
+const sendButton = (o,c) => button(`${name(c)}<small>${Math.ceil(trip(o,c))}s · ${carries(o,c)} ${orderWork(o.kind)==='people'?'seats':'loads'} · ${money(contract(town,{...c,route:o.plot}).pay)}</small>`,'dispatch',c.id+'/'+o.id,'send '+(c.route==null?'blue':''));
 function orderMenu(o) {
   popup(orderTitle(o),`<p>${ORDERS[o.kind].needs} · ${+(o.loads-o.done).toFixed(2)} ${orderWork(o.kind)==='people'?'passengers':'loads'} left</p><div class="stack">${candidates(o).map(c => sendButton(o,c)).join('')}</div>`,'',
     () => town.orders.includes(o) && needsCars(o) && candidates(o).length ? orderMenu(o) : modal.close());
@@ -623,7 +623,7 @@ if (town.busNews) {
   const terminal = !buildError(town,'bus');
   popup('Your buses can carry passengers now',`<p>Trucks earn most with cargo, and buses and limos with passengers. A bus on a cargo route now earns less than before. It keeps its route until you move it.</p>
     <p>For better pay, build a <b>Bus terminal</b> on any plot, then choose <b>Change route</b> on the bus.</p>
-    <div class="actions">${button('Later','close')}${terminal?button('Choose a plot','choose','bus','primary'):''}</div>`);
+    <div class="actions">${button('Later','close')}${terminal?button('Build one · '+money(buildCost(town,'bus')),'choose','bus','primary'):''}</div>`);
 }
 window.addEventListener('pagehide',save);
 window.addEventListener('storage',retire);

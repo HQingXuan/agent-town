@@ -206,7 +206,7 @@ button small{display:block;text-transform:none;letter-spacing:0;font-weight:600;
 .work.people{color:#8a2f5c}
 .work svg{width:15px;height:15px;flex:none}
 .works{display:flex;flex-wrap:wrap;gap:0 10px;margin:0}
-.plot.built span{grid-auto-flow:column;gap:4px}
+.plot.built span{grid-auto-flow:column;gap:4px;justify-content:center}
 .plot.built svg{width:1.15em;height:1.15em}
 .order.concert{border-left-color:#f5c542}.order.school{border-left-color:#e86f9a}.order.flight{border-left-color:#229dbb}.order.wedding{border-left-color:#7a3b5e}
 #map.far .plot svg{display:none}
