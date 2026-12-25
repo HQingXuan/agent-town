@@ -167,7 +167,7 @@ export function create3D(canvas) {
     const width = paint ? Math.max(spec.L*1.21 + .6, spec.top*2.43) : 61;
     const cam = new THREE.OrthographicCamera(-width/2,width/2,width*.32,-width*.32,1,500);
     const y = paint ? spec.top*.52 : type==='taxi' ? 8 : 10;
-    cam.position.set(64, y + (paint ? 31 : type==='taxi' ? 43 : 66), 110); cam.lookAt(0,y,0);
+    cam.position.set(64, y + (paint ? 31 : type==='taxi' || type==='bus' ? 43 : 66), 110); cam.lookAt(0,y,0);
     floorShadow(spec); studio.add(model);
     renderer.setSize(420,269,false); renderer.render(studio,cam);
     const uri = canvas.toDataURL(); studio.remove(model);

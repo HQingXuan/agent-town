@@ -18,11 +18,13 @@ export function place(site, model, side) {
   site.userData.solids=[new T.Box3().setFromObject(b)];
 }
 
+const passengerSites={taxi:taxiStand, bus:busTerminal};
+
 export function building(type) {
   const g=new T.Group(), color=BUILDINGS[type].color;
   const {box:b,ball,finish}=batch(g);
-  if (type==='taxi') {
-    taxiStand(g,b,ball,color);
+  if (passengerSites[type]) {
+    passengerSites[type](g,b,ball,color);
     finish();
     return g;
   }
@@ -287,4 +289,62 @@ function taxiStand(g,b,ball,color) {
   b(ink,6.3,5,10.7,3,.41,1.7);
   b(lemon,6.3,5.64,10.7,2.56,.95,1.34);
   for(let i=-6;i<=6;i++) b(i%2?ink:white,7+i*.46,1.99,13.24,.46,.44,.24);
+}
+
+function busTerminal(g,b,ball,color) {
+  const plum='#71385b', mint='#87e6de';
+  b(steel,0,.25,1,42,.32,27);
+  b(white,0,5.5,-7,40,11,8);
+  rearFacade(b,0,0,-11,40,11);
+  b(plum,0,1.7,-7,40.2,2.7,8.26);
+  // A covered platform behind two curbside bays.
+  b(ink,0,6.5,-2.92,39,6.68,.5);
+  for(let i=-3;i<=3;i++) b(glass,i*5.5,6.5,-2.6,5,5.8,.32);
+  for(const s of sides) {
+    b(ink,s*20,6.5,-7,.33,6.68,6.6);
+    b(glass,s*20.2,6.5,-7,.23,5.8,6);
+    b(color,s*20.25,3,-7,.3,.95,8.27);
+    bench(b,s<0?-3.6:12,1.2);
+    b(ink,s*19,5.6,5,1,11,1);
+    b(color,s*19,3,5,1.1,4,1.1);
+    b(ink,s*19,9.73,5,1,.71,10,-.38);
+    b(white,s*10.5,.46,6.3,19,.1,.38);
+    b(gold,s*10.5,.46,5.54,19,.1,.57);
+    b(white,s*20,.47,10.3,.36,.12,8);
+  }
+  b(white,0,.47,10.3,.36,.12,8);
+  // Two rows of departure times, line colours and platform numbers.
+  b(ink,-12,4.95,2,11.3,6.8,1);
+  for(const s of sides) {
+    b(ink,-12+s*4.5,1.2,2,.5,1.9,.6);
+    b(s===1?mint:color,-16.7,4.95+s*1.51,2.56,.74,2.2,.28);
+    sign(g,s===1?'08:15   01':'08:40   02','#202c42',-11.32,4.95+s*1.51,2.57,9.44,2.7);
+  }
+  // Three folds in one pink roof. Clerestory strips fill the valleys between them.
+  for(let i=-1;i<=1;i++) {
+    const x=i*14;
+    b(ink,x,11,-1,14,.96,21);
+    b(mint,x,11.84,-1,13.7,1.9,20.4);
+    b(white,x,10.43,5,9,.25,1);
+    for(const s of sides) {
+      b(color,x+s*3.5,13.23,-1,7.99,1.52,22,0,0,-s*.4);
+      b(white,x+s*3.5,12.74,10.03,7.85,.49,.43,0,0,-s*.4);
+    }
+  }
+  for(const s of sides) sign(g,'バスターミナル',plum,-3,11.48,-1+11.32*s,22,3.36).rotation.y=s<0?Math.PI:0;
+  // A double-faced station clock above the roof, built with the same batched boxes.
+  b(plum,12,16,3,2,8,1.55);
+  for(let i=0;i<8;i++) {
+    const a=i*Math.PI/8;
+    b(plum,12,19.8,3,9,1.8,2,0,0,a);
+    b(white,12,19.8,3,7.85,1.58,2.22,0,0,a);
+  }
+  for(let i=0;i<12;i++) {
+    const a=i*Math.PI/6;
+    b(plum,12+3.27*Math.sin(a),19.8+3.27*Math.cos(a),3,.32,.74,2.39,0,0,-a);
+  }
+  b(ink,11.17,20.32,3,2.38,.56,2.48,0,0,-.55);
+  b(ink,13.07,20.74,3,3,.46,2.51,0,0,.72);
+  ball(red,12,19.8,4.34,.53,.53,.26);
+  displayCar(g,'bus',color,8.8,10.63,.96);
 }
