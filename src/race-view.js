@@ -14,9 +14,9 @@ export function showRace(modal, car, result, beep, done, view) {
   const { rival, a, b, won, prize, round, wet, deal } = result;
   const me = CARS[car.model], other = CARS[rival.model];
   modal.className = 'race';
-  modal.innerHTML = `<div class="row"><h2>Round ${round+1} · ${wet?'Rain':'Dry track'}</h2>
+  modal.innerHTML = `<div class="row"><h2>Round ${round+1} · ${wet?'Rain':'Dry track'} · 400 m</h2>
     <button id="finish">Skip race</button></div>
-    <p>You · near lane &nbsp; / &nbsp; ${rival.town} · far lane &nbsp; / &nbsp; 400 m</p>
+    <p>You · near lane <b id="near"></b> &nbsp; / &nbsp; ${rival.town} · far lane <b id="far"></b></p>
     <div class="trackwrap ${wet?'wet':''}"><canvas id="track" width="1120" height="470"></canvas></div><div id="result" role="status"></div>`;
   modal.showModal();
   let strip;
@@ -27,10 +27,14 @@ export function showRace(modal, car, result, beep, done, view) {
   }
   const ctx = strip ? null : modal.querySelector('canvas').getContext('2d'), finish = modal.querySelector('#finish');
   const text = modal.querySelector('#result');
+  const near=modal.querySelector('#near'), far=modal.querySelector('#far');
   if (ctx) { ctx.scale(2,2); ctx.imageSmoothingEnabled = false; }
   const rect = (color,x,y,w,h) => { ctx.fillStyle=color; ctx.fillRect(x,y,w,h); };
   function draw(t) {
     const x1=distance(a,t), x2=distance(b,t), scroll=Math.max(x1,x2)*2;
+    // Keep both distances readable even when the rival is off camera.
+    near.textContent=Math.floor(x1)+' m';
+    far.textContent=Math.floor(x2)+' m';
     if (strip) return strip.draw(x1,x2);
     rect('#8cdaf7',0,0,560,235);
     for(let i=-1;i<11;i++) {

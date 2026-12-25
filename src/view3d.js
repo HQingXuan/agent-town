@@ -243,14 +243,22 @@ export function create3D(canvas) {
     return image;
   }
   function startRace(car, rival) {
-    strip ||= createStrip();
+    strip ||= createStrip(reducedMotion);
     return strip(car,rival);
   }
   return { sync, draw, project, thumbnail, startRace, animate: reducedMotion ? null : animate, inspect, setCamera, preview, rig };
 }
 
+// Pull back for a close race. As the rival leaves the frame, ease back to the near lane.
+export function frameRace(camera,player,rival) {
+  const lead=rival-player, shared=1/(1+(lead/36)**4);
+  const focus=player+lead*.5*shared, spread=Math.abs(lead)*shared;
+  camera.position.set(focus+10,19+spread*.28,35+spread*.76);
+  camera.lookAt(focus-3,2,5*(1-shared));
+}
+
 // The intertown strip has its own stage. A visiting car never joins the town scene.
-function createStrip() {
+function createStrip(reducedMotion) {
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setSize(1120,470,false);
   renderer.shadowMap.enabled = true;
@@ -287,6 +295,8 @@ function createStrip() {
     add('#337fc6',x,18,-40,62,1.3,23);
     add('#fff5d3',x,17,-29,60,1.2,1);
   }
+  add(ink,400,6.4,-17,16,4.8,1.2);
+  sign(track,'FINISH',ink,400,6.4,-16.29,15.9,4.6);
   const entries = new Map();
   function vehicle(c) {
     const key = c.model+c.paint;
@@ -300,9 +310,7 @@ function createStrip() {
     return { canvas:renderer.domElement, draw(x1,x2) {
       at(mine,x1-SPEC[CARS[car.model].shape].L/2,.24,6.5);
       at(bot,x2-SPEC[CARS[rival.model].shape].L/2,.24,-6.5);
-      const focus=(x1+x2)*.5, spread=Math.abs(x1-x2);
-      camera.position.set(focus+12,19+spread*.28,35+spread*.76);
-      camera.lookAt(focus-2,2,0);
+      frameRace(camera,x1,reducedMotion ? x1 : x2);
       renderer.render(track,camera);
     }};
   };
