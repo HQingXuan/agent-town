@@ -17,6 +17,7 @@ export const CARS = {
   'lumbus':        { name: 'Lumbus',        class: 'B', power: 220, grip: 4, weight: 4000, price: 2200,  shape: 'bus' },
   'stallion-v8':   { name: 'Stallion V8',   class: 'A', power: 300, grip: 6, weight: 1600, price: 3500,  shape: 'muscle' },
   'comet-gt':      { name: 'Comet GT',      class: 'A', power: 240, grip: 7, weight: 1250, price: 4000,  shape: 'coupe' },
+  'sakura-royale':{ name: 'Sakura Royale', class: 'A', power: 280, grip: 7, weight: 1750, price: 4500,  shape: 'sedan' },
   'big-limo':      { name: 'Big Limo',      class: 'A', power: 260, grip: 5, weight: 2100, price: 5000,  shape: 'limo' },
   'iron-ox':       { name: 'Iron Ox',       class: 'A', power: 450, grip: 5, weight: 7000, price: 6000,  shape: 'semi' },
   'crusher-4x4':   { name: 'Crusher 4x4',   class: 'A', power: 400, grip: 8, weight: 2800, price: 7000,  shape: 'monster' },
