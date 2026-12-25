@@ -124,9 +124,47 @@ export function create3D(canvas) {
   }
   function avoidBuildings() { rig.solids = solidsIn(scene); frame(); }
   const yaw = { E: 0, W: Math.PI, N: Math.PI/2, S: -Math.PI/2 };
+  // Parking can be in another district. Crossfade at the two actual positions instead
+  // of interpolating through parked cars and buildings. Also finish while paused.
+  const transfers=new Map();
+  let transferFrame;
+  function finishTransfer(m) {
+    const {old,paint}=transfers.get(m);
+    scene.remove(old); transfers.delete(m);
+    old.material.dispose(); m.material.dispose();
+    m.material=paint; m.castShadow=true;
+  }
+  function fade(now) {
+    for(const [m,{old,start}] of transfers) {
+      const t=Math.max(0,(now-start)/320);
+      if(t>=1 || !m.parent) finishTransfer(m);
+      else {
+        m.material.opacity=t;
+        old.material.opacity=1-t;
+      }
+    }
+    renderer.render(scene,camera);
+    transferFrame=transfers.size ? requestAnimationFrame(fade) : null;
+  }
+  function transfer(m) {
+    if(transfers.has(m)) finishTransfer(m);
+    const old=m.clone(), paint=m.material;
+    for(const car of [old,m]) {
+      car.material=paint.clone();
+      car.material.transparent=true;
+      car.castShadow=false;
+    }
+    scene.add(old);
+    m.material.opacity=0;
+    transfers.set(m,{old,paint,start:performance.now()});
+    transferFrame ??= requestAnimationFrame(fade);
+  }
   function draw(town) {
     town.cars.forEach((c, i) => {
       const p = position(town,c,i), m = cars.get(c);
+      const parked=!!p.parked;
+      if(!reducedMotion && m.userData.parked!=null && parked!==m.userData.parked) transfer(m);
+      m.userData.parked=parked;
       at(m, p.x, .59, p.z); m.rotation.y = p.yaw ?? yaw[p.dir];
       m.scale.setScalar(p.parked ? Math.min(.85, PARKED_LENGTH / SPEC[CARS[c.model].shape].L) : Math.min(1.13, 16 / SPEC[CARS[c.model].shape].L));
     });
