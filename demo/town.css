@@ -95,7 +95,7 @@ dialog.race{width:min(740px,95vw)}
 [hidden]{display:none!important}
 @media(max-width:1200px){header{padding:13px 15px;gap:12px}.stats{gap:18px}.stats b{font-size:17px}.brand{font-size:24px}.controls button{width:32px}}
 @media(max-width:1020px){main{padding:15px;gap:12px;grid-template-columns:minmax(0,1fr) 320px}.guide{padding:12px;gap:10px}#guideIcon{display:none}#panel{padding:13px}.art{width:55px;height:50px}.entry{gap:7px}.plot.built span{font-size:9px;padding:4px}}
-@media(max-width:810px){header{flex-wrap:wrap}.stats{order:3;width:100%;justify-content:space-between}.stats small{font-size:10px}.controls button{height:32px}main{grid-template-columns:1fr;padding:10px}#panel{max-height:none;min-height:0}.guide{margin-top:10px}.guide button{font-size:12px;padding:9px}.guide strong{font-size:15px}.guide p{font-size:12px}#mapLabel{top:7px;left:8px;font-size:11px;padding:6px 9px}#count{font-size:10px}.plot.built span{font-size:clamp(7px,2vw,11px);white-space:normal;text-align:center;min-width:52px}#toast{font-size:12px;padding:7px 10px;bottom:6px}.tab{padding:13px 0}.entry{padding:10px 12px}.art{width:68px}dialog{padding:15px}}
+@media(max-width:810px){header{flex-wrap:wrap}.stats{order:3;width:100%;justify-content:space-between}.stats small{font-size:10px}.controls button{height:32px}main{grid-template-columns:1fr;padding:10px}#panel{max-height:none;min-height:0}.guide{margin-top:10px}.guide button{font-size:12px;padding:9px}.guide strong{font-size:15px}.guide p{font-size:12px}#mapLabel{top:7px;left:8px;font-size:11px;padding:6px 9px}#count{font-size:11px;margin-left:4px;padding-left:6px}#toast{font-size:12px;padding:7px 10px;bottom:6px}.tab{padding:13px 0}.entry{padding:10px 12px}.art{width:68px}dialog{padding:15px}}
 
 @media(min-width:1021px) and (max-height:800px){
   header{padding-block:10px}main{padding-block:14px}
@@ -125,7 +125,7 @@ dialog.inspection{width:min(630px,94vw)}
 #modal .line .preview .art{width:120px;height:85px}
 #map{background:#d6d2c4;border-color:#c3beb0}
 .plot span{width:clamp(26px,2.7vw,40px)}
-@media(max-width:810px){#camera{right:5px;bottom:5px;padding:2px}#camera button{width:26px;height:25px;font-size:17px}#modal .line .preview .art{width:90px;height:72px}}
+@media(max-width:810px){#camera{right:5px;bottom:5px;padding:2px}#camera button{width:40px;height:40px;font-size:17px}#modal .line .preview .art{width:90px;height:72px}}
 #map{user-select:none;-webkit-user-select:none}
 #map.zoomed #mapLabel{display:none}
 
@@ -152,9 +152,9 @@ dialog.landMenu{width:min(1000px,95vw)}
  #districts button{padding:8px 6px;font-size:11px}
 }
 @media(max-width:810px){
- #land{right:7px;top:7px;font-size:11px;padding:6px 9px}
- #districts{left:5px;bottom:5px;padding:2px;max-width:calc(100% - 100px);flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;touch-action:pan-x}
- #districts button{flex:1 0 auto;white-space:nowrap;font-size:clamp(10px,2.8vw,12px);padding:7px 7px}
+ #land{right:7px;top:7px;min-height:40px;font-size:11px;padding:6px 9px}
+ #districts{left:5px;bottom:5px;padding:2px;max-width:calc(100% - 138px);flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;touch-action:pan-x}
+ #districts button{flex:1 0 auto;white-space:nowrap;min-width:40px;min-height:40px;font-size:clamp(11px,2.8vw,12px);padding:7px}
  #map.expanded #toast{bottom:38px}
 }
 @media(max-width:550px){
@@ -209,10 +209,20 @@ button small{display:block;text-transform:none;letter-spacing:0;font-weight:600;
 .works{display:flex;flex-wrap:wrap;gap:0 10px;margin:0}
 .plot.built span{grid-auto-flow:column;gap:4px;justify-content:center}
 .plot.built svg{width:1.15em;height:1.15em}
+.plotShort{display:none}
 .plot .places{border-radius:4px;padding:2px 3px;background:#ffffff29;font-variant-numeric:tabular-nums;white-space:nowrap}
 .plot .places.open{background:#baf5cf;color:#173e2b}
+@media(max-width:810px){
+ .plot{min-width:40px;min-height:40px}
+ .plot.built span{font-size:11px;white-space:normal;text-align:center}
+}
+@media(max-width:550px){
+ .plot.built span{flex:none;white-space:nowrap;padding:4px 5px}
+ .plot.built :is(svg,.plotName){display:none}
+ .plotShort{display:block}
+}
 .order.concert{border-left-color:#f5c542}.order.school{border-left-color:#e86f9a}.order.flight{border-left-color:#229dbb}.order.wedding{border-left-color:#7a3b5e}
-#map.far .plot :is(svg,.places){display:none}
+#map.far .plot :is(svg,.plotName,.plotShort,.places){display:none}
 
 /* Town goals and projects */
 .tab{flex-direction:column;gap:3px;padding:10px 0;font-size:13px}

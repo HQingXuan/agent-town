@@ -206,6 +206,7 @@ function guide() {
   const b = $('guideAction'); b.textContent = label; b.dataset.cmd = cmd; b.dataset.value = value ?? ''; b.className = placing ? '' : 'primary';
 }
 let area=center, zoom=1;
+const plotNames = { factory:'Factory', depot:'Depot', shop:'Workshop', market:'Market', freight:'Freight', airport:'Cargo hub', taxi:'Taxi stand', bus:'Bus terminal', hotel:'Hotel' };
 function mapButtons() {
   $('areaName').textContent=area.kanji+'  '+area.name;
   const owned=ownedRegions(town);
@@ -236,7 +237,7 @@ function mapButtons() {
       b.className=cls; b.setAttribute('aria-label',aria);
       b.dataset.cmd='plot'; b.dataset.value=i;
       const seats = work ? `<b class="places${available?' open':''}">${used}/${places}</b>` : '';
-      b.innerHTML=`<span>${lot?(work?icon(work):'')+label+seats:'+'}</span>`;
+      b.innerHTML=`<span>${lot?(work?icon(work):'')+`<b class="plotName">${label}</b><b class="plotShort">${plotNames[lot.type]}</b>`+seats:'+'}</span>`;
     }
     b.style.zIndex=Math.max(0,Math.round(place(b,x,z+(lot?side*8:0),lot ? 16 : 0)*10)); // nearer on top
   });
