@@ -9,7 +9,7 @@ import { building, place } from './businesses.js';
 import { batch, district, emptyPlot, rideRails, sign, solidsIn } from './district.js';
 import { CARS } from './data/cars.js';
 import { BUILDINGS } from './data/economy.js';
-import { position, BAYS, PARKED_LENGTH } from './map.js';
+import { carsHidden, position, BAYS, PARKED_LENGTH } from './map.js';
 import { center, plotAt, ownedRegions, regionAt, orbitCamera, FOV } from './regions.js';
 import { landscape } from './landscape.js';
 import { harbor, hillside } from './neighborhoods.js';
@@ -166,8 +166,11 @@ export function create3D(canvas) {
     transferFrame ??= requestAnimationFrame(fade);
   }
   function draw(town) {
+    const hidden = carsHidden(town);
     town.cars.forEach((c, i) => {
-      const p = position(town,c,i), m = cars.get(c);
+      const p = hidden ? null : position(town,c,i), m = cars.get(c);
+      m.visible = !!p;
+      if (!p) { m.userData.parked = null; return; }
       const parked=!!p.parked;
       if(!reducedMotion && m.userData.parked!=null && parked!==m.userData.parked) transfer(m);
       m.userData.parked=parked;

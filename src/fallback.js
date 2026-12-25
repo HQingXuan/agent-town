@@ -1,6 +1,6 @@
 import { landmarks } from './goals.js';
 import { locations } from './landmarks.js';
-import { position, BAYS, PARKED_LENGTH } from './map.js';
+import { carsHidden, position, BAYS, PARKED_LENGTH } from './map.js';
 import { plotAt, heights, port, regionAt, regions, townCamera } from './regions.js';
 import { BUILDINGS } from './data/economy.js';
 import { CARS } from './data/cars.js';
@@ -191,8 +191,9 @@ export function create2D(canvas) {
       }
       ctx.fill();
     }
-    town.cars.forEach((c,i) => {
+    if (!carsHidden(town)) town.cars.forEach((c,i) => {
       const p = position(town,c,i);
+      if (!p) return;
       const {shape} = CARS[c.model];
       carTop(ctx,p.x,p.z,p.dir,shape,c.paint,c.cond,p.parked ? Math.min(.6, PARKED_LENGTH / SHAPE[shape].L) : 1.25);
     });

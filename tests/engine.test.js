@@ -255,16 +255,16 @@ test('only the newest tab may save', async () => {
   kept.clear();
   assert.equal(reloaded(), false, 'cleared storage is not another tab');
 });
-test('every site expansion makes room for one more car, and removing the site takes only the room', () => {
-  const t=starter(); t.cash=1e7; const base=fleetLimit(t);
-  while(t.cars.length<base) buy(t);
-  deny(t,{type:'buy',model:'rusty-pickup'});
-  for(const n of [1,2]) {
-    doIt(t,{type:'expand',plot:7}); assert.equal(fleetLimit(t),base+n);
-    buy(t); deny(t,{type:'buy',model:'rusty-pickup'});
+test('the fleet limit covers every place a town can ever have, and only districts raise it', () => {
+  const t=starter(); t.cash=1e12;
+  for(const [i,id] of [null,'heights','port','valley','bay','onsen','island'].entries()) {
+    if(id) doIt(t,{type:'purchaseLand',region:id});
+    assert.equal(fleetLimit(t),36+30*i);
+    t.perks.dock=PERKS.dock.max;
+    for(let p=0;p<t.lots.length;p++) { t.lots[p]??={type:'depot',level:3}; if(t.lots[p].type!=='factory') t.lots[p].level=3; }
+    assert.ok(t.lots.reduce((n,l,p)=>n+(l.type==='factory'?0:capacity(t,p)),0)<=fleetLimit(t));
   }
-  for(const c of t.cars) if(c.route!=null) assign(t,c.id,null);
-  doIt(t,{type:'remove',plot:7});
-  assert.equal(fleetLimit(t),base); assert.equal(t.cars.length,base+2);
-  build(t,'depot',7); assign(t,1,7);
+  const u=starter(); u.cash=1e12;
+  while(u.cars.length<36) buy(u);
+  deny(u,{type:'buy',model:'rusty-pickup'}); doIt(u,{type:'expand',plot:7}); deny(u,{type:'buy',model:'rusty-pickup'});
 });
