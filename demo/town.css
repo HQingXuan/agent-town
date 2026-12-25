@@ -198,3 +198,5 @@ button small{display:block;text-transform:none;letter-spacing:0;font-weight:600;
 #map.free:active{cursor:grabbing}
 #map.far .plot{width:4.5%;height:6%}
 #map.far .plot span{font-size:0;width:13px;min-width:0;height:13px;padding:0;border:2px solid #fff;border-radius:50%}
+/* The map scrolls away on a phone, so messages stay on the screen instead. */
+@media(max-width:810px){#map #toast{position:fixed;z-index:9;bottom:14px}}
