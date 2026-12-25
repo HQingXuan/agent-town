@@ -141,8 +141,12 @@ dialog.inspection{width:min(630px,94vw)}
 #map.expanded:active{cursor:grabbing}
 #map.expanded #toast{bottom:63px}
 .landCards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:16px 0}
-dialog.landMenu{width:min(1000px,95vw)}
-.landMenu .landCards{grid-template-columns:repeat(auto-fit,minmax(min(270px,100%),1fr))}
+dialog.landMenu{width:min(1000px,95vw);max-height:92dvh}
+.landMenu .landCards{grid-template-columns:repeat(auto-fit,minmax(min(270px,100%),1fr));gap:10px;margin:12px 0 0}
+.landMenu .landCards .card{padding-block:10px}
+.landMenu .landCards .green{margin:4px 0 7px}
+.landMenu .landCards .landscape{margin-bottom:7px}
+.landMenu .landCards p[id]:empty{display:none}
 .landCards .card{display:flex;flex-direction:column}
 .landCards .green{font-weight:750;margin:6px 0 10px}
 .landCards h3{font-size:18px}
