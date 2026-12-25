@@ -1,26 +1,38 @@
 // Everything that gives the player a new decision: orders, boosts, research, barn finds and the race season.
 import { CARS } from './cars.js';
-import { payload } from './economy.js';
+import { fit } from './economy.js';
 import { stats } from '../race.js';
 
 // mult: completion bonus per load, as a multiple of the destination's base pay.
+// Passenger orders count passengers instead: group is how many of them stand for one load.
+const swift = c => { const s = stats(c); return s.power / s.weight >= .12; };
 export const ORDERS = {
   rush: { name: 'Rush order', needs: 'Any car', mult: 3, fits: () => true,
     goods: ['bento boxes', 'birthday cakes', 'fresh tuna', 'festival lanterns', 'warm melon bread', 'fireworks'] },
-  heavy: { name: 'Heavy haul', needs: 'Pickup, van, bus or semi', mult: 4, fits: c => payload(c.model) >= 1.5,
+  heavy: { name: 'Heavy haul', needs: 'Pickup, van, semi or monster truck', mult: 4, fits: c => fit(c.model).cargo >= 1.5,
     goods: ['grand pianos', 'giant daruma dolls', 'arcade machines', 'stone lions', 'hot tubs', 'bouncy castles'] },
-  express: { name: 'Express run', needs: '120+ hp per tonne', mult: 5, fits: c => { const s = stats(c); return s.power / s.weight >= .12; },
+  express: { name: 'Express run', needs: '120+ hp per tonne', mult: 5, fits: swift,
     goods: ['melting ice cream', 'live lobsters', 'ticking cuckoo clocks', 'wedding rings', 'hot ramen'] },
   prestige: { name: 'Prestige job', needs: 'Class A or S, 60%+ condition', mult: 6, fits: c => 'AS'.includes(CARS[c.model].class) && c.cond >= 60,
     goods: ['championship trophies', 'golden maneki-neko', 'crown jewels', 'museum teapots'] },
+  concert: { name: 'Concert crowd', needs: 'Any car', mult: 3, work: 'people', group: 4, fits: () => true,
+    goods: ['the lantern festival', 'the brass band final', 'the fireworks night', 'the drum contest', 'the open-air opera'] },
+  school: { name: 'School trip', needs: 'Bus', mult: 4, work: 'people', group: 24, fits: c => fit(c.model).seats >= 24,
+    goods: ['the aquarium', 'the castle ruins', 'the space museum', 'the strawberry farm'] },
+  flight: { name: 'Airport run', needs: '120+ hp per tonne', mult: 5, work: 'people', group: 2, fits: swift,
+    goods: ['the last flight', 'the island hopper', 'the sunrise flight', 'the snow festival charter'] },
+  wedding: { name: 'Wedding party', needs: 'Limo or sports car, 60%+ condition', mult: 6, work: 'people', group: 4,
+    fits: c => ['limo', 'coupe', 'muscle', 'super'].includes(CARS[c.model].shape) && c.cond >= 60,
+    goods: ['the garden wedding', 'the beach wedding', 'the shrine wedding', 'the winter wedding'] },
 };
+export const orderWork = kind => ORDERS[kind].work ?? 'cargo';
 export const ORDER_LIMIT = 3;
 
 export const WEEK = 150; // simulated seconds between boosts
 // Boosts stack up to max. Those without max are one-off gifts and never run out.
 export const PERKS = {
-  haulers: { name: 'Big rig week', text: 'Heavy vehicles deliver 25% faster', max: 3 },
-  sprint: { name: 'Green wave', text: 'All deliveries are 10% faster', max: 3 },
+  haulers: { name: 'Big rig week', text: 'Trucks, vans, buses and limos are 25% faster', max: 3 },
+  sprint: { name: 'Green wave', text: 'All trips are 10% faster', max: 3 },
   dock: { name: 'Extra dock', text: '+1 car at every business', max: 2 },
   tickets: { name: 'Golden tickets', text: 'Order bonuses pay 25% more', max: 3 },
   calm: { name: 'Patient customers', text: 'New orders last 20 seconds longer', max: 2 },
@@ -34,10 +46,10 @@ export const PERKS = {
 };
 
 export const TECH = {
-  routing: { name: 'Route planning', cost: 5, text: 'All deliveries are 10% faster' },
+  routing: { name: 'Route planning', cost: 5, text: 'All trips are 10% faster' },
   nitro: { name: 'Nitro kits', cost: 8, text: 'Unlocks the nitro part for races' },
   radio: { name: 'Dispatch radio', cost: 10, text: 'Keep 4 orders open instead of 3' },
-  rubber: { name: 'Tough rubber', cost: 12, text: 'Deliveries wear cars half as fast' },
+  rubber: { name: 'Tough rubber', cost: 12, text: 'Trips wear cars half as fast' },
   crew: { name: 'Pit crew', cost: 14, text: 'Cars under 50% are repaired at the usual price. Needs a maintenance shop' },
   detector: { name: 'Metal detector', cost: 16, text: 'Find abandoned cars twice as often' },
   aero: { name: 'Aero kits', cost: 20, text: 'Unlocks the aero part for races' },
