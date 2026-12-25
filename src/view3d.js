@@ -124,9 +124,47 @@ export function create3D(canvas) {
   }
   function avoidBuildings() { rig.solids = solidsIn(scene); frame(); }
   const yaw = { E: 0, W: Math.PI, N: Math.PI/2, S: -Math.PI/2 };
+  // Parking can be in another district. Crossfade at the two actual positions instead
+  // of interpolating through parked cars and buildings. Also finish while paused.
+  const transfers=new Map();
+  let transferFrame;
+  function finishTransfer(m) {
+    const {old,paint}=transfers.get(m);
+    scene.remove(old); transfers.delete(m);
+    old.material.dispose(); m.material.dispose();
+    m.material=paint; m.castShadow=true;
+  }
+  function fade(now) {
+    for(const [m,{old,start}] of transfers) {
+      const t=Math.max(0,(now-start)/320);
+      if(t>=1 || !m.parent) finishTransfer(m);
+      else {
+        m.material.opacity=t;
+        old.material.opacity=1-t;
+      }
+    }
+    renderer.render(scene,camera);
+    transferFrame=transfers.size ? requestAnimationFrame(fade) : null;
+  }
+  function transfer(m) {
+    if(transfers.has(m)) finishTransfer(m);
+    const old=m.clone(), paint=m.material;
+    for(const car of [old,m]) {
+      car.material=paint.clone();
+      car.material.transparent=true;
+      car.castShadow=false;
+    }
+    scene.add(old);
+    m.material.opacity=0;
+    transfers.set(m,{old,paint,start:performance.now()});
+    transferFrame ??= requestAnimationFrame(fade);
+  }
   function draw(town) {
     town.cars.forEach((c, i) => {
       const p = position(town,c,i), m = cars.get(c);
+      const parked=!!p.parked;
+      if(!reducedMotion && m.userData.parked!=null && parked!==m.userData.parked) transfer(m);
+      m.userData.parked=parked;
       at(m, p.x, .59, p.z); m.rotation.y = p.yaw ?? yaw[p.dir];
       m.scale.setScalar(p.parked ? Math.min(.85, PARKED_LENGTH / SPEC[CARS[c.model].shape].L) : Math.min(1.13, 16 / SPEC[CARS[c.model].shape].L));
     });
@@ -164,10 +202,12 @@ export function create3D(canvas) {
     if (thumbs.has(key)) return thumbs.get(key);
     const model = paint ? buildCar(CARS[type].shape, paint, type) : models.get(type);
     const spec = paint && SPEC[CARS[type].shape];
-    const width = paint ? Math.max(spec.L*1.21 + .6, spec.top*2.43) : 61;
+    // Keep the vehicle and entrance visible under the canopies, with room for the hotel crown.
+    const passenger = !paint && ['taxi','bus','hotel'].includes(type);
+    const width = paint ? Math.max(spec.L*1.21 + .6, spec.top*2.43) : type==='hotel' ? 74 : 61;
     const cam = new THREE.OrthographicCamera(-width/2,width/2,width*.32,-width*.32,1,500);
-    const y = paint ? spec.top*.52 : 10;
-    cam.position.set(64, y + (paint ? 31 : 66), 110); cam.lookAt(0,y,0);
+    const y = paint ? spec.top*.52 : type==='hotel' ? 17 : type==='taxi' ? 8 : 10;
+    cam.position.set(passenger ? 47 : 64, y + (paint ? 31 : passenger ? 36 : 66), 110); cam.lookAt(0,y,0);
     floorShadow(spec); studio.add(model);
     renderer.setSize(420,269,false); renderer.render(studio,cam);
     const uri = canvas.toDataURL(); studio.remove(model);
@@ -226,29 +266,51 @@ export function create3D(canvas) {
     frame();
     return state;
   }
+  // Frame the landmarks behind the avenue as well as the plots. The menu crops to 2:1.
+  const postcards = {
+    heights:{dist:371,z:-11,yaw:.21},
+    port:{dist:368,z:-21,yaw:.22},
+    valley:{dist:350,z:-9,yaw:.24},
+    bay:{dist:490,z:-113,yaw:-.19,tilt:.47},
+    onsen:{dist:340,z:-22,yaw:.19},
+    island:{dist:353,z:-14,yaw:.22},
+  };
   function preview(town,region) {
     prepare(region);
     const group=areas.get(region);
     group.visible=true; showDistrict(region,true);
     if (!town.districts.includes(region.id)) for(const p of region.plots) pads.get(p).visible=true;
-    const saved={...rig.state};
-    rig.reset(region); avoidBuildings();
-    renderer.setSize(656,444,false); renderer.render(scene,camera);
+    const saved={...rig.state}, aspect=camera.aspect;
+    rig.reset(region);
+    const {z=0,...shot}=postcards[region.id] ?? {};
+    Object.assign(rig.state,shot,{z:region.z+z});
+    camera.aspect=2;
+    avoidBuildings();
+    renderer.setSize(656,328,false); renderer.render(scene,camera);
     const image=canvas.toDataURL('image/jpeg',.92);
     renderer.setSize(1476,999,false);
+    camera.aspect=aspect;
     Object.assign(rig.state,saved); frame();
     sync(town); draw(town);
     return image;
   }
   function startRace(car, rival) {
-    strip ||= createStrip();
+    strip ||= createStrip(reducedMotion);
     return strip(car,rival);
   }
   return { sync, draw, project, thumbnail, startRace, animate: reducedMotion ? null : animate, inspect, setCamera, preview, rig };
 }
 
+// Pull back for a close race. As the rival leaves the frame, ease back to the near lane.
+export function frameRace(camera,player,rival) {
+  const lead=rival-player, shared=1/(1+(lead/36)**4);
+  const focus=player+lead*.5*shared, spread=Math.abs(lead)*shared;
+  camera.position.set(focus+10,19+spread*.28,35+spread*.76);
+  camera.lookAt(focus-3,2,5*(1-shared));
+}
+
 // The intertown strip has its own stage. A visiting car never joins the town scene.
-function createStrip() {
+function createStrip(reducedMotion) {
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setSize(1120,470,false);
   renderer.shadowMap.enabled = true;
@@ -285,6 +347,8 @@ function createStrip() {
     add('#337fc6',x,18,-40,62,1.3,23);
     add('#fff5d3',x,17,-29,60,1.2,1);
   }
+  add(ink,400,6.4,-17,16,4.8,1.2);
+  sign(track,'FINISH',ink,400,6.4,-16.29,15.9,4.6);
   const entries = new Map();
   function vehicle(c) {
     const key = c.model+c.paint;
@@ -298,9 +362,7 @@ function createStrip() {
     return { canvas:renderer.domElement, draw(x1,x2) {
       at(mine,x1-SPEC[CARS[car.model].shape].L/2,.24,6.5);
       at(bot,x2-SPEC[CARS[rival.model].shape].L/2,.24,-6.5);
-      const focus=(x1+x2)*.5, spread=Math.abs(x1-x2);
-      camera.position.set(focus+12,19+spread*.28,35+spread*.76);
-      camera.lookAt(focus-2,2,0);
+      frameRace(camera,x1,reducedMotion ? x1 : x2);
       renderer.render(track,camera);
     }};
   };
