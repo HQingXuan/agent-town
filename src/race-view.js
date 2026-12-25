@@ -62,7 +62,7 @@ export function showRace(modal, car, result, beep, done, view) {
     text.innerHTML = `${heading} ${prize?' +$'+prize.toLocaleString('en-US'):''}<p>${deal?'Sponsor bonus +$'+deal.toLocaleString('en-US')+' &nbsp; / &nbsp; ':''}${me.name} · ${a.time.toFixed(2)}s &nbsp; / &nbsp; ${other.name} · ${b.time.toFixed(2)}s</p>`;
     beep(won?960:260);
     finish.textContent = 'Continue';
-    finish.onclick = done;
+    finish.onclick = () => modal.close();
   }
   function animate(now) {
     const elapsed = (now-start)/1000, t=Math.max(0,(elapsed-3)*2.4);
@@ -72,5 +72,7 @@ export function showRace(modal, car, result, beep, done, view) {
     if(t>=Math.min(a.time,b.time)) return end();
     draw(t); frame=requestAnimationFrame(animate);
   }
+  // Chrome lets a second Esc close the window, so every way out ends the race here.
+  modal.addEventListener('close',() => { cancelAnimationFrame(frame); done(); },{ once:true });
   finish.onclick=end; animate(start);
 }

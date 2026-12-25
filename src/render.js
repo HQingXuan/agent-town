@@ -394,7 +394,7 @@ function runRace() {
   const r = command({type:'race',car:selectedCar,setup});
   if (!r) return;
   racing = true;
-  showRace(modal,car,r.result,beep,() => { racing=false; modal.close(); render(); if (r.result.final) seasonEnd(r.result.final); }, view);
+  showRace(modal,car,r.result,beep,() => { racing=false; render(); if (r.result.final) seasonEnd(r.result.final); }, view);
 }
 function seasonEnd(f) {
   const rank = ['1st','2nd','3rd','4th','5th','6th'][f.place-1];

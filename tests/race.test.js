@@ -17,3 +17,19 @@ test('driving matters: perfect shifts and nitro beat lazy driving, and the engin
   };
   assert.ok(drive(.9, true) < drive(.6, false) * 0.93);
 });
+
+test('closing the race window at any moment finishes the race exactly once', async () => {
+  const { showRace } = await import('../src/race-view.js');
+  const parts = { '#finish': {}, '#result': {}, canvas: { replaceWith() {} } };
+  const modal = Object.assign(new EventTarget(), { showModal() {}, close() { this.dispatchEvent(new Event('close')); }, querySelector: q => parts[q] });
+  const lane = { time: 1, trace: [] };
+  const result = { rival: { model: 'mochi-mini', town: 'Rival' }, a: lane, b: { ...lane, time: 2 }, won: true, prize: 5, round: 0 };
+  let done = 0, pending = 0;
+  globalThis.requestAnimationFrame = () => ++pending;
+  globalThis.cancelAnimationFrame = () => { pending = 0; };
+  const start = () => showRace(modal, { model: 'mochi-mini' }, result, () => {}, () => done++, { startRace: () => ({ canvas: {}, draw() {} }) });
+  start(); modal.close();
+  assert.deepEqual([done, pending], [1, 0], 'Esc mid-race');
+  start(); parts['#finish'].onclick(); parts['#finish'].onclick();
+  assert.equal(done, 2, 'Skip race, then Continue');
+});
