@@ -1,6 +1,6 @@
 // Local +Z faces the avenue. One model per trade shared by the lots and build menu.
 import * as T from '../vendor/three/three.module.min.js';
-import { batch, sign } from './district.js';
+import { batch, sign, rearFacade } from './district.js';
 import { BUILDINGS } from './data/economy.js';
 import { buildCar } from './vehicles.js';
 
@@ -21,6 +21,11 @@ export function place(site, model, side) {
 export function building(type) {
   const g=new T.Group(), color=BUILDINGS[type].color;
   const {box:b,ball,finish}=batch(g);
+  if (type==='taxi') {
+    taxiStand(g,b,ball,color);
+    finish();
+    return g;
+  }
   const factory=type==='factory', market=type==='market', shop=type==='shop';
   const w=factory?44:40, h=factory?16:type==='freight'?17:12;
   // A deep shadow box behind three open bays. Tiled floor, lintel and fluorescent strips.
@@ -224,4 +229,62 @@ export function building(type) {
   sign(g,names[type],color,0,h,12.14,18,3.1);
   sign(g,names[type],color,0,h,-12.14,18,3.1).rotation.y=Math.PI;
   return g;
+}
+
+// Passenger forecourts face the same +Z as the loading bays. The cars here are displays.
+function displayCar(g,shape,paint,x,z,scale) {
+  const car=buildCar(shape,paint);
+  car.scale.setScalar(scale); car.position.set(x,.42,z); g.add(car);
+}
+
+function bench(b,x,z) {
+  for(const s of sides) {
+    b(ink,x+s*3,1.22,z,.43,1.74,2.3);
+    b(ink,x+s*3,2.5,z-1,.4,3,.42);
+    b(wood,x,1.97,z+s*.57,8,.34,1.03);
+    b('#edaa65',x,3.27+s*.45,z-1,8,.78,.32);
+  }
+}
+
+function taxiStand(g,b,ball,color) {
+  const teal='#207771', lemon='#fff18d';
+  // Glass dispatch booth, ticket kiosk and sheltered seats.
+  b('#cedacb',0,.26,1,38,.3,26);
+  b(white,0,5,-7,32,10,8);
+  rearFacade(b,0,0,-11,32,10);
+  b(teal,0,1.4,-7,32.3,2.3,8.3);
+  b(ink,0,6,-2.9,31,6,.46);
+  for(let i=-2;i<=2;i++) b(glass,6*i,6,-2.6,5.5,5.2,.24);
+  for(const s of sides) {
+    b(glass,16*s,6,-7,.4,5.4,6);
+    b(teal,s*15.4,5,4,1,10,1);
+    b(white,s*15.4,3,4,1.1,4,1.1);
+    b(ink,s*15.4,8.6,4,6,.64,.68,0,0,s*-.58);
+    b(teal,s*17,1.28,10,3.5,1.8,3.6);
+    for(let i=-1;i<=1;i++) ball(i?'#69b951':'#98cf50',s*17+i,2.7,10,1.1,1.32,1.56);
+  }
+  bench(b,-8,4);
+  b(teal,-.6,3.92,2,5,7,3.4);
+  b(white,-.6,4.1,3.75,4.4,5.94,.38);
+  b(ink,-.6,5.5,4,3.68,2.22,.25);
+  b('#7bfdcd',-.6,5.6,4.16,2.74,1.37,.15);
+  for(let i=0;i<3;i++) b(i===2?red:gold,i-1.6,3.81,4.08,.78,.5,.31);
+  b(ink,-.6,2.48,4.08,2.71,.65,.29);
+  b(white,-.6,2.19,4.34,1.4,.12,.92);
+  // Double-sided roof lamp and checkerboard fascia.
+  b(teal,0,9.75,-2,36,1,19);
+  b(color,0,11,-2,37,2,20);
+  b('#ffdf76',0,12,-2,34,.32,17);
+  b(ink,0,12.66,-2,17,1.2,7);
+  b(lemon,0,15,-2,15,4.2,5);
+  for(const s of sides) {
+    b(lemon,7.53*s,14.74,-2,1.5,3.87,4.96,0,0,s*.31);
+    sign(g,'TAXI',ink,0,15,-2+s*2.56,12,3.6).rotation.y=s<0?Math.PI:0;
+    sign(g,'タクシー',teal,0,10.73,-2+s*10.1,13,2.8).rotation.y=s<0?Math.PI:0;
+    for(const end of sides) for(let i=0;i<10;i++) b(ink,end*(7.4+i*1.12),10.5+i%2,-2+s*10,1.12,1,.23);
+  }
+  displayCar(g,'sedan',color,7,10.7,1.05);
+  b(ink,6.3,5,10.7,3,.41,1.7);
+  b(lemon,6.3,5.64,10.7,2.56,.95,1.34);
+  for(let i=-6;i<=6;i++) b(i%2?ink:white,7+i*.46,1.99,13.24,.46,.44,.24);
 }
