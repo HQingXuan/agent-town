@@ -143,7 +143,7 @@ export const GOALS = [
 
 // Where each landmark suits the town. It is only drawn while its district is owned, which the goal already ensures.
 export const LANDMARKS = {
-  'flower-beds': { name: 'Avenue flower beds', region: 'center', text: 'Long beds of tulips and lavender down the middle of the avenue.' },
+  'flower-beds': { name: 'Avenue flower beds', region: 'center', text: 'Long beds of tulips and lavender along both sides of the avenue.' },
   'start-gate': { name: 'Starting gate', region: 'center', text: 'A checkered arch with five starting lights at the end of the avenue.' },
   mural: { name: 'Painted wall', region: 'center', text: 'A long wall where cars in every color chase each other past the hills.' },
   signpost: { name: 'Crossroads signpost', region: 'center', text: 'A tall wooden signpost with a painted arrow for each district.' },

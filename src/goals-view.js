@@ -9,7 +9,7 @@ import { PROJECTS_FROM, SPECIAL_PAINTS, TITLES } from './data/ladder.js';
 import { hires } from './commands.js';
 import { regionAt, regionById } from './regions.js';
 
-// Landmarks and projects are not drawn on the map yet. Set to true once they are; every promise below follows.
+// Town projects are not drawn on the map yet. Set to true once they are; every promise below follows.
 export const DRAWN = false;
 const soon = text => DRAWN ? '' : `<p class="soon">${text}</p>`;
 export const esc = text => String(text).replace(/[&<>"']/g,c => `&#${c.charCodeAt(0)};`);
@@ -22,7 +22,7 @@ const count = (n,word) => n + ' ' + word + (n === 1 ? '' : 's');
 
 export function rewardLine(goal) {
   const r = rewardOf(goal), dot = r.color ? `<i class="swatch" style="background:${r.color}"></i>` : '';
-  return `<p class="reward"><b>Reward · ${KINDS[r.kind]}: ${dot}${esc(r.name)}</b>${r.text ? '<br>' + esc(r.text) : ''}${r.kind === 'landmark' && !DRAWN ? '<br>It joins the map in a coming update.' : ''}</p>`;
+  return `<p class="reward"><b>Reward · ${KINDS[r.kind]}: ${dot}${esc(r.name)}</b>${r.text ? '<br>' + esc(r.text) : ''}</p>`;
 }
 export function goalCard(town,goal) {
   const done = progressOf(town,goal);
@@ -47,7 +47,7 @@ export function goalsPanel(town) {
       `<p class="stackTop">Town projects open after ${PROJECTS_FROM} goals.</p>`) +
     (names.length ? `<h2 class="stackTop">Town title</h2><div class="actions titles">${button('No title','title','',town.goals.title ? '' : 'blue')}${names.map(id =>
       button(TITLES[id].name,'title',id,town.goals.title === id ? 'blue' : '')).join('')}</div>` : '') +
-    (reached.length || projects.length ? `<h2 class="stackTop">What you earned</h2>${soon('Landmarks and projects are yours to keep. They will stand on the map in a coming update.')}` + reached.map(rewardOf).map(r =>
+    (reached.length || projects.length ? `<h2 class="stackTop">What you earned</h2>${soon('Landmarks stand in your town now. Projects join the map in a coming update.')}` + reached.map(rewardOf).map(r =>
       `<div class="line"><div><b>${KINDS[r.kind]}: ${esc(r.name)}</b><p>${esc(r.kind === 'paint' ? 'Choose it when you buy, restore or repaint a car.' : r.text)}</p></div></div>`).join('') +
       projects.map(p => `<div class="line"><div><b>Project: ${esc(p.name)}</b><p>${count(p.stage,'stage')} built${p.stage > p.stages.length ? ' · ' + esc(p.theme) + ' colors' : ''}</p></div></div>`).join('') : '');
 }

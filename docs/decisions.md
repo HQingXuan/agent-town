@@ -76,5 +76,5 @@ Late money had nothing left to buy after about half an hour. Alex asked for more
 - **Prizes after the first league are 3.5 to 5% of a minute's income.** Racing earns a regular player about 7 to 11% of income after minute 10, and about 5% between minutes 30 and 45. Cost: prize amounts change as the town grows.
 - **A fleet command does exactly what its preview showed, or nothing.** Cost: a preview left open is redrawn when the town changes.
 - **The Goals tab waits for the first paid trip, and the guide names a goal only when nothing else needs attention.** Cost: a player who never opens the tab learns about goals from messages.
-- **The game says that landmarks and projects are not on the map yet.** `DRAWN` in `src/goals-view.js` removes those lines once they are.
+- **The game says that town projects are not on the map yet.** `DRAWN` in `src/goals-view.js` removes those lines once they are.
 - **A repainted car becomes a new object,** because the 3D town paints a car only when it first sees it.

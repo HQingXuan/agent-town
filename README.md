@@ -21,7 +21,7 @@ On macOS, double-click `play.command`. Alternatively, run `npm start` and open [
 
 Three of 34 goals are active at a time, in five chapters. They ask for different ways to play: building up a district, matching cars to their work, restoring every barn find, finishing each kind of order, racing in the rain or with a bus. Goals never run out or fail, and they count what you have already done where the save shows it. **Swap** exchanges a goal for another one; it comes back later.
 
-Rewards are landmarks, special paints, town titles and new choices: a paint booth, team liveries and a third weekly boost. After 18 goals, **town projects** open: parks, a balloon field, an ice garden and more, each built in three stages and then redone in new colors, without end. You can pay in parts. Landmarks and projects are kept in your save and listed under Goals. They are not drawn on the map yet.
+Rewards are landmarks, special paints, town titles and new choices: a paint booth, team liveries and a third weekly boost. After 18 goals, **town projects** open: parks, a balloon field, an ice garden and more, each built in three stages and then redone in new colors, without end. You can pay in parts. Both are kept in your save and listed under Goals. A landmark appears in your town as soon as you earn it. Projects are not drawn on the map yet.
 
 ## Fleet commands
 
