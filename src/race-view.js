@@ -33,8 +33,8 @@ export function showRace(modal, car, result, beep, done, view) {
   function draw(t) {
     const x1=distance(a,t), x2=distance(b,t), scroll=Math.max(x1,x2)*2;
     // Keep both distances readable even when the rival is off camera.
-    near.textContent=Math.floor(x1)+' m';
-    far.textContent=Math.floor(x2)+' m';
+    if(near) near.textContent=Math.floor(x1)+' m';
+    if(far) far.textContent=Math.floor(x2)+' m';
     if (strip) return strip.draw(x1,x2);
     rect('#8cdaf7',0,0,560,235);
     for(let i=-1;i<11;i++) {
