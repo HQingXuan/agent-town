@@ -11,16 +11,17 @@ const wood='#a35834', brass='#bf782e', steel='#b9d0df', pair=[-1,1], tau=2*Math.
 const colors=['#d4462b','#3f86b9','#d95282','#71a032','#199a9c','#8456ba','#e9881e'];
 const luminous=new T.MeshBasicMaterial();
 
+// [x, z, optional yaw, ground height, scale]
 export const locations={
-  'flower-beds':[0,0], 'start-gate':[-161.5,0,Math.PI/2], mural:[-64,-85.8],
+  'flower-beds':[0,0], 'start-gate':[-161.5,0,Math.PI/2], mural:[82,-86],
   signpost:[-14,-24.5], 'stone-lions':[73,0],
   'cuckoo-clock':[137.15,-38,Math.PI/2], weighbridge:[137.2,38,Math.PI/2],
-  'golden-cat':[-79,24.5,Math.PI], 'giant-spanner':[13.5,-51],
+  'golden-cat':[14,-24,0,0,.91], 'giant-spanner':[13.5,-51],
   'taxi-lantern':[-137.25,39,-Math.PI/2], 'route-map':[-137.25,-37,-Math.PI/2],
   'hotel-fountain':[-13.5,52], compass:[14,24.5],
-  'maple-lanterns':[-322,-61], 'harbor-light':[475,-89], 'straw-bull':[-26,385.8],
-  'neon-car':[345,-422,0,76], 'snow-lanterns':[-147,-493], 'shell-stage':[816,18],
-  'barn-hall':[-131,-115], 'motor-museum':[-17,-116], 'trophy-fountain':[175,-115,0,0,1.8],
+  'maple-lanterns':[-322,-60], 'harbor-light':[475,-89], 'straw-bull':[-26,385.8],
+  'neon-car':[441,-339,0,18.45,.7], 'snow-lanterns':[-147,-493], 'shell-stage':[816,18],
+  'barn-hall':[-131,-115], 'motor-museum':[-17,-116], 'trophy-fountain':[136.25,-111],
 };
 
 // The glow batch is unlit. Only moving pieces get another transform.
@@ -88,24 +89,31 @@ function gate({group,b,ball,line}) {
 }
 
 // Hand-painted panels are shared between the two faces of a wall.
-function panel(group,w,h,y,z,paint) {
+function panel(group,w,h,y,z,paint,resolution=768) {
   const canvas=document.createElement('canvas');
-  canvas.width=768; canvas.height=Math.round(768*h/w);
+  canvas.width=resolution; canvas.height=Math.round(resolution*h/w);
   const ctx=canvas.getContext('2d');
   paint(ctx,canvas.width,canvas.height);
   const map=new T.CanvasTexture(canvas);
   map.colorSpace=T.SRGBColorSpace; map.anisotropy=4;
-  const face=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map}));
+  const face=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map,alphaTest:.45}));
   for(const s of pair) {
     const m=face.clone(); m.position.set(0,y,s*z); m.rotation.y=s<0?Math.PI:0; group.add(m);
   }
 }
 
 function mural({group,b}) {
-  b(ink,0,6.3,0,34,12.6,1.24);
-  for(const y of [1,12.6]) b('#e4bb81',0,y,0,34.56,.66,2.1);
-  for(const x of [-16.8,16.8]) b(wood,x,6.41,0,.79,12.8,1.97);
-  panel(group,32.6,10.8,6.8,.65,(g,w,h)=>{
+  // Lift the painting above the eaves of the shops south of this wall.
+  b(wood,0,6,0,34,12,1.22);
+  for(let i=-8;i<=8;i++) b(ink,2*i,6,0,.23,12,1.39);
+  const wall=new T.Group();
+  wall.position.y=11.9; group.add(wall);
+  draw(wall,({b})=>{
+    b(ink,0,6.3,0,34,12.6,1.24);
+    for(const y of [1,12.6]) b('#e4bb81',0,y,0,34.56,.66,2.1);
+    for(const x of [-16.8,16.8]) b(wood,x,6.41,0,.79,12.8,1.97);
+  });
+  panel(wall,32.6,10.8,6.8,.65,(g,w,h)=>{
     function oval(c,x,y,rx,ry) {
       g.fillStyle=c; g.beginPath(); g.ellipse(x,y,rx,ry,0,0,tau); g.fill();
     }
@@ -134,13 +142,21 @@ function signpost({group,b,ball}) {
     const s=r.x<0||r.id==='onsen'?-1:1, y=5+i*2.39, c=colors[i];
     b(c,.37*s,y,0,6.2,2.05,1.34);
     b(c,3.45*s,y,0,1.44,1.44,1.32,0,0,.785);
-    for(const t of pair) sign(group,r.kanji,c,.37*s,y,.7*t,5.7,1.92).rotation.y=t<0?Math.PI:0;
   }
+  // All seven labels share a transparent layer on each side of the post.
+  panel(group,5.3,16.73,12.17,.69,(g,w,h)=>{
+    g.fillStyle=cream; g.textAlign='center'; g.textBaseline='middle';
+    g.font='900 72px "Hiragino Sans",sans-serif';
+    regions.forEach((r,i)=>g.fillText(r.kanji,w/2,h*(6.5-i)/7,w-8));
+  },288);
 }
 
-function lions({group}) {
+function lions({group,b}) {
   for(const side of pair) {
-    const lion=child(group,0,0,19*side,({b,ball})=>{
+    const z=19*side;
+    b('#697e81',0,1.08,z,5.83,2.16,5.78);
+    for(const y of [.24,1.74]) b('#bcc3b7',0,y,z,5.96,.34,5.93);
+    const lion=child(group,0,2,z,({b,ball})=>{
       const stone='#a7b4af', shadow='#697e81', moss='#699447';
       b(shadow,0,.56,0,5.93,1.12,5.89);
       b(stone,0,1.75,0,5.3,1.45,5.29);
@@ -191,11 +207,11 @@ function dial(b,x,y,z,r) {
 function clock({group,b,line,ball}) {
   const roof='#267472';
   b(wood,0,10.5,0,8,21,4.25);
+  for(let i=0;i<7;i++) b(wood,0,21.36+i*.61,0,8-i,1,4.25);
   for(const y of [1,3,11,20.8]) b(brass,0,y,0,9,.74,5.03);
   for(const s of pair) {
     b(ink,3.54*s,10.56,0,.68,20.7,4.46);
     for(let i=0;i<6;i++) b(i%2?cream:gold,4.1*s,4.39+i,0,.27,.69,.69,.785);
-    for(let i=0;i<7;i++) b(wood,0,21.36+i*.61,0,8-i,1,4.25);
     line(roof,0,26,0,s*5.42,20.6,0,1.11,6.27);
     line(gold,0,25.43,0,s*5.25,20.19,0,.26,6.37);
     b(ink,0,7.75,s*2.17,5.61,5.81,.24);
@@ -405,6 +421,16 @@ function compass({b,ball}) {
 function barn({group,b,line}) {
   b(ink,0,.36,0,16,.72,15);
   b(wood,0,5,-6.9,15,10,.89);
+  for(const z of [-6.13,7.71]) {
+    const plates=new T.Group();
+    plates.position.z=z; group.add(plates);
+    panel(plates,13.24,1.07,z<0?6.86:9.98,.01,(g,w,h)=>{
+      g.fillStyle=cream; g.textAlign='center'; g.textBaseline='middle';
+      g.font='bold 54px sans-serif';
+      for(let i=0;i<3;i++) for(const s of pair)
+        g.fillText(String(27+i*8+s),w*(.5+s*(2.31+i*2)/13.24),h*.54);
+    });
+  }
   for(const s of pair) {
     b(red,s*7.16,5,0,.71,10,14);
     for(let i=-6;i<=6;i++) {
@@ -424,12 +450,12 @@ function barn({group,b,line}) {
     b('#bd292c',5.58*s,4.98,7.42,4.49,8.9,.55);
     for(const t of pair) {
       b(cream,5.58*s+t*2.11,4.98,7.78,.26,8.94,.27);
-      line(cream,s*5.58-2,1.02,7.78,s*5.58+2*t,8.91,7.78,.33);
+      line(cream,s*5.58-2*t,1.02,7.78,s*5.58+2*t,8.91,7.78,.33);
     }
     for(let i=0;i<3;i++) {
       const x=(2.31+2*i)*s,c=[teal,brass,ink][i];
       b(c,x,6.86,-6.32,1.94,1.32,.3);
-      sign(group,String(27+i*8+s),c,x,6.86,-6.14,1.84,1.1);
+      b(c,x,9.98,7.49,1.97,1.18,.4);
       b(cream,x,7.35,-7.57,1.44,1.27,.29);
       b(ink,x,7.35,-7.75,1.03,.38,.12);
     }
@@ -550,7 +576,7 @@ function neonCar({group,b,line}) {
   const pink='#ff3e99', ice='#53ffff';
   for(const s of pair) {
     b(ink,10*s,1.8,0,1.34,3.6,4.8);
-    line(ink,10*s,0,1.96,7*s,4,0,.79);
+    line(ink,10*s,.39,1.96,7*s,4,0,.79);
   }
   b(ink,0,8.61,0,30.42,12.77,1.21);
   draw(group,({b,line})=>{
@@ -602,6 +628,7 @@ function shellStage({group,b,line,ball}) {
   disc(b,cream,0,1.64,0,8.92,.49);
   disc(b,'#de975d',0,1.93,0,8.34,.31);
   for(const s of pair) {
+    line(white,s*6.19,2.07,-1.69,s*8.25,11.13,.93,.4);
     b(ink,s*5.73,3.66,2.19,2.22,3.17,2.2);
     for(const y of [3.2,4.52]) disc(b,steel,s*5.73,y,3.34,.52,.2,true);
     for(let i=0;i<4;i++) ball(gold,7*s,2.33,3-i*2,.34,.33,.35);
@@ -644,9 +671,32 @@ export function makeLandmark(id) {
   group.position.set(x,y,z); group.rotation.y=yaw; group.name=id;
   const model=new T.Group(); model.scale.setScalar(scale); group.add(model);
   const move=draw(model,models[id]);
-  const bounds=new T.Box3().setFromObject(group);
-  if(bounds.max.y>22) group.userData.solids=[bounds];
-  return {group,move};
+  move?.(0);
+  // Measure the physical structure for the orbit camera, excluding the light beam.
+  const bounds=new T.Box3();
+  group.updateMatrixWorld(true);
+  group.traverse(m=>{
+    if(m.isMesh && m.material!==beamMaterial) bounds.expandByObject(m);
+  });
+  if(bounds.max.y>17) group.userData.solids=[bounds];
+  return {group,move,height:bounds.max.y-y};
+}
+
+// A brief fan of glints marks the site even when the reward is small.
+// Loaded rewards never need this batch.
+function glints(id,{group,height}) {
+  const dots=new T.Group();
+  draw(dots,({b})=>{
+    const spots=id==='flower-beds' ? [-94,-57,58,95].flatMap(x=>[[x,-10],[x,10]]) :
+      id==='stone-lions' ? [[0,-19],[0,19]] : [[0,0]];
+    for(const [x,z] of spots) for(let i=0;i<6;i++) {
+      const a=i*tau/6, k=i%2?.7:1;
+      b(i%2?cream:gold,x+Math.cos(a)*4,1+1.6*(i%3),z+Math.sin(a)*3,k,1.7*k,k,0,.78,.48);
+    }
+  },luminous);
+  dots.position.y=height;
+  group.add(dots);
+  return dots;
 }
 
 export function goalScenery(scene,reduced) {
@@ -654,7 +704,7 @@ export function goalScenery(scene,reduced) {
   let current;
   function sync(town) {
     const earned=new Set(town.goals ? landmarks(town).map(l=>l.id) : []);
-    for(const id of earned) if(models[id] && !cache.has(id)) {
+    for(const id of earned) if(!cache.has(id)) {
       const model=makeLandmark(id);
       model.group.visible=false; scene.add(model.group); cache.set(id,model);
     }
@@ -662,6 +712,12 @@ export function goalScenery(scene,reduced) {
       const show=earned.has(id);
       if(town!==current || show!==m.group.visible) {
         m.age=show && town===current && !reduced ? 0 : 1;
+        if(!m.age) m.glints ??= glints(id,m);
+        if(m.glints) {
+          m.glints.visible=!m.age;
+          m.glints.position.y=m.height;
+          m.glints.scale.y=1;
+        }
         m.group.scale.y=m.age ? 1 : .85;
         m.group.visible=show;
       }
@@ -669,10 +725,14 @@ export function goalScenery(scene,reduced) {
     current=town;
   }
   function animate(dt) {
+    if(reduced) return;
     for(const m of cache.values()) if(m.group.visible) {
       if(m.age<1) {
         const t=m.age=Math.min(1,m.age+dt/.66);
         m.group.scale.y=1-.15*(1-t)**2*Math.cos(5*t);
+        m.glints.position.y=m.height+6*t;
+        m.glints.scale.y=1-t*t;
+        m.glints.visible=t<1;
       }
       m.move?.(dt);
     }
