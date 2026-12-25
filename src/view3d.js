@@ -17,6 +17,7 @@ import { onsenVillage } from './onsen.js';
 import { riceValley } from './valley.js';
 import { beachIsland } from './island.js';
 import { neonBay } from './bay.js';
+import { goalScenery } from './landmarks.js';
 import { rng } from './race.js';
 
 // Each draws one district into its own group, the first time that district is shown.
@@ -69,8 +70,10 @@ export function create3D(canvas) {
   prepare(center);
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+  const rewards = goalScenery(scene,reducedMotion);
   function animate(dt) {
     if (reducedMotion) return;
+    rewards.animate(dt);
     for (const [group,move] of animations) if (group.visible) move(dt);
     train.position.x += dt * 26;
     if (train.position.x > 776) train.position.x -= 1506;
@@ -120,6 +123,7 @@ export function create3D(canvas) {
     for (const c of town.cars) if (!cars.has(c)) {
       const m = buildCar(CARS[c.model].shape, c.paint, c.model); cars.set(c,m); scene.add(m);
     }
+    rewards.sync(town);
     avoidBuildings();
   }
   function avoidBuildings() { rig.solids = solidsIn(scene); frame(); }
