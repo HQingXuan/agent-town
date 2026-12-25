@@ -228,16 +228,30 @@ export function create3D(canvas) {
     frame();
     return state;
   }
+  // Frame the landmarks behind the avenue as well as the plots. The menu crops to 2:1.
+  const postcards = {
+    heights:{dist:371,z:-11,yaw:.21},
+    port:{dist:368,z:-21,yaw:.22},
+    valley:{dist:350,z:-9,yaw:.24},
+    bay:{dist:490,z:-113,yaw:-.19,tilt:.47},
+    onsen:{dist:340,z:-22,yaw:.19},
+    island:{dist:353,z:-14,yaw:.22},
+  };
   function preview(town,region) {
     prepare(region);
     const group=areas.get(region);
     group.visible=true; showDistrict(region,true);
     if (!town.districts.includes(region.id)) for(const p of region.plots) pads.get(p).visible=true;
-    const saved={...rig.state};
-    rig.reset(region); avoidBuildings();
-    renderer.setSize(656,444,false); renderer.render(scene,camera);
+    const saved={...rig.state}, aspect=camera.aspect;
+    rig.reset(region);
+    const {z=0,...shot}=postcards[region.id] ?? {};
+    Object.assign(rig.state,shot,{z:region.z+z});
+    camera.aspect=2;
+    avoidBuildings();
+    renderer.setSize(656,328,false); renderer.render(scene,camera);
     const image=canvas.toDataURL('image/jpeg',.92);
     renderer.setSize(1476,999,false);
+    camera.aspect=aspect;
     Object.assign(rig.state,saved); frame();
     sync(town); draw(town);
     return image;
