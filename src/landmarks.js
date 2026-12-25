@@ -18,6 +18,8 @@ export const locations={
   'golden-cat':[-79,24.5,Math.PI], 'giant-spanner':[13.5,-51],
   'taxi-lantern':[-137.25,39,-Math.PI/2], 'route-map':[-137.25,-37,-Math.PI/2],
   'hotel-fountain':[-13.5,52], compass:[14,24.5],
+  'maple-lanterns':[-322,-61], 'harbor-light':[475,-89], 'straw-bull':[-26,385.8],
+  'neon-car':[345,-422,0,76], 'snow-lanterns':[-147,-493], 'shell-stage':[816,18],
   'barn-hall':[-131,-115], 'motor-museum':[-17,-116], 'trophy-fountain':[175,-115,0,0,1.8],
 };
 
@@ -461,10 +463,179 @@ function museum({group,b,ball}) {
   return dt=>{car.rotation.y+=dt*.36;};
 }
 
+function mapleSteps({group,b,ball}) {
+  for(let i=0;i<11;i++) {
+    const h=(i+1)*.58, z=10-i*2;
+    b('#858480',0,h/2,z,11,h,2);
+    for(const k of [-1,0,1]) b('#cbc5b8',k*3.57,h,z,3.47,.29,1.93);
+    for(const s of pair) {
+      const x=s*4.92;
+      b('#6c777d',x,h+.39,z,1.2,.78,2);
+      if(i%3===1) {
+        b(wood,x,h+2.9,z,.42,5.8,.42);
+        b(ink,x,h+5.62,z,1.55,.34,1.55);
+        ball(red,x,h+4.31,z,1.36,1.7,1.36);
+        for(const y of [3,5.62]) b(ink,x,h+y,z,1.56,.32,1.58);
+        for(let j=-1;j<=1;j++) b('#ff8454',x,h+4.31+j*.6,z,2.03,.13,1.97);
+      }
+    }
+    for(const s of pair) ball(i%3?'#e43d25':gold,s*(1+i%3),h+.21,z+s*.38,.53,.06,.4,0,i);
+  }
+  draw(group,({ball})=>{
+    for(const s of pair) for(const i of [1,4,7,10])
+      ball('#ffac54',4.92*s,(i+1)*.58+4.3,10-i*2,1.13,1.53,1.47);
+  },luminous);
+}
+
+const beamMaterial=new T.MeshBasicMaterial({color:'#fff59e',transparent:true,opacity:.19,depthWrite:false});
+function harborLight({group,b,line,ball}) {
+  // A square daymark with a copper roof, shorter than the red conical beacon.
+  b(ink,0,1.1,0,12,2.2,12);
+  for(let j=0;j<5;j++) b(j%2?cream:teal,0,3.61+j*3.02,0,8-j*.68,3.05,8-j*.68);
+  for(const s of pair) {
+    b(ink,0,4.27,4.05*s,2.64,4.39,.39);
+    b(gold,.77,4.01,4.32*s,.34,.34,.34);
+    for(const t of pair) {
+      b(ink,4.52*s,18.51,4.52*t,.29,2.89,.29);
+      b(ink,s*2.24,20.1,t*2.24,.48,5.91,.48);
+      b(ink,0,19.7,t*4.52,9.34,.32,.31);
+      b(ink,t*4.52,19.7,0,.31,.32,9.34);
+      line(ink,0,12,2.48*t,4.31*s,17,2.48*t,.47);
+    }
+    for(let i=0;i<3;i++) b(ink,(3.71-i*.34)*s,6.47+i*3.02,0,.29,1.44,1.19);
+  }
+  b(ink,0,17.26,0,10,.86,10);
+  for(let j=0;j<4;j++) b(j===0?ink:teal,0,22.8+j*.68,0,7.9-1.7*j,.74,7.9-1.7*j);
+  ball(gold,0,25.58,0,.68,.77,.68);
+  draw(group,({b})=>b('#ffdc59',0,20.12,0,4.41,4.32,4.41),luminous);
+  const rotor=new T.Group(); group.add(rotor);
+  const ray=new T.Mesh(new T.CylinderGeometry(6,.98,36,12,1,true),beamMaterial);
+  ray.rotation.z=-Math.PI/2; ray.position.set(20,20.5,0); rotor.add(ray);
+  draw(rotor,({ball})=>ball('#fffdd1',2.41,20.5,0,.9,1.56,1.54),luminous);
+  return dt=>{rotor.rotation.y+=dt*.57;};
+}
+
+function bull({b,ball,line}) {
+  const straw='#edae42', rope='#9d5523', sun='#ffda76';
+  b(wood,0,.5,0,15.3,1,5.83);
+  for(const s of pair) for(const t of pair) {
+    const x=3.11*s-1.23,z=1.56*t;
+    b(straw,x,3.2,z,1.54,4.81,1.59);
+    for(const y of [1.43,2.64,4.13]) b(rope,x,y,z,1.62,.4,1.67);
+  }
+  ball(straw,-1.38,7,0,6.38,4.13,3.32);
+  // Woven courses wrap the belly and are cinched by two dark rope hoops.
+  for(let i=0;i<16;i++) {
+    const a=i*tau/16, z=2.41*Math.cos(a),y=7+3.26*Math.sin(a);
+    b(i%2?sun:straw,-1.35,y,z,8.6,1.39,.84,a);
+    for(const x of [-4.14,1.23]) b(rope,x,y,z,.47,1.49,.96,a);
+  }
+  line(rope,-5.46,8.14,0,-7.21,4.83,0,.43);
+  ball(straw,-7.14,4.43,0,.56,1.22,.67);
+  ball(straw,3.77,8.14,0,3.67,3.63,2.75);
+  ball('#c57931',5.88,6.74,0,2.11,1.7,2.26);
+  b(red,2.48,6.8,0,.76,6.33,5.15,0,0,-.21);
+  for(const s of pair) {
+    ball(ink,5.22,8.78,2.01*s,.47,.55,.4);
+    ball(ink,7.39,6.96,.89*s,.29,.39,.34);
+    ball(rope,3.24,9.75,2.33*s,1.43,.7,.83);
+    line(cream,4.2,10.22,1.42*s,4.42,11.67,2.41*s,.96);
+    line(cream,4.42,11.55,2.41*s,4.01,13.22,2.55*s,.6);
+    for(let i=-3;i<=3;i++) b(sun,i*.91-1.36,10.58,.35*s,.47,1.31,.66,0,0,.43);
+  }
+  ball(gold,3.36,3.8,0,1.16,1.14,1.21);
+}
+
+function neonCar({group,b,line}) {
+  const pink='#ff3e99', ice='#53ffff';
+  for(const s of pair) {
+    b(ink,10*s,1.8,0,1.34,3.6,4.8);
+    line(ink,10*s,0,1.96,7*s,4,0,.79);
+  }
+  b(ink,0,8.61,0,30.42,12.77,1.21);
+  draw(group,({b,line})=>{
+    const trace=(c,points,r)=>{
+      for(let j=1;j<points.length;j++) line(c,...points[j-1],0,...points[j],0,r,1.64);
+    };
+    trace(pink,[[-13,6],[-13.5,10],[-9,10.5],[-5,12.8],[2,12.8],[7,10],[12,9],[14,6],[11,6]],.69);
+    trace(pink,[[-13,6],[-10.6,6]],.67); trace(pink,[[-5.2,6],[5.2,6]],.67);
+    trace(ice,[[-6.4,10],[-4.4,11.59],[1.78,11.59],[4.35,10],[-6.4,10]],.42);
+    b(cream,11.68,8.1,0,2,.66,1.69); b(gold,-12.13,8.67,0,1.9,.79,1.69);
+    for(const y of [2.59,14.65]) b(pink,0,y,0,30.52,.4,1.47);
+    for(const x of [-8,8]) for(let j=0;j<16;j++) {
+      const a=j*tau/16;
+      b(ice,x+2.19*Math.sin(a),6.21+2.19*Math.cos(a),0,.93,.51,1.78,0,0,-a);
+    }
+  },luminous);
+  const wheels=pair.map(s=>child(group,8*s,6.21,0,({b})=>{
+    for(let j=0;j<5;j++) {
+      const a=j*tau/5;
+      b(j?cream:gold,.92*Math.sin(a),.92*Math.cos(a),0,.43,1.64,1.76,0,0,-a);
+    }
+  },luminous));
+  return dt=>{for(const wheel of wheels) wheel.rotation.z-=dt*1.46;};
+}
+
+function snowGarden({group,b,ball}) {
+  const snow='#f0faff', frost='#9cbad6';
+  b(frost,0,.13,0,15.77,.39,12.82);
+  for(let i=-1;i<=1;i++) for(const s of pair) {
+    const x=i*5.09,z=3.22*s;
+    ball(snow,x,.55,z,2.84,3.44,2.82);
+    for(const k of pair) {
+      ball('#637aa0',x,1.22,z+2.11*k,1.35,1.98,.64);
+      for(const t of pair) ball(snow,x+1.25*t,.96,z+2*k,.57,1.64,.73);
+    }
+  }
+  draw(group,({ball})=>{
+    for(let i=-1;i<=1;i++) for(const s of pair) for(const t of pair) {
+      const z=3.22*s+2.36*t;
+      ball('#ff963d',i*5.09,1.21,z,1.09,1.67,.54);
+      ball('#fff694',i*5.09,1,z+.3*t,.62,1.16,.37);
+    }
+  },luminous);
+}
+
+function shellStage({group,b,line,ball}) {
+  const white='#fffdf4', coral='#fc8775';
+  disc(b,teal,0,.7,0,8.82,1.69);
+  disc(b,cream,0,1.64,0,8.92,.49);
+  disc(b,'#de975d',0,1.93,0,8.34,.31);
+  for(const s of pair) {
+    b(ink,s*5.73,3.66,2.19,2.22,3.17,2.2);
+    for(const y of [3.2,4.52]) disc(b,steel,s*5.73,y,3.34,.52,.2,true);
+    for(let i=0;i<4;i++) ball(gold,7*s,2.33,3-i*2,.34,.33,.35);
+  }
+  // Two curved halves of each fluted rib meet at a raised seam. The high
+  // scalloped lip bends out over the deck from a common hinge at the back.
+  const vertices=[],tints=[];
+  const point=(i,j)=>{
+    const a=(i-9)*.139, t=j/8, fold=i%2?.83:0;
+    return [9.62*Math.sin(a)*t,2+Math.sin(t*1.61)*(8+5.77*Math.cos(a)+fold),
+      -6.8+(8.97+fold)*t*t+.79*t*Math.cos(a)];
+  };
+  for(let i=0;i<18;i++) for(let j=0;j<8;j++) {
+    const a=point(i,j),d=point(i,j+1),c=point(i+1,j+1),v=point(i+1,j);
+    const shade=new T.Color(i%2?white:'#ffdcd0');
+    for(const p of [a,d,c,a,c,v]) { vertices.push(...p); tints.push(...shade.toArray()); }
+    if(i%2===0) line(white,...a,...d,.25);
+    if(j===7) line(coral,...d,...c,.31);
+  }
+  const geo=new T.BufferGeometry();
+  geo.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
+  geo.setAttribute('color',new T.Float32BufferAttribute(tints,3));
+  geo.computeVertexNormals();
+  const shell=new T.Mesh(geo,new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,flatShading:true}));
+  shell.castShadow=shell.receiveShadow=true; group.add(shell);
+  ball(white,0,3.56,-4.35,1.79,1.89,1.77);
+}
+
 const models={
   'flower-beds':flowerBeds,'start-gate':gate,mural,signpost,'stone-lions':lions,
   'cuckoo-clock':clock,weighbridge,'golden-cat':cat,'giant-spanner':spanner,
   'taxi-lantern':taxi,'route-map':routeMap,'hotel-fountain':kit=>fountain(kit,false),
+  'maple-lanterns':mapleSteps,'harbor-light':harborLight,'straw-bull':bull,
+  'neon-car':neonCar,'snow-lanterns':snowGarden,'shell-stage':shellStage,
   compass,'barn-hall':barn,'motor-museum':museum,'trophy-fountain':kit=>fountain(kit,true),
 };
 
