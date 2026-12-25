@@ -115,12 +115,38 @@ test('a missed order costs nothing, and orders check the car', () => {
   const t=starter(); t.nextOrder=1e9;
   deny(t,{type:'dispatch',car:1,order:order(t,{kind:'prestige'}).id});
   const o=order(t,{loads:6,left:5}); doIt(t,{type:'dispatch',car:1,order:o.id});
-  const cash=t.cash, {news}=tick(t,6);
-  assert.ok(news.some(n=>n.type==='late')); assert.equal(t.cash,cash); assert.equal(t.cars[0].route,null);
+  const cash=t.cash, {pay,seconds}=contract(t,t.cars[0]), {news}=tick(t,6);
+  assert.ok(news.some(n=>n.type==='late')); assert.equal(t.cash,cash+Math.floor(pay*6/seconds)); assert.equal(t.cars[0].route,null);
   const p=order(t); doIt(t,{type:'dispatch',car:1,order:p.id}); assign(t,1,null); // recall mid-order
   assert.equal(t.cars[0].route,null); assert.ok(!('back' in t.cars[0]));
   doIt(t,{type:'dispatch',car:1,order:p.id}); assign(t,1,7);
   assert.equal(t.cars[0].route,7); assert.ok(!t.cars[0].job);
+});
+test('orders pay the finished share of every trip they cut short', () => {
+  const t=starter(); t.nextOrder=1e9; t.cash=9000; doIt(t,{type:'buy',model:'mochi-mini'});
+  assign(t,1,7); const pay=contract(t,t.cars[0]).pay;
+  t.cars[0].progress=.98; const o=order(t,{loads:1}); let cash=t.cash, cond=t.cars[0].cond;
+  assert.equal(doIt(t,{type:'dispatch',car:1,order:o.id}),Math.floor(pay*.98));
+  assert.equal(t.cash-cash,Math.floor(pay*.98)); assert.ok(Math.abs(cond-t.cars[0].cond-.98)<1e-9);
+  o.loads=9; doIt(t,{type:'dispatch',car:2,order:o.id}); o.loads=1; // two helpers, one load left
+  t.cars[0].progress=.999; t.cars[1].progress=.5; cash=t.cash;
+  const pays=t.cars.map(c=>contract(t,c).pay), {payouts}=tick(t,.05);
+  assert.ok(payouts[0].order); assert.ok(o.part>=Math.floor(pays[1]*.5)); assert.equal(t.cash-cash,pays[0]+o.bonus+o.part);
+  assert.ok(t.cars.every(c=>!c.job));
+});
+test('sending and recalling a car over and over never beats leaving it on its route', () => {
+  for (const step of [.05,.5,3]) {
+    const make=()=>{ const t=starter(); t.nextOrder=1e9; assign(t,1,7); return t; }, calm=make(), busy=make();
+    const o=order(busy,{loads:99,time:1e9,left:1e9}), found=busy.dry;
+    for (let s=0;s<120;s+=step) {
+      tick(calm,step); tick(busy,step);
+      doIt(busy,{type:'dispatch',car:1,order:o.id}); assign(busy,1,null); if(busy.cars[0].route==null) assign(busy,1,7);
+    }
+    const whole=calm.cash+contract(calm,calm.cars[0]).pay*calm.cars[0].progress;
+    assert.ok(busy.cash<=whole+1,`step ${step}: ${busy.cash} against ${whole}`);
+    assert.ok(busy.cars[0].cond<=calm.cars[0].cond+1e-9,'trips cut short still wear the car');
+    assert.ok(busy.dry-found<=calm.dry,'cut trips are not deliveries for barn finds');
+  }
 });
 test('wrecks are restored in three steps into a car that sells for more than it cost', () => {
   const t=starter(); t.cash=9000; const w=findWreck(t), before=t.cash;

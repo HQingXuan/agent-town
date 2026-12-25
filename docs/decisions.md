@@ -35,6 +35,7 @@ ChatGPT delivered 2D sprite sheets only (no .glb/.gltf/.obj in any branch). Alex
 ## 2026-12-23: orders, barn finds, seasons and weekly boosts
 Alex found nothing to do after a few minutes of buying cars and setting routes, and chose all four proposed systems.
 - **Orders borrow cars.** A dispatched car keeps its regular slot and returns by itself. Loads pay normally and only the bonus is timed, so a missed order never punishes.
+- **Orders pay for the trips they cut short.** A trip interrupted by an order pays its finished share, rounded down, and wears the car by the same share, so repeated sending never earns more. It does not count as a delivery for barn finds. Cost: a manual Recall still pays nothing for the unfinished trip, so two kinds of interruption differ.
 - **The season replaced free races and the Grand Prix.** One race per simulated minute ends the endless prize farming. Races stay automatic; the choices are car, tires and sponsor.
 - **Growth gets dearer.** Without rising prices a scripted player filled the fleet in under ten minutes. Cost: late-game cash still has little to buy beyond upgrades.
 - **All luck comes from `town.seed`.** Saves replay the same and the tests are deterministic.

@@ -2,8 +2,8 @@
 import { CARS } from './data/cars.js';
 import { BUILDINGS, payload, routeTerms } from './data/economy.js';
 import { DIVISIONS, ORDERS, ORDER_LIMIT, PERKS, RACE_GAP, RUST, SPONSORS, TEAMS, WEEK } from './data/goals.js';
-import { regionAt } from './regions.js';
-import { rng } from './race.js';
+import { center, regionAt } from './regions.js';
+import { rng, stats } from './race.js';
 
 const FORECASTS = [10, 30, 50, 70, 90], WRECK_LIMIT = 3;
 export function newSeason(n, div) {
@@ -20,6 +20,30 @@ const pick = (town, list) => list[Math.floor(roll(town) * list.length)];
 export const perk = (town, id) => town.perks[id] || 0;
 export const knows = (town, id) => town.tech.includes(id);
 export const discount = (town, cost) => Math.ceil(cost * (1 - .2 * perk(town, 'parts')));
+
+// ---------- trips ----------
+export const wear = town => knows(town, 'rubber') ? .5 : 1;
+export function contract(town, car) {
+  const lot = town.lots[car.route];
+  const remote = car.route >= center.plots.length, load = payload(car.model);
+  const base = routeTerms(BUILDINGS[lot.type], regionAt(town, car.route), lot.level);
+  const pay = Math.round(base.pay * load * (1 + (remote ? .2 * perk(town, 'remote') : .15 * perk(town, 'local'))));
+  const speed = Math.min(1.6, .8 + stats(car).power / 400) *
+    (1 + .1 * perk(town, 'sprint') + .1 * knows(town, 'routing') + (load >= 1.5 ? .25 * perk(town, 'haulers') : 0));
+  const seconds = base.seconds / (speed * (.65 + .0035 * car.cond));
+  return { pay, seconds };
+}
+// An order cut this trip short. The finished share pays and wears the car at the usual rate,
+// so breaking up trips never beats finishing them.
+export function settle(town, c) {
+  if (c.route == null) return 0;
+  const pay = Math.floor(contract(town, c).pay * c.progress);
+  c.cond = Math.max(0, c.cond - wear(town) * c.progress);
+  c.progress = 0;
+  c.earned += pay;
+  town.cash += pay;
+  return pay;
+}
 
 // ---------- orders ----------
 function spawnOrder(town) {
@@ -42,7 +66,8 @@ export function release(car) {
 }
 export function closeOrder(town, order) {
   town.orders.splice(town.orders.indexOf(order), 1);
-  for (const c of town.cars) if (c.job === order.id) release(c);
+  order.part = 0;
+  for (const c of town.cars) if (c.job === order.id) { order.part += settle(town, c); release(c); }
 }
 // Every load already paid the normal rate. Finishing in time adds the bonus.
 export function deliver(town, car) {

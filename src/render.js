@@ -435,9 +435,10 @@ document.addEventListener('click', e => {
     case 'orderMenu': { const o = town.orders.find(o => o.id === n); return o && orderMenu(o); }
     case 'dispatch': {
       const [id,order] = v.split('/').map(Number);
-      if (!command({type:cmd,car:id,order})) return;
+      const r = command({type:cmd,car:id,order});
+      if (!r) return;
       if (modal.open) modal.close();
-      render(); return toast(name(car(id))+' is on the way');
+      render(); return toast(name(car(id))+' is on the way'+(r.result?' · '+money(r.result)+' for the unfinished trip':''));
     }
     case 'wreck': return wreckMenu(town.wrecks.find(w => w.id === n));
     case 'wreckPaint': paint = v; return wreckMenu(town.wrecks.find(w => w.id === Number(b.dataset.id)));
@@ -545,7 +546,7 @@ $('reset').onclick = () => popup('Start a new town?', '<p>This replaces your cur
 function announce(news) {
   for (const n of news) {
     if (n.type === 'order') toast('New order: '+n.order.loads+' loads of '+n.order.goods+' · +'+money(n.order.bonus));
-    if (n.type === 'late') toast(orderTitle(n.order)+' ran out of time. Another one will come.');
+    if (n.type === 'late') toast(orderTitle(n.order)+' ran out of time. '+(n.order.part?'Unfinished trips paid '+money(n.order.part)+'.':'Another one will come.'));
     if (n.type === 'wreck') toast('Barn find! A rusty '+CARS[n.wreck.model].name+' is waiting in Fleet');
     if (n.type === 'week') toast('Week '+town.week+': choose a boost');
     if (n.type === 'race') toast('Race day against '+teamName(town.season.round+1));
@@ -553,7 +554,7 @@ function announce(news) {
   }
 }
 function payout({lot,pay,order}) {
-  if (order) toast(orderTitle(order)+' done! Bonus '+money(order.bonus)+(order.deal?' · Sponsor pays '+money(order.deal):''));
+  if (order) toast(orderTitle(order)+' done! Bonus '+money(order.bonus)+(order.deal?' · Sponsor pays '+money(order.deal):'')+(order.part?' · Unfinished trips '+money(order.part):''));
   const el = document.createElement('div'), {x,z} = plotAt(town,lot);
   el.spot = [x,z,18]; place(el,...el.spot);
   el.className = order ? 'float big' : 'float'; el.textContent = '+'+money(pay);

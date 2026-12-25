@@ -11,7 +11,7 @@ On macOS, double-click `play.command`. Alternatively, run `npm start` and open [
 3. Build a **Delivery depot** for $300. Choose **Assign route** on a car and select the depot. A new pickup earns $68 every 12.3 simulated seconds. You can watch it travel between the factory and the depot.
 4. Expand a business to add a delivery slot and increase pay. Try the fresh market, freight terminal or air cargo hub. Click a building to see its assigned cars and options.
 5. **Recall** a car to park it. Recall and reassignment cancel unfinished deliveries. A **Maintenance shop** unlocks repairs, engine and turbo upgrades, tires and weight reduction. Wear slows trips and affects race times.
-6. Watch **Orders**. Send any car that qualifies, even from a route. Each load earns normal pay, and finishing in time adds a bonus. Missing an order costs nothing.
+6. Watch **Orders**. Send any car that qualifies, even from a route. Each load earns normal pay, and finishing in time adds a bonus. Missing an order costs nothing. When an order interrupts a trip, by starting, finishing or running out of time, you are paid for the finished share.
 7. Every week (150 simulated seconds), choose one of two boosts. Boosts last for the rest of the town.
 8. Deliveries sometimes uncover an abandoned car. Restore it in three steps at the maintenance shop, or sell it. Six models can only be found this way, and each hides free upgrades.
 9. Open **Race** for the season: pick a sponsor, then meet five rival towns, one race a minute. Read the rain forecast, choose a car and tires. The top two move up a league. Races, orders and restorations earn research points for new parts and town upgrades.
