@@ -103,14 +103,13 @@ test('all factory locations connect to every new loading bay and return in the l
   }
 });
 
-test('new parking bays accommodate a full fleet without stacking cars',()=>{
+test('new districts bring parking bays that hold their cars without stacking',()=>{
   const town=start();
   town.cash=40000;
   for (const district of [center,port,heights]) {
     if(district!==center) unlock(town,district);
-    assert.equal(fleetLimit(town),6+town.districts.length*6);
-    while(town.cars.length<fleetLimit(town)) buy(town);
-    assert.equal(act(town,{type:'buy',model:'rusty-pickup'}).ok,false);
+    assert.equal(fleetLimit(town),6+town.districts.length*30);
+    while(town.cars.length<6+town.districts.length*6) buy(town);
     const locations=town.cars.map((c,i)=>position(town,c,i));
     assert.equal(new Set(locations.map(p=>[p.x,p.z].join())).size,town.cars.length);
     if (district!==center) assert.equal(locations.at(-1).x,district.parking+20);

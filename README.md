@@ -9,7 +9,7 @@ On macOS, double-click `play.command`. Alternatively, run `npm start` and open [
 1. Place a **Car factory** on any plot for $600. The town connects it to the road automatically.
 2. Open **Fleet → Buy car**. A $300 Rusty Pickup earns 1.5× pay with cargo. A $400 Mochi Mini is better with passengers and in races.
 3. Build a **Delivery depot** for $300. Choose **Assign route** on a car and select the depot. A new pickup earns $68 every 12.3 simulated seconds. You can watch it travel between the factory and the depot, where it stops in its own parking space.
-4. Expand a business, up to twice, to add a parking space, a delivery slot and room for one more car in your fleet, and to increase pay. Try the fresh market, freight terminal or air cargo hub, or carry passengers to a taxi stand, bus terminal or grand hotel. Click a building to see its assigned cars and options.
+4. Expand a business, up to twice, to add a parking space and a place for one more car, and to increase pay. Try the fresh market, freight terminal or air cargo hub, or carry passengers to a taxi stand, bus terminal or grand hotel. Click a building to see its assigned cars and options.
 5. The guide under the map always shows one next step you can afford or nearly afford, until you own a second district and a dozen cars. **Recall** a car to park it. Recall and reassignment end the current trip and pay for the finished share. Recalling a car from an order sends it back to its regular route. A **Maintenance shop** unlocks repairs, also for cars at work, plus engine and turbo upgrades, tires and weight reduction. Wear slows trips and affects race times.
 6. Watch **Orders**. Send any car that qualifies, even from a route. Cargo orders come from cargo businesses, passenger orders from passenger places. Each trip earns normal pay, and finishing in time adds a bonus. Missing an order costs nothing. When an order interrupts a trip, by starting, finishing or running out of time, you are paid for the finished share.
 7. Every week (150 simulated seconds), choose one of two boosts (one of three once you earn the town council). Boosts last for the rest of the town.
@@ -60,7 +60,7 @@ Choose **Expand town** at the top right of the map to preview six districts. Onc
 | Yukimori Onsen (雪森温泉), north in the hills | $90,000 | 2.5× | 3.2× |
 | Nagisa Island (渚島), far east over a sea bridge | $160,000 | 3.25× | 4.4× |
 
-Each district adds 6 plots and 6 fleet spaces. With all six you can develop 44 plots and own 48 cars, plus one for every site expansion. Plot numbers follow purchase order. Existing buildings and assignments keep their numbers. The original factory serves every district. Trip time and pay are compared with a delivery inside Sakuragawa, before rounding.
+Each district adds 6 plots and room for 30 more cars. You can own 36 cars in Sakuragawa alone. With all six districts you can develop 44 plots and own 216 cars. Parked cars that find no space on the map are only in the Fleet tab. Once you own more than 30 cars, **Hide cars** in the Fleet tab takes them all off the map while they keep working. Plot numbers follow purchase order. Existing buildings and assignments keep their numbers. The original factory serves every district. Trip time and pay are compared with a delivery inside Sakuragawa, before rounding.
 
 Move the camera freely over the town:
 

@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { act, newTown, tick } from '../src/engine.js';
 import { CARS } from '../src/data/cars.js';
-import { candidates, crew, growth, hasRoom, nextStep, perMinute, rankRoutes, routes, bestRate, compactMoney, money } from '../src/guide.js';
+import { candidates, crew, hasRoom, nextStep, perMinute, rankRoutes, routes, bestRate, compactMoney, money } from '../src/guide.js';
 
 test('header amounts use three significant digits while purchase amounts stay exact', () => {
   assert.equal(compactMoney(9999),'$9,999');
@@ -65,16 +65,4 @@ test('the guide never hides an order that is about to end, and stops teaching a 
   // All trucks on cargo: a bus there would get a suggestion to move.
   for (const c of town.cars) c.model = 'rusty-pickup', c.route = routes(town)[0], c.cond = 20, delete c.job;
   assert.equal(nextStep(town)[1],'Your fleet is working');
-});
-test('with a full fleet the guide suggests an expansion, which makes room for the next car', () => {
-  const town = { ...newTown(), cash: 1e6 };
-  act(town,{ type:'build', building:'factory', plot:0 }); act(town,{ type:'purchaseLand', region:'heights' });
-  [['shop',1],['depot',2]].forEach(([building,plot]) => act(town,{ type:'build', building, plot }));
-  while (act(town,{ type:'buy', model:'rusty-pickup' }).ok);
-  for (const c of town.cars) c.route = 2;
-  town.perks.dock = 20; // free places, but no room for a car to fill them
-  const { step } = growth(town);
-  assert.deepEqual(step.slice(4),['plot',2]); assert.match(step[2],/^Your fleet is full/);
-  act(town,{ type:'expand', plot:2 });
-  assert.equal(growth(town).step[4],'buyMenu');
 });

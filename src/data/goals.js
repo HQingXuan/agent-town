@@ -33,7 +33,7 @@ export const WEEK = 150; // simulated seconds between boosts
 export const PERKS = {
   haulers: { name: 'Big rig week', text: 'Trucks, vans, buses and limos are 25% faster', max: 3 },
   sprint: { name: 'Green wave', text: 'All trips are 10% faster', max: 3 },
-  dock: { name: 'Extra dock', text: '+1 car at every business', max: 2 },
+  dock: { name: 'Extra dock', text: '+1 route place at every business', max: 2 },
   tickets: { name: 'Golden tickets', text: 'Order bonuses pay 25% more', max: 3 },
   calm: { name: 'Patient customers', text: 'New orders last 20 seconds longer', max: 2 },
   local: { name: 'Sakura festival', text: 'Sakuragawa routes pay 15% more', max: 3 },

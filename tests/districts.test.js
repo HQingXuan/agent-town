@@ -169,7 +169,7 @@ test('plots, parking and roads never overlap',()=>{
   }
 });
 
-test('any purchase order gives 44 plots, 48 separate parking spaces and working routes, through save and reload',()=>{
+test('any purchase order gives 44 plots, 48 separate parking spaces, room for 216 cars and working routes, through save and reload',()=>{
   const orders=[[...outer.map(r=>r.id)],['island','bay','onsen','valley','port','heights'],['valley','heights','island','port','bay','onsen'],['bay','onsen','heights','valley','island','port']];
   for (const order of orders) {
     let town=rich();
@@ -177,7 +177,7 @@ test('any purchase order gives 44 plots, 48 separate parking spaces and working 
       const {cost}=regionById(id), cash=town.cash;
       play(town,{type:'purchaseLand',region:id});
       assert.equal(town.cash,cash-cost);
-      assert.equal(town.lots.length,8+6*(i+1)); assert.equal(fleetLimit(town),12+6*(i+1));
+      assert.equal(town.lots.length,8+6*(i+1)); assert.equal(fleetLimit(town),36+30*(i+1));
       assert.equal(act(town,{type:'purchaseLand',region:id}).ok,false);
       const plot=town.lots.length-1;
       play(town,{type:'build',plot,building:'depot'});
@@ -188,10 +188,9 @@ test('any purchase order gives 44 plots, 48 separate parking spaces and working 
       assert.deepEqual(town.cars.map((c,i)=>position(town,c,i)),before);
       assert.equal(plotAt(town,plot).region,id);
     }
-    assert.equal(town.lots.length,44); assert.equal(fleetLimit(town),48);
+    assert.equal(town.lots.length,44); assert.equal(fleetLimit(town),216);
     town.cash=1e8;
     while (town.cars.length<48) play(town,{type:'buy',model:'rusty-pickup'});
-    assert.equal(act(town,{type:'buy',model:'rusty-pickup'}).ok,false);
     for (const c of town.cars) c.route=null;
     const k=Math.min(.85,PARKED_LENGTH/SPEC.monster.L), w=SPEC.monster.W*k/2, l=SPEC.monster.L*k/2;
     const spots=town.cars.map((c,i)=>position(town,c,i));

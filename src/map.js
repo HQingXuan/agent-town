@@ -79,28 +79,34 @@ function route(a,b,inBay,outBay) {
   return path;
 }
 
+// A player with a large fleet can keep it off the map. The lists still show every car and its work.
+export const HIDE_FROM = 30;
+export const carsHidden = town => !!town.hideCars && town.cars.length > HIDE_FROM;
+
 const staff = (town,i) => town.cars.filter(c => regular(c) === i);
 // Later cars than the factory and districts have room for wait at a site with a free space, or else in the place of a car that is out.
 function overflow(town,index) {
-  const base = factorySpaces + districtSpaces*(town.districts.length-1);
+  const base = factorySpaces + districtSpaces*(town.districts.length-1), taken = {};
+  for (const c of town.cars) taken[regular(c)] = (taken[regular(c)] || 0) + 1;
   const nth = town.cars.slice(base,index).filter(c => c.route == null).length;
-  const free = town.lots.flatMap((l,i) => l && BUILDINGS[l.type].pay ? BAYS.slice(0,l.level).slice(staff(town,i).length).map(bay => ({ i, bay })) : []);
+  const free = town.lots.flatMap((l,i) => l && BUILDINGS[l.type].pay ? BAYS.slice(taken[i] || 0,l.level).map(bay => ({ i, bay })) : []);
   if (nth < free.length) return free[nth];
   const homes = [...Array(base).keys()].filter(i => town.cars[i].route != null).reverse();
-  // shortcut: cars share places if a player removes expanded sites while nearly the whole fleet is parked
-  return { home: homes[nth-free.length] ?? index % base };
+  return { home: homes[nth-free.length] };
 }
 
+// Null for a parked car that no space is left for. It is only in the lists.
 export function position(town, car, index) {
   const home = plots[factoryIndex(town)];
   const sign = home.side;
   if (car.route == null) {
     if (index >= factorySpaces + districtSpaces*(town.districts.length-1)) {
       const spot = overflow(town,index);
-      if (spot.home == null) {
+      if (spot.bay) {
         const {x,z,side} = plotAt(town,spot.i);
         return { x:x+spot.bay, z:z-side*17, dir:side>0?'N':'S', parked:true };
       }
+      if (spot.home == null) return null;
       index = spot.home;
     }
     if (index >= factorySpaces) {

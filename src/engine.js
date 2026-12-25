@@ -6,11 +6,12 @@ import { race } from './race.js';
 import { carries, closeOrder, contract, deliver, discount, findWreck, fresh, income, knows, passTime, perk, regular, release, rivalAt, roll, scoreRound, settle, sponsor, wear } from './progress.js';
 export { contract, income, regular };
 import { prizeFor } from './prizes.js';
-import { center, factorySpaces, districtSpaces, regionById } from './regions.js';
+import { center, regionById } from './regions.js';
 
-export const LOTS = center.plots.length, FLEET_LIMIT = factorySpaces;
-// Each site expansion adds a fleet space along with its place, so a new place never lacks a car to fill it.
-export const fleetLimit = town => FLEET_LIMIT + districtSpaces * (town.districts.length - 1) + town.lots.reduce((n, l) => n + (l ? l.level - 1 : 0), 0);
+export const LOTS = center.plots.length;
+// Five cars at every business plot, the most it can take with level 3 and two extra docks, so a place never lacks a car.
+export const FLEET_LIMIT = 36, DISTRICT_FLEET = 30;
+export const fleetLimit = town => FLEET_LIMIT + DISTRICT_FLEET * (town.districts.length - 1);
 export function newTown() {
   return { cash: 2000, districts: [center.id], lots: Array(LOTS).fill(null), cars: [], nextId: 1, wins: 0, starts: 0, cups: 0, ...fresh() };
 }

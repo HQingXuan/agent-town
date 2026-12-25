@@ -89,6 +89,12 @@ Late money had nothing left to buy after about half an hour. Alex asked for more
 
 ## 2026-12-25: a parking space with every expansion
 A player who expanded their sites ran out of cars to fill them: 36 places but 18 cars with two districts.
-- **Every site expansion adds one fleet space,** so the limit (12, plus 6 a district, plus 1 an expansion) always stays above the places at the sites, extra docks aside. It is worked out from the sites, so saves need no change. Cost: up to 132 cars. Over 12 seeds a simulated player reaches about 90 cars instead of 48 and earns about 70% more after half an hour. The first ten minutes, the pace of goals and the last district do not change, so prices stayed as they were.
+- *(Replaced the same day, see below.)* **Every site expansion adds one fleet space,** so the limit (12, plus 6 a district, plus 1 an expansion) always stays above the places at the sites, extra docks aside. It is worked out from the sites, so saves need no change. Cost: up to 132 cars. Over 12 seeds a simulated player reaches about 90 cars instead of 48 and earns about 70% more after half an hour. The first ten minutes, the pace of goals and the last district do not change, so prices stayed as they were.
 - **Removing an expanded site takes its fleet spaces but no cars.** Cost: the player can own more cars than the limit and cannot buy until there is room again.
 - **A regular car rests in its own space for 15% of the trip and drives a little faster on the way,** so time and pay stay the same. Cost: cars helping with an order, and those at an extra dock, still turn around without stopping.
+
+## 2026-12-25: a fixed fleet limit
+Players still ran out of cars: each Extra dock boost adds a place at every business but no fleet space, so a full town had 210 places and 132 cars.
+- **A town holds 36 cars, plus 30 for each district,** five for every business plot whatever the player builds or chooses. Rising car prices are the real limit. Over 6 seeds the first half hour of a simulated player is the same; after an hour it earns about twice as much and owns about 190 cars. Cost: a fleet limit is hardly ever felt, and the income of a very old town keeps growing.
+- **Parked cars without a free space are not drawn.** Cost: a player with many idle cars sees fewer on the map than in the list.
+- **Above 30 cars the player can hide them all on the map,** along with the payouts that pop up there. The choice is saved with the town as `hideCars`. Cost: one more button in the Fleet tab.

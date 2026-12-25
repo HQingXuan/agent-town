@@ -1,13 +1,14 @@
-import { buildCost, buildError, capacity, carCost, contract, expandCost, fleetLimit, landError, has, income, newTown, partLimit, regular, reserve, staffed, workers, wreckCost, wreckWorth } from './engine.js';
+import { buildCost, buildError, capacity, carCost, contract, DISTRICT_FLEET, expandCost, fleetLimit, landError, has, income, newTown, partLimit, regular, reserve, staffed, workers, wreckCost, wreckWorth } from './engine.js';
 import { BUILDINGS, fit, PAINTS, PARTS, payload, repairCost, routeTerms, sellPrice, suits, upgradeCost, WORK } from './data/economy.js';
 import { DIVISIONS, ORDERS, orderWork, PERKS, RESTORE, ROUNDS, SETUPS, SPONSORS, TEAMS, TECH } from './data/goals.js';
 import { atTopSpeed, carries, discount, knows, perk, rivalAt, standings } from './progress.js';
 import { CARS } from './data/cars.js';
 import { hpPerTonne, stats } from './race.js';
-import { center, regions, districtSpaces, ownedRegions, regionAt, regionById, loadTown, plotAt } from './regions.js';
+import { center, regions, ownedRegions, regionAt, regionById, loadTown, plotAt } from './regions.js';
 import { LABELS } from './vehicles.js';
 import { loadArt, carSide } from './sprites.js';
 import { showRace } from './race-view.js';
+import { carsHidden, HIDE_FROM } from './map.js';
 import { claimSave } from './tab.js';
 import { createSound } from './sound.js';
 import { soundFor } from './score.js';
@@ -269,7 +270,7 @@ function landMenu() {
     return `<section class="card"><img class="landscape" alt="${r.name} from above" src="${view.preview(town,r)}">
       <h3>${r.name} <span lang="ja">${r.kanji}</span></h3><p>${r.description}</p>
       <p>Trips take ${r.time}× as long and pay ${r.pay}×.</p>
-      <p class="green">${r.plots.length} plots · ${districtSpaces} fleet spaces</p>
+      <p class="green">${r.plots.length} plots · room for ${DISTRICT_FLEET} more cars</p>
       <p id="reason-${r.id}"></p>
       ${owned?button('Visit district','visit',r.id,'wide'):button('Buy land · '+money(r.cost),'purchaseLand',r.id,'primary wide')}</section>`;
   }).join('');
@@ -298,7 +299,8 @@ function buildPanel() {
 function fleetPanel() {
   const factory = has(town,'factory');
   return `<div class="row"><h2>My fleet</h2>${button('+ Buy car','buyMenu','','primary',!factory || town.cars.length>=fleetLimit(town))}</div>
-  <p>${town.cars.length} / ${fleetLimit(town)} cars owned${town.cars.length>=fleetLimit(town)?'. Expand a business for one more space.':''}</p>` + (town.cars.length > 2 ? fleetCommands() : '') + (!town.cars.length ? `<div class="notice">${factory?'Buy a car at your factory. It stays parked until you give it a job.':'Build a car factory to buy your first car.'}</div>` : '') +
+  <p>${town.cars.length} / ${fleetLimit(town)} cars owned${town.cars.length>=fleetLimit(town)?town.districts.length<regions.length?`. A new district makes room for ${DISTRICT_FLEET} more.`:'. This is the most a town can have.':''}</p>` + (town.cars.length > 2 ? fleetCommands() : '') +
+  (town.cars.length > HIDE_FROM ? `<div class="line"><div><b>Cars on the map</b><p>${town.hideCars?'Hidden. They keep working, and this list shows what they do.':'Hide them for a calmer map that runs lighter. They keep working.'}</p></div>${button(town.hideCars?'Show cars':'Hide cars','hideCars')}</div>` : '') + (!town.cars.length ? `<div class="notice">${factory?'Buy a car at your factory. It stays parked until you give it a job.':'Build a car factory to buy your first car.'}</div>` : '') +
   '<div class="stack">' + town.wrecks.map(w => `<div class="card found"><div class="row">${image(w.model,w.paint)}<div class="copy"><small>Barn find</small><h3>${CARS[w.model].name}</h3><p>${w.step} / ${RESTORE.length} steps restored</p></div></div>
       <div class="actions">${button('Restore','wreck',w.id,'primary')}</div></div>`).join('') + town.cars.map(c => {
     const busy = c.route != null;
@@ -339,7 +341,7 @@ function wreckMenu(w) {
   popup(m.name,`<div class="line">${image(w.model,last?paint:w.paint)}<div class="copy"><h3>${LABELS[m.shape]} · Class ${m.class}</h3><p>${m.power} hp · ${m.grip} grip · ${m.weight} kg</p><p>Worth about ${money(Math.round(m.price*.975))} restored, with surprise upgrades inside.</p></div></div>
     ${RESTORE.map((r,i) => `<div class="line"><b>${i<w.step?'✓ ':''}${r.name}</b><span>${i<w.step?'Done':money(Math.round(m.price*r.cost))}</span></div>`).join('')}
     ${last?`<div class="actions">${paintDots('wreckPaint',w.id)}</div>`:''}
-    ${!shop?'<div class="notice">Build a maintenance shop to restore cars.</div>':full?'<div class="notice">Your fleet is full. Sell a car or expand town first.</div>':''}
+    ${!shop?'<div class="notice">Build a maintenance shop to restore cars.</div>':full?`<div class="notice">Your fleet is full. Sell a car first${town.districts.length<regions.length?', or expand town':''}.</div>`:''}
     <div class="actions">${button('Sell as is · '+money(wreckWorth(w)),'scrap',w.id)}${button(step.name+' · '+money(wreckCost(w)),'restore',w.id,'primary',!shop || full || town.cash<wreckCost(w)+reserve(town))}</div>`,'',() => wreckMenu(w));
 }
 const paintDots = (cmd,extra='') => paints(town).map(p => `<button aria-label="${paintName(p)} paint" title="${paintName(p)}" data-cmd="${cmd}" data-value="${p}" data-id="${extra}" class="dot ${paint===p?'chosen':''}" style="background:${p}"></button>`).join('');
@@ -440,7 +442,7 @@ function siteMenu(i) {
   let body = '';
   if (b.pay) {
     body = `<p>${workTag(b.work,b.best?' · '+b.best+' earn 25% more':'')}</p><p>Level ${l.level} · ${staff.length}/${capacity(town,i)} cars · ${money(Math.round(routeTerms(b,districtAt(i),l.level).pay))} base pay</p>`;
-    if (l.level < 3) body += `<div class="line"><div><b>Expand site</b><p>+1 parking space, +1 car in your fleet and +25% base pay</p></div>${button(money(expandCost(l)),'expand',i,'primary',town.cash < expandCost(l)+reserve(town))}</div>`;
+    if (l.level < 3) body += `<div class="line"><div><b>Expand site</b><p>+1 car can work here, +1 parking space and +25% base pay</p></div>${button(money(expandCost(l)),'expand',i,'primary',town.cash < expandCost(l)+reserve(town))}</div>`;
     if (staff.length < capacity(town,i) && town.cars.length < fleetLimit(town)) body += `<div class="line"><div><b>Buy a car for this place</b><p>It starts work here at once.</p></div>${button('Choose car','hireMenu',i,'blue')}</div>`;
     if (staff.length && can(town,'livery')) body += `<div class="line"><div><b>Team livery</b><p>Paint every car that works here. It is free.</p>${paintChoices(town,'livery',i)}</div></div>`;
   }
@@ -625,6 +627,7 @@ document.addEventListener('click', e => {
       if (r.result) toast(name(car(id))+' · '+money(r.result)+' for the unfinished trip');
       return;
     }
+    case 'hideCars': town.hideCars = !town.hideCars; save(); return render();
     case 'expand':
       if (command({type:cmd,plot:n})) { render(); siteMenu(n); }
       return;
@@ -632,7 +635,7 @@ document.addEventListener('click', e => {
       if (command({type:cmd,car:selectedCar,part:v})) { render(); manage(car(selectedCar)); }
       return;
     case 'sellAsk': return popup('Sell '+name(car(n))+'?', '<p>All upgrades go with the car.</p><div class="actions">'+button('Sell for '+money(sellPrice(car(n))),'sell',n,'danger')+'</div>');
-    case 'removeAsk': return popup('Remove '+siteName(n)+'?', '<p>The plot will be empty. Site upgrades and their fleet spaces are lost. You keep your cars.</p><div class="actions">'+button('Remove building','remove',n,'danger')+'</div>');
+    case 'removeAsk': return popup('Remove '+siteName(n)+'?', '<p>The plot will be empty. Site upgrades are lost.</p><div class="actions">'+button('Remove building','remove',n,'danger')+'</div>');
     case 'sell': case 'remove':
       modal.close();
       if (command({type:cmd,car:n,plot:n})) switchTab(cmd==='sell'?'Fleet':'Build');
@@ -687,6 +690,7 @@ function announce(news) {
 }
 function payout({lot,pay,order}) {
   if (order) toast(orderTitle(order)+' done! Bonus '+money(order.bonus)+(order.deal?' · Sponsor pays '+money(order.deal):'')+(order.part?' · Unfinished trips '+money(order.part):''));
+  if (carsHidden(town)) return;
   const el = document.createElement('div'), {x,z} = plotAt(town,lot);
   el.spot = [x,z,18]; place(el,...el.spot);
   el.className = order ? 'float big' : 'float'; el.textContent = '+'+money(pay);
