@@ -327,7 +327,7 @@ function racePanel() {
   const cars = [...town.cars].sort((a,b) => hpPerTonne(b)-hpPerTonne(a)), chosen = (cars.find(c => c.id === racer) ?? cars[0])?.id;
   return top + `<div class="card stackTop"><div class="row">${image(rival.model,rival.paint)}<div class="copy"><small>Next rival</small><h3>${rival.town}</h3><p>${m.name} · <b>${hpPerTonne(rival)} hp per tonne</b> · ${stats(rival).grip} grip</p></div><span class="price">+${money(d.prize)}</span></div>
       <p class="forecast">More power for its weight wins. Rain chance <b>${s.rain}%</b>: grip helps in the rain.</p></div>` +
-    (cars.length ? `<select aria-label="Your race car" id="driver">${cars.map(c => `<option value="${c.id}" ${c.id===chosen?'selected':''}>${name(c)} · ${hpPerTonne(c)} hp per tonne · ${stats(c).grip} grip · ${cond(c)}${c.route!=null?' · working':''}</option>`).join('')}</select>
+    (cars.length ? `<select aria-label="Your race car" id="driver">${cars.map(c => `<option value="${c.id}" ${c.id===chosen?'selected':''}>${name(c)} · ${hpPerTonne(c)} hp per tonne · ${stats(c).grip} grip</option>`).join('')}</select>
       <div class="setups" role="group" aria-label="Tires">${Object.entries(SETUPS).map(([id,p]) => `<button data-cmd="setup" data-value="${id}" aria-pressed="${setup===id}" class="${setup===id?'chosen':''}">${p.name}<small>${p.text}</small></button>`).join('')}</div>
       ${button(ready?'Race':'<span id="wait"></span>','race','','primary wide',!ready)}` :
       '<div class="notice">Buy a car to race it.</div><div class="actions">'+button('View fleet','tab','Fleet')+'</div>') +

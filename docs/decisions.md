@@ -36,6 +36,7 @@ ChatGPT delivered 2D sprite sheets only (no .glb/.gltf/.obj in any branch). Alex
 Alex found nothing to do after a few minutes of buying cars and setting routes, and chose all four proposed systems.
 - **Orders borrow cars.** A dispatched car keeps its regular slot and returns by itself. Loads pay normally and only the bonus is timed, so a missed order never punishes.
 - **Every trip cut short pays its share.** A trip interrupted by an order, a Recall or a new route pays its finished share, rounded down, and wears the car by the same share, so repeated sending never earns more. It does not count as a delivery for barn finds. Cost: a Recall is no longer a choice with a price.
+- **Working cars race and get serviced in place.** The trip keeps its progress and only a sale needs a Recall. Cost: keeping a spare car for races no longer matters.
 - **The season replaced free races and the Grand Prix.** One race per simulated minute ends the endless prize farming. Races stay automatic; the choices are car, tires and sponsor.
 - **Growth gets dearer.** Without rising prices a scripted player filled the fleet in under ten minutes. Cost: late-game cash still has little to buy beyond upgrades.
 - **All luck comes from `town.seed`.** Saves replay the same and the tests are deterministic.
