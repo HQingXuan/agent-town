@@ -228,11 +228,15 @@ function mapButtons() {
     const due = town.orders.some(o => o.plot === i);
     const cls = `plot ${lot?'built':placing?'ready':''} ${due?'due':''}`;
     const work = lot && BUILDINGS[lot.type].work;
-    const aria = `${label} ${i+1}${work?', '+WORK[work].toLowerCase():''}${due?', order waiting':''}`;
+    const used = work ? workers(town,i).length : 0;
+    const places = work ? capacity(town,i) : 0;
+    const available = Math.max(0,places-used);
+    const aria = `${label} ${i+1}${work?`, ${WORK[work].toLowerCase()}, ${used} of ${places} places, ${available} free`:''}${due?', order waiting':''}`;
     if (b.className!==cls || b.getAttribute('aria-label')!==aria) {
       b.className=cls; b.setAttribute('aria-label',aria);
       b.dataset.cmd='plot'; b.dataset.value=i;
-      b.innerHTML=`<span>${lot?(work?icon(work):'')+label:'+'}</span>`;
+      const seats = work ? `<b class="places${available?' open':''}">${used}/${places}</b>` : '';
+      b.innerHTML=`<span>${lot?(work?icon(work):'')+label+seats:'+'}</span>`;
     }
     b.style.zIndex=Math.max(0,Math.round(place(b,x,z+(lot?side*8:0),lot ? 16 : 0)*10)); // nearer on top
   });

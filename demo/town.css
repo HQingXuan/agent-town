@@ -209,8 +209,10 @@ button small{display:block;text-transform:none;letter-spacing:0;font-weight:600;
 .works{display:flex;flex-wrap:wrap;gap:0 10px;margin:0}
 .plot.built span{grid-auto-flow:column;gap:4px;justify-content:center}
 .plot.built svg{width:1.15em;height:1.15em}
+.plot .places{border-radius:4px;padding:2px 3px;background:#ffffff29;font-variant-numeric:tabular-nums;white-space:nowrap}
+.plot .places.open{background:#baf5cf;color:#173e2b}
 .order.concert{border-left-color:#f5c542}.order.school{border-left-color:#e86f9a}.order.flight{border-left-color:#229dbb}.order.wedding{border-left-color:#7a3b5e}
-#map.far .plot svg{display:none}
+#map.far .plot :is(svg,.places){display:none}
 
 /* Town goals and projects */
 .tab{flex-direction:column;gap:3px;padding:10px 0;font-size:13px}

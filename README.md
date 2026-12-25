@@ -71,7 +71,7 @@ Move the camera freely over the town:
 
 The camera rises over buildings instead of passing into them, then returns to the angle you chose.
 
-The overview button (⛶) resets the angle and zoom on the current district, and the district names at the bottom left jump there (on a phone, swipe the row sideways). Zoom out to follow the commuter line from the wooded hills across the bay, past the surrounding neighborhoods and rice fields. At a distance, plot labels become dots.
+The overview button (⛶) resets the angle and zoom on the current district, and the district names at the bottom left jump there (on a phone, swipe the row sideways). A tally like **2/3** on a business means two cars are assigned to its three route places. A green tally marks a free place. Zoom out to follow the commuter line from the wooded hills across the bay, past the surrounding neighborhoods and rice fields. At a distance, plot labels become dots.
 
 Zoom in from the avenue to see what each business does, from produce displays at the market to a car on the maintenance lift. The display cars in the bays are scenery. Your fleet parks outside.
 
