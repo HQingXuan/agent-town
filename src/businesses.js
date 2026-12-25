@@ -18,7 +18,7 @@ export function place(site, model, side) {
   site.userData.solids=[new T.Box3().setFromObject(b)];
 }
 
-const passengerSites={taxi:taxiStand, bus:busTerminal};
+const passengerSites={taxi:taxiStand, bus:busTerminal, hotel:grandHotel};
 
 export function building(type) {
   const g=new T.Group(), color=BUILDINGS[type].color;
@@ -347,4 +347,104 @@ function busTerminal(g,b,ball,color) {
   b(ink,13.07,20.74,3,3,.46,2.51,0,0,.72);
   ball(red,12,19.8,4.34,.53,.53,.26);
   displayCar(g,'bus',color,8.8,10.63,.96);
+}
+
+function grandHotel(g,b,ball,color) {
+  const brass='#efb653', cream='#ffe4b5', wine='#492e4c', light='#ffdc74';
+  const glow=batch(g,false,new T.MeshBasicMaterial());
+  function windowPane(lit,...args) {
+    if(lit) glow.box('#ffe38a',...args);
+    else b('#5684a1',...args);
+  }
+  // Setback guest floors with a narrow stepped crown, lit rooms and corner pilasters.
+  b(cream,0,.25,1,42,.32,27);
+  b(color,0,5.5,-8,40,11,6);
+  rearFacade(b,0,0,-11,40,10);
+  for(let i=0;i<4;i++) {
+    const y=13.5+i*5, n=i<2?3:i===2?2:1, w=n*10+6;
+    b(color,0,y,-3,w,5,16);
+    b(wine,0,y+2.26,-3,w+1,.61,17);
+    b(brass,0,y+2.56,-3,w+1.12,.24,17.12);
+    b(color,0,y+2.72,-3,w-.26,.18,15.74);
+    for(const s of sides) {
+      for(let j=-n;j<=n;j++) {
+        const x=j*5,z=-3+s*8;
+        b(wine,x,y,z,3.69,3.84,.34);
+        windowPane((j+i*2+s)%3,x,y,z+s*.23,3.1,3.17,.24);
+        b(cream,x,y-1.78,z+s*.42,3.95,.35,.79);
+      }
+      for(let k=-1;k<=1;k++) {
+        b(wine,s*w/2,y,-3+4.5*k,.32,3.84,3.42);
+        windowPane((k+i)%2,s*(w/2+.21),y,-3+4.5*k,.21,3.18,2.88);
+      }
+      for(const t of sides) b(cream,s*(w/2-.7),y,-3+t*7.67,1.17,5,1.44);
+    }
+  }
+  for(let i=0;i<3;i++) {
+    b(wine,0,32+i*2,-3,14-4*i,2,12-3*i);
+    b(brass,0,33+i*2,-3,14.25-4*i,.39,12.25-3*i);
+  }
+  for(const s of sides) {
+    // Paired deco fins frame a gold lozenge on both sides of the penthouse.
+    b(brass,s*2.85,33,-3,.76,5.5,12.38);
+    b(light,0,33,-3+s*6.29,2.65,2.65,.5,0,0,.785);
+    b(color,0,33,-3+s*6.58,1.42,1.42,.2,0,0,.785);
+  }
+  glow.finish();
+  b(brass,0,38,-3,.74,3,.74);
+  ball(light,0,39.52,-3,.79,.9,.79);
+  // Open lobby with a desk and bell, glass doors slid apart and a carpeted porte-cochère.
+  b(wine,0,5,-4.88,39,10,.41);
+  b(wood,0,2,-1,10,3.6,2.27);
+  b(cream,0,3.82,-1,11,.4,2.56);
+  b(wine,0,4.17,-1,1.7,.23,1.42);
+  ball(brass,0,4.51,-1,.74,.66,.65);
+  b(brass,0,5.1,-1,.31,.44,.31);
+  b(color,0,10.5,-2.5,42,2.97,19);
+  b(brass,0,12,-2.5,42.31,.43,19.34);
+  b(red,0,.51,8.44,7,.17,12.23);
+  b(wine,0,8.22,9,18,1.32,10);
+  b(brass,0,8.8,9,18.34,.44,10.33);
+  b(color,0,9.05,9,17,.19,9);
+  for(let i=-2;i<=2;i++) b(light,i*2.48,8.07,14.08,.82,.82,.21,0,0,.785);
+  for(const s of sides) {
+    sign(g,'グランドホテル',color,0,10.44,s>0?7.1:-12.1,22,2.99).rotation.y=s<0?Math.PI:0;
+    b(brass,3.08*s,.61,8.44,.28,.07,12.24);
+    b(cream,19*s,5,-.05,2,9.8,10);
+    b(ink,20*s,5,-.5,.3,6,7.5);
+    b(glass,20.22*s,5,-.5,.29,5.48,6.95);
+    for(let j=0;j<3;j++) {
+      const x=s*(6+j*5.05);
+      b(ink,x,4.8,5,5,9,.55);
+      b(glass,x,4.9,5.33,4.42,8.37,.29);
+      b('#b1eced',x,7.77,5.52,4.43,1.57,.14);
+      b(brass,x,2,5.54,4.54,.43,.19);
+    }
+    b(brass,4.29*s,4.52,5.73,.34,2.39,.48);
+    for(const x of [8.6,18.9]) {
+      b(color,s*x,4.87,5.5,1.44,9,1.66);
+      b(brass,s*x,4.85,6.37,.44,8.61,.26);
+      b(light,s*x,6.4,6.69,1.04,2.56,.64);
+    }
+    b(brass,s*7.82,4.1,12.47,.73,7.6,.73);
+    b(wine,s*7.82,.98,12.47,1.3,1.15,1.3);
+    for(const z of [7.2,11.9]) {
+      b(brass,s*4.19,1.63,z,.29,2.41,.29);
+      ball(light,s*4.19,2.93,z,.45,.45,.45);
+    }
+  }
+  // Brass bell cart and two strapped suitcases.
+  b(wine,-13,1.53,10.66,6,.5,3.21);
+  for(const s of sides) {
+    for(const z of [9.65,11.7]) ball(rubber,-13+s*2,.98,z,.65,.66,.38);
+    b(brass,-13+s*2.76,3.7,10.66,.36,4.5,.36);
+    b(brass,-13+s*2.14,6.45,10.66,1.95,.37,.37,0,0,-s*.77);
+  }
+  b(brass,-13,7.06,10.66,3.02,.37,.37);
+  ball(brass,-13,7.57,10.66,.56,.59,.56);
+  for(const [y,c,w] of [[2.55,red,4.88],[4.07,'#339ea3',3.5]]) {
+    b(c,-13,y,10.66,w,1.46,2.53);
+    for(const s of sides) b(cream,-13+s*w*.3,y,10.66,.31,1.5,2.61);
+  }
+  displayCar(g,'limo','#20223c',12.33,9.41,.89);
 }
