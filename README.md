@@ -7,16 +7,34 @@ Develop eight empty plots in Sakuragawa (桜川), a fictional Japanese neighborh
 On macOS, double-click `play.command`. Alternatively, run `npm start` and open [Car Town](http://localhost:8000/demo/car-town.html). The game uses browser modules, so opening the HTML file directly won't work. Python 3 serves the files. The game runs locally without an AI service or build step.
 
 1. Place a **Car factory** on any plot for $600. The town connects it to the road automatically.
-2. Open **Fleet → Buy car**. A $300 Rusty Pickup earns 1.5× delivery pay. A $400 Mochi Mini has a better power-to-weight ratio for racing.
+2. Open **Fleet → Buy car**. A $300 Rusty Pickup earns 1.5× pay with cargo. A $400 Mochi Mini is better with passengers and in races.
 3. Build a **Delivery depot** for $300. Choose **Assign route** on a car and select the depot. A new pickup earns $68 every 12.3 simulated seconds. You can watch it travel between the factory and the depot.
-4. Expand a business to add a delivery slot and increase pay. Try the fresh market, freight terminal or air cargo hub. Click a building to see its assigned cars and options.
+4. Expand a business to add a delivery slot and increase pay. Try the fresh market, freight terminal or air cargo hub, or carry passengers to a taxi stand, bus terminal or grand hotel. Click a building to see its assigned cars and options.
 5. The guide under the map always shows one next step you can afford or nearly afford, until you own a second district and a dozen cars. **Recall** a car to park it. Recall and reassignment end the current trip and pay for the finished share. Recalling a car from an order sends it back to its regular route. A **Maintenance shop** unlocks repairs, also for cars at work, plus engine and turbo upgrades, tires and weight reduction. Wear slows trips and affects race times.
-6. Watch **Orders**. Send any car that qualifies, even from a route. Each load earns normal pay, and finishing in time adds a bonus. Missing an order costs nothing. When an order interrupts a trip, by starting, finishing or running out of time, you are paid for the finished share.
+6. Watch **Orders**. Send any car that qualifies, even from a route. Cargo orders come from cargo businesses, passenger orders from passenger places. Each trip earns normal pay, and finishing in time adds a bonus. Missing an order costs nothing. When an order interrupts a trip, by starting, finishing or running out of time, you are paid for the finished share.
 7. Every week (150 simulated seconds), choose one of two boosts. Boosts last for the rest of the town.
 8. Deliveries sometimes uncover an abandoned car. Restore it in three steps at the maintenance shop, or sell it. Six models can only be found this way, and each hides free upgrades.
 9. Open **Race** for the season: pick a sponsor, then meet five rival towns, one race a minute. Read the rain forecast, choose a car and tires. A working car goes straight back to its route after the race. The top two move up a league. Races, orders and restorations earn research points for new parts and town upgrades.
 
-Each delivery business costs 100% of its list price more for every one you already run, and each car costs 15% more for every car you own.
+## Cargo and passengers
+
+Every car can do both kinds of work. The game marks each place, route, order and car with an icon and the word **Cargo** or **Passengers**. Pay is the place's base pay times the car's number:
+
+| Cars | Cargo | Passengers | Seats | Made for |
+| --- | ---: | ---: | ---: | --- |
+| Semis | 2× | 0.5× | 2 | |
+| Pickups, vans, monster trucks | 1.5× | 0.5× | 2 | |
+| SUVs | 1.4× | 0.5× | 4 | |
+| Kei cars, hatchbacks, sedans | 1× | 1.3× | 4 | Taxi stand |
+| Coupes, muscle cars, supercars | 1× | 1.3× | 2 | Grand hotel |
+| Limos | 1× | 1.7× | 6 | Grand hotel |
+| Buses | 0.75× | 1.5× | 24 | Bus terminal |
+
+A car earns 25% more at the place made for it. The taxi stand costs $360, the bus terminal $1,500 and the grand hotel $4,500. Seats count toward passenger orders: a bus fills a school trip in a few runs. The guide suggests a suitable car for a free place, and a better place for a car that is on the wrong kind of work.
+
+In a town saved before passenger work existed, a bus on a cargo route keeps its route but earns less than it did. The game says so once and offers a bus terminal. Every other car earns at least as much as before.
+
+Each business costs 100% of its list price more for every one you already run, and each car costs 15% more for every car you own.
 
 ## Expand your town
 
@@ -54,7 +72,7 @@ The game reserves enough money to get your first route running. Income is estima
 
 - `demo/car-town.html` and `demo/town.css` define the game interface.
 - `src/engine.js` handles purchases, construction, assignments, payments and race entry. `src/progress.js` runs orders, weekly boosts, barn finds and the season. `src/data/` defines models, costs, orders, boosts, research and leagues.
-- `src/map.js` maps saved route progress to road positions. `src/view3d.js` renders the town and intertown strip with vendored Three.js. `src/regions.js` defines the district layout, the roads between districts, trip terms, save compatibility and camera rules. `src/district.js`, `src/neighborhoods.js` and `src/landscape.js` draw the streets, rail line, hillside and harbor. `src/onsen.js`, `src/valley.js`, `src/island.js` and `src/bay.js` each draw one outer district the first time it is shown. `src/businesses.js` builds the six businesses. `src/vehicles.js` builds the 13 body styles shared by the showroom, streets and races. `src/fallback.js` and `src/sprites.js` support browsers without WebGL.
+- `src/map.js` maps saved route progress to road positions. `src/view3d.js` renders the town and intertown strip with vendored Three.js. `src/regions.js` defines the district layout, the roads between districts, trip terms, save compatibility and camera rules. `src/district.js`, `src/neighborhoods.js` and `src/landscape.js` draw the streets, rail line, hillside and harbor. `src/onsen.js`, `src/valley.js`, `src/island.js` and `src/bay.js` each draw one outer district the first time it is shown. `src/businesses.js` builds the businesses. `src/vehicles.js` builds the 13 body styles shared by the showroom, streets and races. `src/fallback.js` and `src/sprites.js` support browsers without WebGL.
 - `src/guide.js` picks the guide's next step. `src/render.js` handles controls, saves and the simulation clock. `src/race.js` simulates the 400 m race. `src/race-view.js` replays it.
 - The earlier design notes and story bible in `docs/` describe previous versions. The player-owned game uses no resident scripts, daily events or Director.
 
