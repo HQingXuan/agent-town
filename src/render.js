@@ -105,10 +105,33 @@ function inspectCar(id,color) {
     if(fromShop) { buyMenu(); modal.scrollTop=scroll; } else manage(town.cars.find(c=>c.id===selectedCar));
   };
 }
-function popup(title,body,cls='') {
-  modal.className = cls;
-  modal.innerHTML = `<div class="row"><h2>${title}</h2>${button('Close','close')}</div>${body}`;
+// Rebuilding a list or window replaces its buttons. Put keyboard focus back on the same one, or its neighbour.
+const focusables = box => [...box.querySelectorAll('button:not(:disabled),select')];
+function focusIn(box) {
+  const el = document.activeElement;
+  return el !== box && box.contains(el) && { box, id: el.id, cmd: el.dataset.cmd, value: el.dataset.value, at: focusables(box).indexOf(el) };
+}
+function refocus(was) {
+  if (!was || was.box.contains(document.activeElement) && document.activeElement !== was.box) return;
+  const all = focusables(was.box), same = all.filter(b => b.dataset.value === was.value);
+  (all.find(b => was.id ? b.id === was.id : b.dataset.cmd === was.cmd && b.dataset.value === was.value) ??
+    (was.value ? same[0] : null) ?? all[Math.min(was.at,all.length-1)])?.focus({ preventScroll: true });
+}
+function fill(box,html) { const was = focusIn(box); box.innerHTML = html; refocus(was); }
+let live, opener; // live: draws the open window again with fresh numbers
+function popup(title,body,cls='',again) {
+  modal.className = cls; live = again;
+  if (!modal.open) opener = focusIn($('panel')) || focusIn($('tabs'));
+  fill(modal,`<div class="row"><h2>${title}</h2>${button('Close','close')}</div>${body}`);
   if (!modal.open) modal.showModal();
+}
+function refreshWindow() {
+  if (!modal.open || !live) return;
+  const error = modal.querySelector('.error'), scroll = modal.scrollTop;
+  live();
+  if (!modal.open) return;
+  if (error) modal.append(error);
+  modal.scrollTop = scroll;
 }
 // A newer tab owns the save: this one stops the clock, never saves again and offers to reload.
 function retire() {
@@ -121,8 +144,8 @@ function command(a) {
   const result = act(town,a);
   if (!result.ok) {
     if (modal.open) {
-      const message = document.createElement('p');
-      message.className = 'notice'; message.textContent = result.error; modal.append(message);
+      const message = modal.querySelector('.error') ?? document.createElement('p');
+      message.className = 'notice error'; message.setAttribute('role','alert'); message.textContent = result.error; modal.append(message);
     } else toast(result.error);
     return false;
   }
@@ -205,7 +228,7 @@ function landMenu() {
       <p id="reason-${r.id}"></p>
       ${owned?button('Visit district','visit',r.id,'wide'):button('Buy land · '+money(r.cost),'purchaseLand',r.id,'primary wide')}</section>`;
   }).join('');
-  popup('Expand town',`<p id="balance"></p><div class="landCards">${cards}</div>`,'landMenu');
+  popup('Expand town',`<p id="balance"></p><div class="landCards">${cards}</div>`,'landMenu',updateLand);
   updateLand();
 }
 function updateLand() {
@@ -254,7 +277,8 @@ function ordersPanel() {
 }
 const sendButton = (o,c) => button(`${name(c)}<small>${Math.ceil(trip(o,c))}s a trip · ${payload(c.model)}× load</small>`,'dispatch',c.id+'/'+o.id,'send '+(c.route==null?'blue':''));
 function orderMenu(o) {
-  popup(orderTitle(o),`<p>${ORDERS[o.kind].needs} · ${o.loads-o.done} loads left</p><div class="stack">${candidates(o).map(c => sendButton(o,c)).join('')}</div>`);
+  popup(orderTitle(o),`<p>${ORDERS[o.kind].needs} · ${o.loads-o.done} loads left</p><div class="stack">${candidates(o).map(c => sendButton(o,c)).join('')}</div>`,'',
+    () => town.orders.includes(o) && needsCars(o) && candidates(o).length ? orderMenu(o) : modal.close());
 }
 function weekMenu() {
   if (!town.offer) return;
@@ -270,12 +294,12 @@ function wreckMenu(w) {
     ${RESTORE.map((r,i) => `<div class="line"><b>${i<w.step?'✓ ':''}${r.name}</b><span>${i<w.step?'Done':money(Math.round(m.price*r.cost))}</span></div>`).join('')}
     ${last?`<div class="actions">${paintDots('wreckPaint',w.id)}</div>`:''}
     ${!shop?'<div class="notice">Build a maintenance shop to restore cars.</div>':full?'<div class="notice">Your fleet is full. Sell a car or expand town first.</div>':''}
-    <div class="actions">${button('Sell as is · '+money(wreckWorth(w)),'scrap',w.id)}${button(step.name+' · '+money(wreckCost(w)),'restore',w.id,'primary',!shop || full || town.cash<wreckCost(w)+reserve(town))}</div>`);
+    <div class="actions">${button('Sell as is · '+money(wreckWorth(w)),'scrap',w.id)}${button(step.name+' · '+money(wreckCost(w)),'restore',w.id,'primary',!shop || full || town.cash<wreckCost(w)+reserve(town))}</div>`,'',() => wreckMenu(w));
 }
 const paintDots = (cmd,extra='') => PAINTS.map((p,i) => `<button aria-label="${['Red','Blue','Yellow','Green','Purple','White','Black'][i]} paint" data-cmd="${cmd}" data-value="${p}" data-id="${extra}" class="dot ${paint===p?'chosen':''}" style="background:${p}"></button>`).join('');
 function labMenu() {
   popup('Research',`<p>Points: ${town.rp}. Earn them from races, orders and restorations.</p>` + Object.entries(TECH).map(([id,t]) =>
-    `<div class="line"><div><b>${t.name}</b><p>${t.text}</p></div>${knows(town,id)?'<span class="green">Done</span>':button(t.cost+' pts','research',id,'primary',town.rp<t.cost)}</div>`).join(''));
+    `<div class="line"><div><b>${t.name}</b><p>${t.text}</p></div>${knows(town,id)?'<span class="green">Done</span>':button(t.cost+' pts','research',id,'primary',town.rp<t.cost)}</div>`).join(''),'',labMenu);
 }
 function progress() {
   if (tab === 'Fleet') for (const c of town.cars) if (c.route != null && $('bar'+c.id)) {
@@ -314,12 +338,12 @@ function racePanel() {
 // Background news must not rebuild a button between press and release, or the click is lost.
 function refresh() {
   if (held || document.activeElement?.id === 'driver') { stale = true; statsBar(); return; }
-  stale = false; render();
+  stale = false; render(); refreshWindow();
 }
 function render() {
   statsBar(); guide(); view.sync(town); mapButtons();
-  $('tabs').innerHTML = ['Build','Orders','Fleet','Race'].map(t => button(icon(t)+t+(t==='Orders' && town.orders.length?`<i class="badge">${town.orders.length}</i>`:''),'tab',t,'tab '+(tab===t?'active':''))).join('');
-  $('panel').innerHTML = tab === 'Build' ? buildPanel() : tab === 'Orders' ? ordersPanel() : tab === 'Fleet' ? fleetPanel() : racePanel();
+  fill($('tabs'),['Build','Orders','Fleet','Race'].map(t => button(icon(t)+t+(t==='Orders' && town.orders.length?`<i class="badge">${town.orders.length}</i>`:''),'tab',t,'tab '+(tab===t?'active':''))).join(''));
+  fill($('panel'),tab === 'Build' ? buildPanel() : tab === 'Orders' ? ordersPanel() : tab === 'Fleet' ? fleetPanel() : racePanel());
   progress(); view.draw(town);
 }
 function earns(model) {
@@ -334,7 +358,7 @@ function buyMenu() {
     <div class="actions">${paintDots('paint')}</div><div class="grid">` +
     Object.entries(CARS).filter(([,m]) => !m.barn).sort((a,b) => a[1].price-b[1].price).map(([id,m]) =>
       `<div class="card">${previewButton(id,paint)}<h3>${m.name}</h3><p class="bodyType">${LABELS[m.shape]}</p><p>Class ${m.class} · ${m.power} hp · ${m.grip} grip · ${m.weight} kg</p><p>${payload(id)}× delivery pay</p>${earns(id)}
-      ${button('Buy · '+money(carCost(town,id)),'buy',id,'primary wide',town.cash < carCost(town,id) + reserve(town,'car') || town.cars.length>=fleetLimit(town))}</div>`).join('')+'</div>','catalog');
+      ${button('Buy · '+money(carCost(town,id)),'buy',id,'primary wide',town.cash < carCost(town,id) + reserve(town,'car') || town.cars.length>=fleetLimit(town))}</div>`).join('')+'</div>','catalog',buyMenu);
   modal.scrollTop = scroll;
   view.draw(town);
 }
@@ -344,7 +368,7 @@ function routeMenu(c) {
     rankRoutes(town,c).map(({plot:i,full,rate}) => {
       const l = town.lots[i], job = contract(town,{...c,route:i});
       return `<button class="entry" data-cmd="assign" data-value="${i}" ${full || i===c.route?'disabled':''}>${image(l.type)}<div class="copy"><h3>${siteName(i)}</h3><p><b>${money(Math.round(rate))}/min</b> · ${money(job.pay)} every ${job.seconds.toFixed(1)}s</p></div>${i===c.route?'Current':full?'Full':'Assign'}</button>`;
-    }).join('') + button('Build another business','tab','Build')+'</div>');
+    }).join('') + button('Build another business','tab','Build')+'</div>','',() => routeMenu(c));
   view.draw(town);
 }
 function manage(c) {
@@ -357,7 +381,7 @@ function manage(c) {
         return `<div class="line"><div><b>${p.label} · ${level}/${max}</b><p>${p.effect}${id==='engine'||id==='turbo'?atTopSpeed(c)?' · for races, deliveries already at top speed':' · faster deliveries and races':' · for races'}</p></div>${button(level>=max?'Max':money(cost),'upgrade',id,'',level>=max || town.cash<cost+reserve(town))}</div>`;
       }).join('') : '<div class="notice">Build a maintenance shop for repairs and upgrades.</div>') +
     (busy ? '<p>'+(c.job && c.back!=null?'Recall sends it back to '+siteName(c.back)+'.':'Servicing and racing do not interrupt its route. Recall it to sell it.')+' An unfinished trip pays for the part it has done.</p>' : '') +
-    '<div class="actions">'+(busy ? button('Recall','recall',c.id)+button('Change route','route',c.id) : button('Sell · '+money(sellPrice(c)),'sellAsk',c.id,'danger'))+button('Race','enter',c.id,'primary')+'</div>');
+    '<div class="actions">'+(busy ? button('Recall','recall',c.id)+button('Change route','route',c.id) : button('Sell · '+money(sellPrice(c)),'sellAsk',c.id,'danger'))+button('Race','enter',c.id,'primary')+'</div>','',() => manage(c));
   view.draw(town);
 }
 function siteMenu(i) {
@@ -374,7 +398,7 @@ function siteMenu(i) {
       button('Assign','send',c.id,'blue',c.route != null || staff.length>=capacity(town,i));
     return `<div class="row">${carArt(c)}<div class="copy"><h3>${name(c)}</h3><p>${c.route!=null?siteName(c.route):cond(c)+' condition'}</p></div>${action}</div>`;
   }).join('') + (!town.cars.length?button('Buy a car','buyMenu'):'')+button('Remove · refund '+money(Math.floor(b.cost/2)),'removeAsk',i,'danger',town.cars.some(c => c.route===i || c.back===i))+'</div>';
-  selectedPlot = i; popup(siteName(i),body); view.draw(town);
+  selectedPlot = i; popup(siteName(i),body,'',() => siteMenu(i)); view.draw(town);
 }
 function switchTab(t) {
   const top = t === tab ? $('panel').scrollTop : 0;
@@ -514,7 +538,7 @@ document.addEventListener('click', e => {
       selectedCar = racer = null; paint = PAINTS[0]; save(); switchTab('Build'); camera(1,0,0,center); placing = 'factory'; render(); return;
   }
 });
-$('panel').onchange = e => { if (e.target.id === 'driver') { racer = Number(e.target.value); e.target.blur(); } };
+$('panel').onchange = e => { if (e.target.id === 'driver') { racer = Number(e.target.value); if (!e.target.matches(':focus-visible')) e.target.blur(); } };
 // The click event lands after pointerup, so catch up one task later.
 const catchUp = () => setTimeout(() => { if (stale) refresh(); });
 const letGo = () => { held = false; catchUp(); };
@@ -522,7 +546,7 @@ addEventListener('pointerdown',() => { held = true; },true);
 for (const type of ['pointerup','pointercancel','blur']) addEventListener(type,letGo);
 $('panel').addEventListener('focusout',catchUp);
 modal.addEventListener('cancel', e => { if (racing) e.preventDefault(); });
-modal.addEventListener('close', () => { if (!modal.open) { selectedPlot = null; if (stale) refresh(); view.draw(town); progress(); } });
+modal.addEventListener('close', () => { if (!modal.open) { selectedPlot = null; refocus(opener); if (stale) refresh(); view.draw(town); progress(); } });
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && !modal.open) { placing = selectedPlot = null; render(); }
 });
@@ -570,8 +594,6 @@ function loop(now) {
       // A busy town would beep without pause: finished orders always sound, plain loads every five seconds at most.
       if (!modal.open && payouts.length && (now-chimed > 5000 || payouts.some(p => p.order))) { beep(1050); chimed = now; }
       refresh();
-      if (!held && modal.open && modal.className === 'catalog') buyMenu();
-      if (modal.open && modal.className === 'landMenu') updateLand();
     }
     else if (!modal.open) {
       if (view.animate || working) view.draw(town);
