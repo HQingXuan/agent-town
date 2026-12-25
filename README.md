@@ -48,7 +48,7 @@ Zoom in from the avenue to see what each business does, from produce displays at
 
 Browsers without WebGL keep the flat map: drag, **+**, **−** and overview. Click any vehicle preview in the factory or under **Manage** to see the original side sprite and rotate the 3D model by dragging or pressing the arrow keys.
 
-The game reserves enough money to get your first route running. Income is estimated per simulated minute. Time advances while the game is visible and unpaused. Switch between 1×, 2× and 4× speed. Progress saves to this browser and origin under `car-town-owner-v1`. If you open the game in a second tab, the newest tab keeps the save; the older one stops and offers to reload. The old story save is untouched. **New town** asks before replacing the current owner save.
+The game reserves enough money to get your first route running. Income is estimated per simulated minute from your regular routes, including cars away on an order. Time advances while the game is visible and unpaused. Switch between 1×, 2× and 4× speed. Progress saves to this browser and origin under `car-town-owner-v1`. If you open the game in a second tab, the newest tab keeps the save; the older one stops and offers to reload. The old story save is untouched. **New town** asks before replacing the current owner save.
 
 ## Code and tests
 

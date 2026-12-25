@@ -22,10 +22,11 @@ export const wreckCost = w => Math.round(CARS[w.model].price * RESTORE[w.step].c
 export const wreckWorth = w => Math.round(CARS[w.model].price * RESTORE[w.step].worth);
 export const expandCost = lot => Math.round(BUILDINGS[lot.type].cost * lot.level * .6);
 
+// What the regular routes earn. A car away on an order still counts, because it comes back.
 export function income(town) {
   return Math.round(town.cars.reduce((sum, c) => {
-    if (c.route == null || c.job) return sum;
-    const { pay, seconds } = contract(town, c);
+    if (regular(c) == null) return sum;
+    const { pay, seconds } = contract(town, { ...c, route: regular(c) });
     return sum + 60 * pay / seconds;
   }, 0));
 }
