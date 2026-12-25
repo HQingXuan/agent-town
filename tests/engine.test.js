@@ -155,6 +155,13 @@ test('income counts a car on an order at its regular route', () => {
   assign(t,1,null); assign(t,1,null); assert.equal(income(t),0);
   doIt(t,{type:'dispatch',car:1,order:o.id}); assert.equal(income(t),0,'a parked car has no regular route');
 });
+test('a working car races and carries on with the same trip, also during an order', () => {
+  const t=starter(); t.nextOrder=1e9; assign(t,1,7); doIt(t,{type:'sponsor',sponsor:'wins'});
+  const c=t.cars[0]; tick(t,2); const {progress}=c;
+  doIt(t,{type:'race',car:1}); assert.equal(c.route,7); assert.equal(c.progress,progress);
+  t.season.wait=0; const o=order(t); doIt(t,{type:'dispatch',car:1,order:o.id}); tick(t,2);
+  doIt(t,{type:'race',car:1}); assert.equal(c.job,o.id); assert.ok(c.progress>0);
+});
 test('recall from an order returns the car to its regular route, and a second recall parks it', () => {
   const t=starter(); t.cash=5000; build(t,'market',1); assign(t,1,1);
   doIt(t,{type:'dispatch',car:1,order:order(t).id}); assign(t,1,null);
@@ -179,7 +186,7 @@ test('each week offers two different boosts and waits for a choice', () => {
 test('a season needs a sponsor, spaces out races, and promotes the winner', () => {
   const t=starter(); t.cash=30000; const c=buy(t,'thunder-x');
   deny(t,{type:'race',car:c.id}); doIt(t,{type:'sponsor',sponsor:'wins'}); deny(t,{type:'sponsor',sponsor:'rain'});
-  assign(t,1,7); deny(t,{type:'race',car:1});
+  assert.equal(c.route,null);
   const before=t.cash; let r;
   for(let i=0;i<5;i++) {
     r=doIt(t,{type:'race',car:c.id,setup:'balanced'}); assert.ok(r.won);

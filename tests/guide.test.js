@@ -1,0 +1,48 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { act, newTown, tick } from '../src/engine.js';
+import { CARS } from '../src/data/cars.js';
+import { candidates, crew, hasRoom, nextStep, perMinute, routes } from '../src/guide.js';
+
+// Click exactly what the guide says, one step every ten seconds.
+function follow(town, seconds, seen = []) {
+  const best = car => routes(town).filter(i => hasRoom(town,i)).sort((a,b) => perMinute(town,car,b) - perMinute(town,car,a))[0];
+  for (let s = 0; s < seconds; s++) {
+    tick(town,1);
+    if (s % 10) continue;
+    const [,title,hint,,cmd,value] = nextStep(town);
+    assert.ok(title && hint && cmd);
+    seen.push(title);
+    if (cmd === 'choose') act(town,{ type:'build', building:value, plot:town.lots.indexOf(null) });
+    if (cmd === 'buyMenu') act(town,{ type:'buy', model:Object.keys(CARS).find(m => hint.includes(CARS[m].name)) ?? 'rusty-pickup' });
+    if (cmd === 'plot') act(town,{ type:'expand', plot:value });
+    if (cmd === 'route') act(town,{ type:'assign', car:value, plot:best(town.cars.find(c => c.id === value)) });
+    if (cmd === 'weekMenu') act(town,{ type:'perk', perk:town.offer[0] });
+    if (cmd === 'land') act(town,{ type:'purchaseLand', region:'heights' });
+    if (value === 'Race') { act(town,{ type:'sponsor', sponsor:'orders' }); act(town,{ type:'race', car:town.cars[0].id }); }
+    if (value === 'Orders') {
+      const o = town.orders.filter(o => !crew(town,o).length && candidates(town,o).length).sort((a,b) => a.left - b.left)[0];
+      act(town,{ type:'dispatch', car:candidates(town,o)[0].id, order:o.id });
+    }
+  }
+  return seen;
+}
+test('following only the guide leads from an empty town to a second district in ten minutes', () => {
+  for (const seed of [1,2,3]) {
+    const town = { ...newTown(), seed }, seen = follow(town,600);
+    assert.ok(town.cars.length >= 6,`${town.cars.length} cars`);
+    assert.equal(town.districts.length,2);
+    assert.ok(seen.includes('Buy another car') && seen.some(s => s.startsWith('Expand your')));
+  }
+});
+test('the guide never hides an order that is about to end, and stops teaching a big town', () => {
+  const town = { ...newTown(), seed: 1 }; follow(town,600); town.offer = null;
+  const rush = { id: 999, kind: 'rush', goods: 'tea', plot: routes(town)[0], loads: 2, done: 0, time: 60, left: 20, bonus: 5 };
+  town.orders = [rush];
+  assert.equal(nextStep(town)[5],'Orders');
+  assert.equal(nextStep(town,{ placing: 'depot' })[5],'Orders','even while placing a building');
+  town.orders = []; town.season.wait = 60; town.wrecks = []; town.cash = 1e6;
+  while (town.cars.length < 12) town.cars.push({ ...town.cars[0], id: 500 + town.cars.length });
+  for (const c of town.cars) c.route = routes(town)[0], c.cond = 20, delete c.job;
+  assert.equal(nextStep(town)[1],'Your fleet is working');
+});
