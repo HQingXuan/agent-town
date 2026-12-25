@@ -3,6 +3,7 @@
 import * as T from '../vendor/three/three.module.min.js';
 import { batch, sign } from './district.js';
 import { landmarks } from './goals.js';
+import { buildCar } from './vehicles.js';
 import { regions } from './regions.js';
 
 const cream='#fff4d9', ink='#25344c', red='#e94336', gold='#ffb52a', teal='#188b87';
@@ -13,6 +14,11 @@ const luminous=new T.MeshBasicMaterial();
 export const locations={
   'flower-beds':[0,0], 'start-gate':[-161.5,0,Math.PI/2], mural:[-64,-85.8],
   signpost:[-14,-24.5], 'stone-lions':[73,0],
+  'cuckoo-clock':[137.15,-38,Math.PI/2], weighbridge:[137.2,38,Math.PI/2],
+  'golden-cat':[-79,24.5,Math.PI], 'giant-spanner':[13.5,-51],
+  'taxi-lantern':[-137.25,39,-Math.PI/2], 'route-map':[-137.25,-37,-Math.PI/2],
+  'hotel-fountain':[-13.5,52], compass:[14,24.5],
+  'barn-hall':[-131,-115], 'motor-museum':[-17,-116], 'trophy-fountain':[175,-115,0,0,1.8],
 };
 
 // The glow batch is unlit. Only moving pieces get another transform.
@@ -162,12 +168,311 @@ function lions({group}) {
   }
 }
 
-const models={'flower-beds':flowerBeds,'start-gate':gate,mural,signpost,'stone-lions':lions};
+// Faceted round masonry, dials and hoops, built out of the same instanced parts.
+function disc(b,c,x,y,z,r,h,vertical=false) {
+  for(let i=0;i<10;i++) {
+    const a=i*Math.PI/10;
+    if(vertical) b(c,x,y,z,2*r,.32*r,h,0,0,a);
+    else b(c,x,y,z,2*r,h,.32*r,0,a);
+  }
+}
+
+function dial(b,x,y,z,r) {
+  disc(b,brass,x,y,z,r,.68,true);
+  disc(b,cream,x,y,z,r*.89,.77,true);
+  for(let i=0;i<12;i++) {
+    const a=i*tau/12;
+    b(ink,x+.71*r*Math.sin(a),y+.71*r*Math.cos(a),z,.064*r,.18*r,.85,0,0,-a);
+  }
+}
+
+function clock({group,b,line,ball}) {
+  const roof='#267472';
+  b(wood,0,10.5,0,8,21,4.25);
+  for(const y of [1,3,11,20.8]) b(brass,0,y,0,9,.74,5.03);
+  for(const s of pair) {
+    b(ink,3.54*s,10.56,0,.68,20.7,4.46);
+    for(let i=0;i<6;i++) b(i%2?cream:gold,4.1*s,4.39+i,0,.27,.69,.69,.785);
+    for(let i=0;i<7;i++) b(wood,0,21.36+i*.61,0,8-i,1,4.25);
+    line(roof,0,26,0,s*5.42,20.6,0,1.11,6.27);
+    line(gold,0,25.43,0,s*5.25,20.19,0,.26,6.37);
+    b(ink,0,7.75,s*2.17,5.61,5.81,.24);
+    for(const t of pair) {
+      b(roof,t*2.14,7.77,s*2.37,1.28,4.92,.28);
+      for(let i=0;i<5;i++) b(teal,t*2.14,6+i*.87,s*2.57,1.14,.32,.16);
+    }
+    b(ink,0,21.4,s*2.21,2.44,2.44,.2,0,0,.785);
+    b(gold,0,21.4,s*2.37,1.56,1.56,.29,0,0,.785);
+  }
+  ball(gold,0,26.76,0,.71,.97,.71);
+  dial(b,0,16,-2.15,3.74); dial(b,0,16,2.15,3.74);
+  b(ink,0,5.27,2.86,6.54,.48,1.62);
+  const hand=child(group,0,16,0,({b})=>{
+    b(ink,0,1,0,.34,2.69,5.38); b(red,0,0,0,.57,.57,5.53);
+  });
+  b(ink,-.71,16.35,0,1.86,.43,5.25,0,0,-.46);
+  const car=child(group,0,5.68,2.91,({b,ball})=>{
+    b(red,0,.58,0,2.78,.73,.96);
+    b(cream,-.21,1.1,0,1.51,.68,.87);
+    b(ink,-.21,1.09,0,1.32,.46,.91);
+    for(const s of pair) ball(ink,.86*s,.24,0,.37,.37,.71);
+  });
+  let time=0;
+  return dt=>{
+    time=(time+dt)%30;
+    hand.rotation.z=-time*tau/30;
+    // One dial revolution is an hour here. Roll forward through the shutters.
+    car.position.z=1.36+1.53*Math.max(0,Math.min(1,3-Math.min(time,30-time)));
+  };
+}
+
+function weighbridge({b,line}) {
+  b(ink,0,.48,0,20,.96,6.1);
+  b(steel,3,1.02,0,13.1,.21,5.66);
+  for(let i=0;i<16;i++) b('#8399a4',-3+i*.8,1.15,0,.17,.09,5.25);
+  for(const s of pair) for(let i=0;i<9;i++) b(i%2?gold:ink,-3+i*1.46,1.27,2.73*s,1.46,.42,.44);
+  b(teal,-6.82,4.32,0,5.62,7,4.78);
+  b(ink,-6.82,8,0,6.54,.68,5.8);
+  for(const s of pair) {
+    b('#86d7dd',-6.82,5.38,s*2.42,4.69,2.69,.21);
+    b(cream,-6.82,5.38,s*2.55,.23,2.7,.21);
+    b(cream,-6.82,3.94,s*2.56,5,.28,.59);
+    b(ink,-6.82+2.81*s,3.52,0,.24,5.45,2.56);
+    b(steel,-6.82+2.98*s,4.8,0,.11,2.06,2.12);
+  }
+  dial(b,-6.8,10.2,0,2.86);
+  line(red,-6.8,10.2,0,-5.5,11.34,0,.23,.99);
+}
+
+function cat({group,b,ball,line}) {
+  const yellow='#ffba21', face='#ffe07a';
+  b(ink,0,.61,0,8.81,1.22,8.32);
+  b(red,0,1.36,0,8.13,.81,7.91);
+  ball(yellow,0,5.65,0,4.13,5.3,3.56);
+  ball(face,0,5.16,1.1,3.42,4.45,2.83);
+  ball(red,0,8.67,0,3.97,1.07,3.56);
+  ball(yellow,0,11.5,0,4.76,4.02,3.93);
+  for(const s of pair) {
+    ball(yellow,s*2,2.48,1.49,1.91,1.21,2);
+    ball(yellow,s*2.73,14.21,0,1.56,2.9,1.26,0,0,-s*.28);
+    ball('#ff7969',s*2.8,14.49,.67,1,1.91,.83,0,0,-s*.28);
+    ball(face,s*.64,10.7,3.17,1.38,.89,.66);
+    for(const k of pair) {
+      line(ink,1.51*s,12.64,3.31,1.51*s+k*.6,12.12,3.23-k*s*.24,.23);
+      line(ink,s*2.29,10.91+k*.31,2.86,s*3.59,10.96+k*.57,2.48,.13);
+    }
+    ball('#f06c45',s*2.51,11.39,2.68,.56,.38,.27);
+  }
+  ball(red,0,11.31,3.78,.47,.32,.25);
+  ball(brass,0,8.27,3.22,.92,.98,.9);
+  b(ink,0,8.15,4.03,.84,.13,.12);
+  ball(yellow,-2.52,6.1,2.4,1.4,2.09,1.54,0,0,-.53);
+  ball(brass,-.67,5.38,3.52,1.74,2.42,.48,0,0,-.36);
+  b(gold,-.66,5.27,4.01,1.34,1.34,.18,0,0,.78);
+  for(let i=0;i<3;i++) ball(yellow,-2.4+i*.5,6.76,3.68,.42,.67,.49);
+  for(let i=0;i<5;i++) ball(i%2?brass:yellow,-2+i*.86,3.85+i*.82,-2.86,.86,.95,.93);
+  const paw=child(group,3.18,6.09,1.75,({b,ball})=>{
+    ball(yellow,0,1.09,0,1.34,2.67,1.29);
+    ball(face,0,3.3,0,1.38,1.66,1.45);
+    b(red,0,2,0,2.28,.5,2.21);
+    for(let i=-1;i<=1;i++) ball(yellow,i*.69,3.29,.88,.47,.83,.54);
+  });
+  let time=0;
+  return dt=>{ time+=dt; paw.rotation.x=.25+.38*Math.sin(time*1.7); };
+}
+
+function spanner({b,ball,line}) {
+  disc(b,cream,0,.82,0,4.14,1.64);
+  disc(b,'#578447',0,1.71,0,3.81,.27);
+  for(let i=0;i<21;i++) {
+    const a=i*tau/21;
+    ball(i%2?red:gold,3.21*Math.sin(a),2.18,3.21*Math.cos(a),.54,.63,.53);
+  }
+  b(steel,0,9,0,2.58,15,1.53);
+  b('#667f99',0,10,0,1.14,10,1.64);
+  for(const s of pair) {
+    line(steel,0,16,0,s*2.92,18.62,0,1.89,1.65);
+    line(steel,s*2.77,18.17,0,s*2.77,22.44,0,1.83,1.65);
+    line(cream,s*3.58,19,0,s*3.58,22.41,0,.23,1.7);
+  }
+  disc(b,steel,0,4,0,2.42,1.56,true); disc(b,ink,0,4,0,1.23,1.64,true);
+}
+
+function taxi({group,b,ball}) {
+  b(ink,0,1,0,3,2,2.92); b(teal,0,9,0,1.1,18,1.1);
+  for(const y of [3,4,13.34,14.28]) b(gold,0,y,0,1.26,.48,1.26);
+  b(ink,0,15,0,10.81,1.14,4.5);
+  draw(group,({b})=>{
+    b('#ffca39',0,17.74,0,8.89,4.4,3.66);
+    for(const s of pair) b('#ffca39',4.54*s,17.47,0,1.4,3.88,3.58,0,0,s*.3);
+  },luminous);
+  for(const s of pair) {
+    sign(group,'TAXI',teal,0,18,s*1.87,7.85,2.69).rotation.y=s<0?Math.PI:0;
+    ball(gold,4.57*s,14.71,0,.71,.86,.72);
+  }
+  for(let i=-5;i<=5;i++) b(i%2?ink:cream,i*.81,15.96,0,.81,.78,3.81);
+}
+
+function routeMap({group,b,ball}) {
+  for(const s of pair) {
+    b(teal,5.21*s,5.48,0,.83,10.96,.9);
+    b(ink,5.21*s,.93,0,2,1.86,2.26);
+  }
+  b(ink,0,8,0,14.75,9,1.35); b(teal,0,12.76,0,15.8,.63,2.19);
+  panel(group,13.85,8.14,8,.71,(g,w,h)=>{
+    g.fillStyle='#fff0cc'; g.fillRect(0,0,w,h);
+    g.fillStyle='#8ed6ed'; g.fillRect(544,0,w,156); g.fillRect(616,0,w,h);
+    g.lineWidth=7; g.strokeStyle='#e1cfad';
+    for(let x=0;x<616;x+=54) for(let y=0;y<h;y+=54) g.strokeRect(x,y,54,54);
+    for(const [i,[x,y]] of [[72,186],[325,40],[331,231],[345,410],[555,276],[511,80],[711,155]].entries()) {
+      g.strokeStyle=colors[i]; g.lineWidth=17; g.beginPath(); g.moveTo(331,231);
+      g.lineTo(x,(y+231)/2); g.lineTo(x,y); g.stroke();
+      g.fillStyle=cream; g.beginPath(); g.arc(x,y,18,0,tau); g.fill(); g.stroke();
+    }
+  });
+  for(let i=-3;i<=3;i++) {
+    b(ink,i*1.59,3.09,0,1.59,1.52,1.3);
+    for(const s of pair) ball(colors[i+3],i*1.59,3.09,s*.69,.57,.57,.36);
+  }
+}
+
+function fountain({group,b,ball,line},cup) {
+  const water='#3ec1df', spray='#abf6ff', base=cup?ink:teal;
+  disc(b,base,0,.64,0,4.15,1.28);
+  disc(b,cream,0,1.36,0,4.21,.54);
+  disc(b,water,0,1.68,0,3.8,.23);
+  for(let i=0;i<12;i++) {
+    const a=i*tau/12,x=3.97*Math.cos(a),z=3.97*Math.sin(a);
+    ball(gold,x,1.75,z,.38,.4,.38);
+  }
+  if(cup) {
+    disc(b,brass,0,2.46,0,1.99,1.76);
+    disc(b,steel,0,5.32,0,.69,4.73);
+    for(let i=0;i<8;i++) disc(b,i===7?cream:steel,0,7+i*.74,0,1.49+Math.sqrt(i)*.56,.81);
+    for(const s of pair) {
+      line(steel,s*2.56,11.65,0,s*4.12,11.65,0,.69);
+      line(steel,s*4.12,11.99,0,s*3.99,9.21,0,.69);
+      line(steel,s*3.99,9.21,0,s*2.19,8.02,0,.69);
+      b(brass,0,10.14,s*2.71,1.67,1.67,.37,0,0,.785);
+    }
+    disc(b,water,0,12.61,0,2.79,.21);
+  } else {
+    disc(b,cream,0,3,0,.88,3);
+    disc(b,brass,0,4.47,0,2.31,.59);
+    disc(b,water,0,4.79,0,2.06,.22);
+  }
+  const high=cup?12.8:4.97;
+  for(let i=0;i<8;i++) {
+    const a=(i+.5)*tau/8, x=Math.cos(a),z=Math.sin(a);
+    line(spray,x*(cup?2.67:1.83),high,z*(cup?2.67:1.83),x*3.34,high-.35,z*3.34,.26);
+    line(water,x*3.34,high-.35,z*3.34,x*3.49,1.8,z*3.49,.39);
+  }
+  const jets=child(group,0,high,0,({ball})=>{
+    for(let i=0;i<12;i++) {
+      const a=i*tau/12, h=i%2?1.36:2.25;
+      ball(spray,.58*Math.cos(a),h/2,.58*Math.sin(a),.29,h,.29);
+      ball(cream,.76*Math.cos(a),h*1.83,.76*Math.sin(a),.17,.27,.17);
+    }
+  });
+  const drops=child(group,0,0,0,({ball})=>{
+    for(let i=0;i<8;i++) {
+      const a=(i+.5)*tau/8;
+      ball(spray,3.45*Math.cos(a),i%3*.45,3.45*Math.sin(a),.29,.51,.29);
+    }
+  });
+  let time=0;
+  return dt=>{
+    time+=dt; jets.scale.y=.86+.2*Math.sin(time*3);
+    drops.position.y=high-1-(high-2)*((time*.83)%1)**2;
+  };
+}
+
+function compass({b,ball}) {
+  disc(b,brass,0,.32,0,3.93,.64); disc(b,ink,0,.68,0,3.62,.13);
+  for(let i=0;i<7;i++) {
+    const a=i*tau/7,x=Math.sin(a),z=Math.cos(a);
+    b(gold,1.53*x,.79,1.53*z,.39,.13,2.76,0,a);
+    b(cream,2.49*x,.81,2.49*z,.57,.15,.57,0,a+.785);
+    b(colors[i],3.15*x,.85,3.15*z,1.13,.26,.83,0,a);
+    for(let j=0;j<3;j++) if((i+1)&(1<<j))
+      ball(cream,3.15*x+(j-1)*.29*z,1,3.15*z-(j-1)*.29*x,.14,.09,.16);
+  }
+  ball(gold,0,.87,0,.74,.4,.74);
+}
+
+function barn({group,b,line}) {
+  b(ink,0,.36,0,16,.72,15);
+  b(wood,0,5,-6.9,15,10,.89);
+  for(const s of pair) {
+    b(red,s*7.16,5,0,.71,10,14);
+    for(let i=-6;i<=6;i++) {
+      b('#b32d2e',s*7.59,5,i,.28,10,.18);
+      b(red,i*1.14,5,-7.35,1.04,10,.25);
+    }
+    for(const z of [-6.9,6.9]) {
+      b(cream,s*7.32,5,z,.79,10,.8);
+      b(cream,0,9.81,z,15.29,.69,1);
+      for(let i=0;i<8;i++) b(red,0,10.52+i*.67,z,14-i*1.8,.74,.57);
+      b(cream,0,12.03,z,3.19,3.19,.79); b(ink,0,12.03,z,2.41,2.41,.94);
+      line(cream,0,15.74,z,s*8.33,9.73,z,.72,1.29);
+    }
+    line(ink,0,16.28,0,s*8.65,10.06,0,.95,16.12);
+    for(let i=-3;i<=3;i++) line('#536178',0,16.78,i*2.4,s*8.65,10.54,i*2.4,.22);
+    b(red,5.57*s,4.98,6.96,3.34,8.88,.48);
+    b('#bd292c',5.58*s,4.98,7.42,4.49,8.9,.55);
+    for(const t of pair) {
+      b(cream,5.58*s+t*2.11,4.98,7.78,.26,8.94,.27);
+      line(cream,s*5.58-2,1.02,7.78,s*5.58+2*t,8.91,7.78,.33);
+    }
+    for(let i=0;i<3;i++) {
+      const x=(2.31+2*i)*s,c=[teal,brass,ink][i];
+      b(c,x,6.86,-6.32,1.94,1.32,.3);
+      sign(group,String(27+i*8+s),c,x,6.86,-6.14,1.84,1.1);
+      b(cream,x,7.35,-7.57,1.44,1.27,.29);
+      b(ink,x,7.35,-7.75,1.03,.38,.12);
+    }
+  }
+  const car=buildCar('pickup','#ef9135');
+  car.rotation.y=-Math.PI/2; car.scale.setScalar(.82); car.position.y=.74; group.add(car);
+}
+
+const glass=new T.MeshStandardMaterial({transparent:true,opacity:.19,color:'#55e7fc',depthWrite:false});
+function museum({group,b,ball}) {
+  b(ink,0,.57,0,16,1.14,17);
+  disc(b,teal,0,1.49,0,7.12,.81); disc(b,cream,0,1.97,0,6.73,.36);
+  for(const s of pair) {
+    for(const x of [-7.52,7.52]) b(steel,x,6.27,7.7*s,.54,12.54,.54);
+    b(ink,0,11.9,7.68*s,15.79,1.41,.69);
+    b(teal,7.56*s,11.9,0,.7,1.41,15.98);
+    for(const k of pair) b(steel,7.43*s,6.11,k*2.86,.28,10.91,.32);
+    for(let j=-2;j<3;j++) ball(gold,j*2.37,11.78,s*8.1,.42,.41,.24);
+    for(const y of [12.82,13.49]) b(cream,0,y,7.69*s,16.38,.38,1.28);
+  }
+  for(let i=-2;i<=2;i++) b(ink,i*3.78,12.44,0,.27,.43,15.64);
+  draw(group,({b})=>{
+    for(const s of pair) {
+      b('#8cffff',0,6.22,s*7.63,15,10.7,.18);
+      b('#8cffff',7.51*s,6.22,0,.18,10.7,15);
+    }
+    b('#8cffff',0,12.34,0,15,.21,15);
+  },glass);
+  const car=buildCar('super','#ff4732');
+  car.position.y=2.17; car.scale.setScalar(.89); group.add(car);
+  return dt=>{car.rotation.y+=dt*.36;};
+}
+
+const models={
+  'flower-beds':flowerBeds,'start-gate':gate,mural,signpost,'stone-lions':lions,
+  'cuckoo-clock':clock,weighbridge,'golden-cat':cat,'giant-spanner':spanner,
+  'taxi-lantern':taxi,'route-map':routeMap,'hotel-fountain':kit=>fountain(kit,false),
+  compass,'barn-hall':barn,'motor-museum':museum,'trophy-fountain':kit=>fountain(kit,true),
+};
 
 export function makeLandmark(id) {
-  const [x,z,yaw=0,y=0]=locations[id], group=new T.Group();
+  const [x,z,yaw=0,y=0,scale=1]=locations[id], group=new T.Group();
   group.position.set(x,y,z); group.rotation.y=yaw; group.name=id;
-  const move=draw(group,models[id]);
+  const model=new T.Group(); model.scale.setScalar(scale); group.add(model);
+  const move=draw(model,models[id]);
   const bounds=new T.Box3().setFromObject(group);
   if(bounds.max.y>22) group.userData.solids=[bounds];
   return {group,move};
