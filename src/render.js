@@ -347,13 +347,13 @@ function manage(c) {
   selectedCar = c.id;
   const s = stats(c), shop = has(town,'shop'), busy = c.route != null, max = partLimit(town), repair = discount(town,repairCost(c));
   popup(name(c), `<div class="line">${previewButton(c.model,c.paint)}<div class="copy"><h3>${Math.round(s.power)} hp · ${s.grip} grip · ${Math.round(s.weight)} kg</h3><p>${cond(c)} condition${c.vintage?' · Restored classic':''} · ${c.wins} wins · ${money(c.earned)} deliveries</p></div></div>` +
-    (busy ? '<p>'+(c.job && c.back!=null?'Recall sends it back to '+siteName(c.back)+'.':'Recall before servicing, selling or racing.')+' Unfinished trips do not pay.</p><div class="actions">'+button('Recall','recall',c.id)+button('Change route','route',c.id)+'</div>' :
     (shop ? `<div class="line"><b>Repair to 100%</b>${button(money(repair),'repair',c.id,'',c.cond===100 || town.cash<repair+reserve(town))}</div>` +
       Object.entries(PARTS).filter(([,p]) => !p.tech || knows(town,p.tech)).map(([id,p]) => {
         const cost = discount(town,upgradeCost(c,id)), level = c.up[id] || 0;
         return `<div class="line"><div><b>${p.label} · ${level}/${max}</b><p>${p.effect}</p></div>${button(level>=max?'Max':money(cost),'upgrade',id,'',level>=max || town.cash<cost+reserve(town))}</div>`;
       }).join('') : '<div class="notice">Build a maintenance shop for repairs and upgrades.</div>') +
-    '<div class="actions">'+button('Sell · '+money(sellPrice(c)),'sellAsk',c.id,'danger')+button('Race','enter',c.id,'primary')+'</div>'));
+    (busy ? '<p>'+(c.job && c.back!=null?'Recall sends it back to '+siteName(c.back)+'.':'Servicing and racing do not interrupt its route. Recall it to sell it.')+' Unfinished trips do not pay.</p>' : '') +
+    '<div class="actions">'+(busy ? button('Recall','recall',c.id)+button('Change route','route',c.id) : button('Sell · '+money(sellPrice(c)),'sellAsk',c.id,'danger'))+button('Race','enter',c.id,'primary')+'</div>');
   view.draw(town);
 }
 function siteMenu(i) {
@@ -373,9 +373,10 @@ function siteMenu(i) {
   selectedPlot = i; popup(siteName(i),body); view.draw(town);
 }
 function switchTab(t) {
+  const top = t === tab ? $('panel').scrollTop : 0;
   tab = t; selectedPlot = null; placing = null;
   if (modal.open) modal.close();
-  render(); $('panel').scrollTop = 0;
+  render(); $('panel').scrollTop = top;
 }
 function build(type,plot) {
   if (!command({type:'build',building:type,plot})) return;

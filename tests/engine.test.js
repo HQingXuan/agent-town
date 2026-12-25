@@ -72,8 +72,10 @@ test('maintenance unlocks repairs and capped mechanical upgrades', () => {
   deny(t,{type:'upgrade',car:1,part:'engine'});
   build(t,'shop',3); assign(t,1,7); advance(t,1800);
   assert.equal(c.cond,0); assert.ok(income(t)>0);
-  deny(t,{type:'repair',car:1}); assign(t,1,null);
-  doIt(t,{type:'repair',car:1}); assert.equal(c.cond,100);
+  const {progress}=c, cash=t.cash; assert.ok(progress>0); // a working car is serviced without leaving its route
+  doIt(t,{type:'repair',car:1}); assert.equal(c.cond,100); assert.equal(cash-t.cash,100);
+  doIt(t,{type:'upgrade',car:1,part:'tires'}); assert.deepEqual([c.route,c.progress],[7,progress]);
+  deny(t,{type:'sell',car:1}); assign(t,1,null);
   const power=stats(c).power;
   for(let i=0;i<5;i++) doIt(t,{type:'upgrade',car:1,part:'engine'});
   assert.ok(stats(c).power>power);

@@ -227,8 +227,8 @@ export function act(town, a) {
     c.progress = 0;
     return ok();
   }
-  // A race takes no town time, so a working car keeps its trip and carries on afterwards.
-  if (c.route !== null && a.type !== 'race') return no('Recall this car before using it');
+  // Races and servicing take no town time, so a working car keeps its trip. Only a sale ends it.
+  if (c.route !== null && a.type === 'sell') return no('Recall this car before selling it');
   switch (a.type) {
     case 'sell':
       if (town.cars.length === 1 && town.cash + sellPrice(c) < reserve(town) + cheapest) return no('Keep a car for deliveries');
