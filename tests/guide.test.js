@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { act, newTown, tick } from '../src/engine.js';
 import { CARS } from '../src/data/cars.js';
-import { candidates, crew, hasRoom, nextStep, perMinute, routes } from '../src/guide.js';
+import { candidates, crew, hasRoom, nextStep, perMinute, rankRoutes, routes } from '../src/guide.js';
 
 // Click exactly what the guide says, one step every ten seconds.
 function follow(town, seconds, seen = []) {
@@ -34,6 +34,15 @@ test('following only the guide leads from an empty town to a second district in 
     assert.equal(town.districts.length,2);
     assert.ok(seen.includes('Buy another car') && seen.some(s => s.startsWith('Expand your')));
   }
+});
+test('the route list puts the best earner first and full routes last', () => {
+  const town = { ...newTown(), cash: 1e6 };
+  [['factory',0],['depot',1],['airport',2],['market',3]].forEach(([building,plot]) => act(town,{ type:'build', building, plot }));
+  for (let i = 0; i < 2; i++) act(town,{ type:'buy', model:'tofu-van' });
+  assert.deepEqual(rankRoutes(town,town.cars[0]).map(r => r.plot),[2,3,1]);
+  act(town,{ type:'assign', car:1, plot:2 });
+  assert.deepEqual(rankRoutes(town,town.cars[1]).map(r => [r.plot,r.full]),[[3,false],[1,false],[2,true]]);
+  assert.equal(rankRoutes(town,town.cars[0])[0].full,false,'its own route is not full to itself');
 });
 test('the guide never hides an order that is about to end, and stops teaching a big town', () => {
   const town = { ...newTown(), seed: 1 }; follow(town,600); town.offer = null;

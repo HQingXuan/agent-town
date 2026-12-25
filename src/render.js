@@ -9,7 +9,7 @@ import { LABELS } from './vehicles.js';
 import { loadArt, carSide } from './sprites.js';
 import { showRace } from './race-view.js';
 import { claimSave } from './tab.js';
-import { candidates as candidatesOf, carName as name, crew as crewOf, money, nextStep, orderTitle, routes as routesOf } from './guide.js';
+import { candidates as candidatesOf, carName as name, crew as crewOf, money, nextStep, orderTitle, rankRoutes, routes as routesOf } from './guide.js';
 
 const $ = id => document.getElementById(id);
 const SAVE = 'car-town-owner-v1';
@@ -337,9 +337,9 @@ function buyMenu() {
 function routeMenu(c) {
   selectedCar = c.id;
   popup('Assign ' + name(c), '<p>Choose a repeating route from your factory. Switching ends the current trip and pays for the part it has done.</p><div class="stack">' +
-    routes().map(i => {
-      const l = town.lots[i], job = contract(town,{...c,route:i}), full = workers(town,i).length >= capacity(town,i);
-      return `<button class="entry" data-cmd="assign" data-value="${i}" ${full || i===c.route?'disabled':''}>${image(l.type)}<div class="copy"><h3>${siteName(i)}</h3><p>${money(job.pay)} every ${job.seconds.toFixed(1)}s</p></div>${i===c.route?'Current':full?'Full':'Assign'}</button>`;
+    rankRoutes(town,c).map(({plot:i,full,rate}) => {
+      const l = town.lots[i], job = contract(town,{...c,route:i});
+      return `<button class="entry" data-cmd="assign" data-value="${i}" ${full || i===c.route?'disabled':''}>${image(l.type)}<div class="copy"><h3>${siteName(i)}</h3><p><b>${money(Math.round(rate))}/min</b> · ${money(job.pay)} every ${job.seconds.toFixed(1)}s</p></div>${i===c.route?'Current':full?'Full':'Assign'}</button>`;
     }).join('') + button('Build another business','tab','Build')+'</div>');
   view.draw(town);
 }

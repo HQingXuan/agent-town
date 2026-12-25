@@ -1,5 +1,5 @@
 // What to do next: one clear step for a newcomer, then only what needs attention. Never touches the page.
-import { buildCost, buildError, capacity, carCost, contract, expandCost, fleetLimit, has, workers } from './engine.js';
+import { buildCost, buildError, capacity, carCost, contract, expandCost, fleetLimit, has, regular, workers } from './engine.js';
 import { BUILDINGS, payload, routeTerms } from './data/economy.js';
 import { CARS } from './data/cars.js';
 import { DIVISIONS, ORDERS, ROUNDS, TEAMS } from './data/goals.js';
@@ -11,6 +11,9 @@ export const orderTitle = o => ORDERS[o.kind].name + ': ' + o.goods;
 export const routes = town => town.lots.flatMap((l,i) => l && BUILDINGS[l.type].pay ? [i] : []);
 export const hasRoom = (town,i) => workers(town,i).length < capacity(town,i);
 export const perMinute = (town,car,plot) => { const {pay,seconds} = contract(town,{...car,route:plot}); return 60 * pay / seconds; };
+// Open routes first, best earner on top. A car's own route always counts as open.
+export const rankRoutes = (town,car) => routes(town).map(plot => ({ plot, full: !hasRoom(town,plot) && regular(car) !== plot, rate: perMinute(town,car,plot) }))
+  .sort((a,b) => a.full - b.full || b.rate - a.rate);
 const trip = (town,o,c) => contract(town,{...c,route:o.plot}).seconds;
 export const crew = (town,o) => town.cars.filter(c => c.job === o.id);
 // Cars that may take an order, parked ones first, then the quickest.
