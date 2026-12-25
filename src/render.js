@@ -395,8 +395,14 @@ function seasonEnd(f) {
     ${f.promoted?`<div class="notice">Promoted to the ${DIVISIONS[town.season.div].name}. Bigger prizes, faster rivals.</div>`:''}
     ${table(f.table)}<div class="actions">${button('Next season','tab','Race','primary')}</div>`);
 }
+// Zoomed far out the click areas overlap, so a pointer opens the plot nearest to it.
+function nearestPlot(e) {
+  const gap = el => { const r = el.getBoundingClientRect(); return Math.hypot(r.x+r.width/2-e.clientX,r.y+r.height/2-e.clientY); };
+  return [...$('plots').querySelectorAll('.plot:not([hidden])')].sort((a,b) => gap(a)-gap(b))[0];
+}
 document.addEventListener('click', e => {
-  const b = e.target.closest('[data-cmd]');
+  let b = e.target.closest('[data-cmd]');
+  if (b && e.detail && b.closest('#map.far #plots')) b = nearestPlot(e);
   if (!b || racing) return;
   if (b.dataset.cmd === 'reload') return location.reload();
   if (b.dataset.cmd !== 'close' && retire()) return;
