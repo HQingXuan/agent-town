@@ -148,6 +148,12 @@ test('sending and recalling a car over and over never beats leaving it on its ro
     assert.ok(busy.dry-found<=calm.dry,'cut trips are not deliveries for barn finds');
   }
 });
+test('recall from an order returns the car to its regular route, and a second recall parks it', () => {
+  const t=starter(); t.cash=5000; build(t,'market',1); assign(t,1,1);
+  doIt(t,{type:'dispatch',car:1,order:order(t).id}); assign(t,1,null);
+  assert.equal(t.cars[0].route,1); assert.ok(!('job' in t.cars[0]) && !('back' in t.cars[0]));
+  assign(t,1,null); assert.equal(t.cars[0].route,null);
+});
 test('wrecks are restored in three steps into a car that sells for more than it cost', () => {
   const t=starter(); t.cash=9000; const w=findWreck(t), before=t.cash;
   deny(t,{type:'restore',wreck:w.id}); build(t,'shop',3);

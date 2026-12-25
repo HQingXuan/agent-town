@@ -218,7 +218,10 @@ export function act(town, a) {
       if (!c.job && c.route === a.plot) return no('Already assigned');
       if (workers(town, a.plot).filter(w => w !== c).length >= capacity(town, a.plot)) return no('Route is full');
     }
-    if (c.job) release(c);
+    if (c.job) {
+      release(c);
+      if (a.plot === null) return ok(); // back to its regular route, if it has one
+    }
     c.route = a.plot;
     c.progress = 0;
     return ok();

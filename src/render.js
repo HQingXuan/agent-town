@@ -365,7 +365,7 @@ function manage(c) {
   selectedCar = c.id;
   const s = stats(c), shop = has(town,'shop'), busy = c.route != null, max = partLimit(town), repair = discount(town,repairCost(c));
   popup(name(c), `<div class="line">${previewButton(c.model,c.paint)}<div class="copy"><h3>${Math.round(s.power)} hp · ${s.grip} grip · ${Math.round(s.weight)} kg</h3><p>${cond(c)} condition${c.vintage?' · Restored classic':''} · ${c.wins} wins · ${money(c.earned)} deliveries</p></div></div>` +
-    (busy ? '<p>Recall before servicing, selling or racing. Unfinished trips do not pay.</p><div class="actions">'+button('Recall','recall',c.id)+button('Change route','route',c.id)+'</div>' :
+    (busy ? '<p>'+(c.job && c.back!=null?'Recall sends it back to '+siteName(c.back)+'.':'Recall before servicing, selling or racing.')+' Unfinished trips do not pay.</p><div class="actions">'+button('Recall','recall',c.id)+button('Change route','route',c.id)+'</div>' :
     (shop ? `<div class="line"><b>Repair to 100%</b>${button(money(repair),'repair',c.id,'',c.cond===100 || town.cash<repair+reserve(town))}</div>` +
       Object.entries(PARTS).filter(([,p]) => !p.tech || knows(town,p.tech)).map(([id,p]) => {
         const cost = discount(town,upgradeCost(c,id)), level = c.up[id] || 0;
