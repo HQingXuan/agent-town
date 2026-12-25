@@ -15,7 +15,7 @@ On macOS, double-click `play.command`. Alternatively, run `npm start` and open [
 7. Every week (150 simulated seconds), choose one of two boosts (one of three once you earn the town council). Boosts last for the rest of the town.
 8. Deliveries sometimes uncover an abandoned car. Restore it in three steps at the maintenance shop, or sell it. Six models can only be found this way, and each hides free upgrades.
 9. Open **Race** for the season: pick a sponsor, then meet five rival towns, one race a minute. Read the rain forecast, choose a car and tires. A working car goes straight back to its route after the race. The top two move up a league. Races, orders and restorations earn research points for new parts and town upgrades. After the first league, prizes and sponsor money grow with your town's income.
-10. Open **Goals**, which appears after your first paid trip, for something to aim at beyond the next purchase.
+10. Open **Goals**, which appears after your first paid trip, for something to aim at beyond the next purchase. Town messages appear below the map.
 
 ## Town goals
 
@@ -71,13 +71,13 @@ Move the camera freely over the town:
 
 The camera rises over buildings instead of passing into them, then returns to the angle you chose.
 
-The overview button (⛶) resets the angle and zoom on the current district, and the district names at the bottom left jump there (on a phone, swipe the row sideways). Zoom out to follow the commuter line from the wooded hills across the bay, past the surrounding neighborhoods and rice fields. At a distance, plot labels become dots.
+The overview button (⛶) resets the angle and zoom on the current district, and the district names at the bottom left jump there (on a phone, swipe the row sideways). A tally like **2/3** on a business means two cars are assigned to its three route places. A green tally marks a free place. Zoom out to follow the commuter line from the wooded hills across the bay, past the surrounding neighborhoods and rice fields. At a distance, plot labels become dots.
 
 Zoom in from the avenue to see what each business does, from produce displays at the market to a car on the maintenance lift. The display cars in the bays are scenery. Your fleet parks outside.
 
 Browsers without WebGL keep the flat map: drag, **+**, **−** and overview. Click any vehicle preview in the factory or under **Manage** to see the original side sprite and rotate the 3D model by dragging or pressing the arrow keys.
 
-The game reserves enough money to get your first route running. Income is estimated per simulated minute from your regular routes, including cars away on an order. Time advances while the game is visible and unpaused. Switch between 1×, 2× and 4× speed. Progress saves to this browser and origin under `car-town-owner-v1`. If you open the game in a second tab, the newest tab keeps the save; the older one stops and offers to reload. The old story save is untouched. **New town** asks before replacing the current owner save.
+The game reserves enough money to get your first route running. Income is estimated per simulated minute from your regular routes, including cars away on an order. The header shortens large dollar amounts. Hover over them for the exact figures, or check your full cash balance in Construction, the factory or Expand town. Purchase prices always show the full amount. Time advances while the game is visible and unpaused. Switch between 1×, 2× and 4× speed. Progress saves to this browser and origin under `car-town-owner-v1`. If you open the game in a second tab, the newest tab keeps the save; the older one stops and offers to reload. The old story save is untouched. **New town** asks before replacing the current owner save.
 
 ## Code and tests
 

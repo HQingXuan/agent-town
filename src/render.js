@@ -9,7 +9,7 @@ import { LABELS } from './vehicles.js';
 import { loadArt, carSide } from './sprites.js';
 import { showRace } from './race-view.js';
 import { claimSave } from './tab.js';
-import { bestRate, candidates as candidatesOf, cargoText, carName as name, crew as crewOf, money, nextStep, orderTitle, perMinute, rankRoutes, routes as routesOf } from './guide.js';
+import { bestRate, candidates as candidatesOf, cargoText, carName as name, compactMoney, crew as crewOf, money, nextStep, orderTitle, perMinute, rankRoutes, routes as routesOf } from './guide.js';
 import { act, can, goalsShown, paints, projectBoard, tick } from './goals.js';
 import { confirm, plan } from './commands.js';
 import { commandPreview, commandTitle, fleetCommands, goalNews, goalsPanel, goalStep, hireChoices, paintChoices, paintName } from './goals-view.js';
@@ -186,8 +186,11 @@ function finish(result) {
   hear(result.news); save(); beep(); cheer(); return result;
 }
 function statsBar() {
-  $('cash').textContent = money(town.cash);
-  $('income').textContent = '+' + money(income(town));
+  const rate = income(town);
+  $('cash').textContent = compactMoney(town.cash);
+  $('cash').title = money(town.cash);
+  $('income').textContent = '+' + compactMoney(rate);
+  $('income').title = '+' + money(rate);
   $('working').textContent = town.cars.filter(c => c.route != null).length + ' / ' + town.cars.length;
   $('rp').textContent = town.rp;
   $('week').textContent = town.week;
@@ -203,6 +206,8 @@ function guide() {
   const b = $('guideAction'); b.textContent = label; b.dataset.cmd = cmd; b.dataset.value = value ?? ''; b.className = placing ? '' : 'primary';
 }
 let area=center, zoom=1;
+const plotNames = { factory:'Factory', depot:'Depot', shop:'Workshop', market:'Market', freight:'Freight', airport:'Cargo hub', taxi:'Taxi stand', bus:'Bus terminal', hotel:'Hotel' };
+const scenicDistricts = new Set(['valley','bay','onsen','island']);
 function mapButtons() {
   $('areaName').textContent=area.kanji+'  '+area.name;
   const owned=ownedRegions(town);
@@ -210,7 +215,8 @@ function mapButtons() {
   const districts=owned.length===1?'':owned.map(r=>
     button(r.name,'visit',r.id,r===area?'here':'')).join('');
   if ($('districts').dataset.html!==districts) {
-    $('districts').innerHTML=$('districts').dataset.html=districts;
+    $('districts').dataset.html=districts;
+    fill($('districts'),districts);
     // On a phone the row scrolls sideways; keep the current district in view.
     const here=$('districts').querySelector('.here');
     if (here) $('districts').scrollLeft=here.offsetLeft-($('districts').clientWidth-here.offsetWidth)/2;
@@ -219,20 +225,28 @@ function mapButtons() {
   const plots=$('plots');
   while (plots.children.length>town.lots.length) plots.lastChild.remove();
   town.lots.forEach((lot,i) => {
-    const {x,z,side}=plotAt(town,i);
+    const {x,z,side,region}=plotAt(town,i);
+    // On the outer streets, pin the markers to the plot frontage to leave the scenery behind it visible.
+    const frontage = view.rig && scenicDistricts.has(region);
     const b=plots.children[i] || plots.appendChild(document.createElement('button'));
     const label = lot ? BUILDINGS[lot.type].name : 'Empty plot';
     const due = town.orders.some(o => o.plot === i);
-    const cls = `plot ${lot?'built':placing?'ready':''} ${due?'due':''}`;
+    const cls = `plot ${lot?'built':placing?'ready':''} ${due?'due':''}${frontage?' frontage':''}`;
     const work = lot && BUILDINGS[lot.type].work;
-    const aria = `${label} ${i+1}${work?', '+WORK[work].toLowerCase():''}${due?', order waiting':''}`;
+    const used = work ? workers(town,i).length : 0;
+    const places = work ? capacity(town,i) : 0;
+    const available = Math.max(0,places-used);
+    const aria = `${label} ${i+1}${work?`, ${WORK[work].toLowerCase()}, ${used} of ${places} places, ${available} free`:''}${due?', order waiting':''}`;
     if (b.className!==cls || b.getAttribute('aria-label')!==aria) {
       b.className=cls; b.setAttribute('aria-label',aria);
       b.dataset.cmd='plot'; b.dataset.value=i;
-      b.innerHTML=`<span>${lot?(work?icon(work):'')+label:'+'}</span>`;
+      const seats = work ? `<b class="places${available?' open':''}">${used}/${places}</b>` : '';
+      b.innerHTML=`<span>${lot?(work?icon(work):'')+`<b class="plotName">${label}</b><b class="plotShort">${plotNames[lot.type]}</b>`+seats:'+'}</span>`;
     }
-    b.style.zIndex=Math.max(0,Math.round(place(b,x,z+(lot?side*8:0),lot ? 16 : 0)*10)); // nearer on top
+    const top = frontage ? place(b,x,z-side*14,0) : place(b,x,z+(lot?side*8:0),lot ? 16 : 0);
+    b.style.setProperty('--depth',Math.max(0,Math.round(top*10))); // nearer on top
   });
+  pointAtPlot();
   for (const el of $('map').querySelectorAll('.float')) place(el,...el.spot);
 }
 function place(el,x,z,y) {
@@ -250,7 +264,7 @@ function camera(scale,dx,dy,focus) {
   $('map').classList.toggle('far',!!state.far);
   $('map').classList.toggle('expanded',town.districts.length>1);
   $('zoomOut').disabled=!(state.canOut ?? zoom>1); $('zoomIn').disabled=!(state.canIn ?? zoom<2.65);
-  if (previous!==area && tab==='Build' && selectedPlot==null) $('panel').innerHTML=buildPanel();
+  if (previous!==area && tab==='Build' && selectedPlot==null) fill($('panel'),buildPanel());
   mapButtons(); view.draw(town);
 }
 function landMenu() {
@@ -277,7 +291,8 @@ function updateLand() {
 }
 function buildPanel() {
   const district=selectedPlot==null?area:districtAt(selectedPlot);
-  return `<h2>Construction</h2><p>${selectedPlot != null ? 'Choose a building for plot '+(selectedPlot+1)+'.' : 'Select a building, then choose an empty plot.'} Each business you own adds the list price again to the next one.</p><div class="stack">` +
+  const cash = money(town.cash);
+  return `<h2>Construction</h2>${compactMoney(town.cash) !== cash ? `<p>Cash ${cash}</p>` : ''}<p>${selectedPlot != null ? 'Choose a building for plot '+(selectedPlot+1)+'.' : 'Select a building, then choose an empty plot.'} Each business you own adds the list price again to the next one.</p><div class="stack">` +
     Object.entries(BUILDINGS).map(([type,b]) => {
       const reason = buildError(town,type), built = !b.pay && has(town,type);
       const base=b.pay && routeTerms(b,district);
@@ -446,7 +461,7 @@ function siteMenu(i) {
 let shown;
 function planMenu(ask) {
   shown = plan(town,ask);
-  popup(commandTitle(ask),commandPreview(town,shown),'',() => planMenu(ask));
+  popup(commandTitle(ask),commandPreview(town,shown),'fleetPlan',() => planMenu(ask));
 }
 function switchTab(t) {
   const top = t === tab ? $('panel').scrollTop : 0;
@@ -473,14 +488,33 @@ function seasonEnd(f) {
     ${f.promoted?`<div class="notice">Promoted to the ${DIVISIONS[town.season.div].name}. Bigger prizes, faster rivals.</div>`:''}
     ${table(f.table)}<div class="actions">${button('Next season','tab','Race','primary')}</div>`);
 }
-// Zoomed far out the click areas overlap, so a pointer opens the plot nearest to it.
-function nearestPlot(e) {
-  const gap = el => { const r = el.getBoundingClientRect(); return Math.hypot(r.x+r.width/2-e.clientX,r.y+r.height/2-e.clientY); };
-  return [...$('plots').querySelectorAll('.plot:not([hidden])')].sort((a,b) => gap(a)-gap(b))[0];
+// Dots have overlapping touch targets. Highlight and open the same nearest plot.
+function nearestPlot(x,y) {
+  let nearest, distance = Infinity;
+  for (const b of $('plots').children) {
+    if (b.hidden) continue;
+    const r = b.getBoundingClientRect(), gap = Math.hypot(r.x+r.width/2-x,r.y+r.height/2-y);
+    if (gap < distance) { nearest = b; distance = gap; }
+  }
+  return nearest;
 }
+let pointer, pointed;
+function pointAtPlot() {
+  const onDot = pointer && $('map').classList.contains('far') && document.elementFromPoint(...pointer)?.closest('.plot');
+  const b = onDot ? nearestPlot(...pointer) : undefined;
+  if (pointed === b) return;
+  pointed?.removeAttribute('data-pointed');
+  pointed = b;
+  pointed?.setAttribute('data-pointed','');
+}
+$('plots').addEventListener('pointermove',e=>{
+  if (e.pointerType === 'touch') return;
+  pointer = [e.clientX,e.clientY]; pointAtPlot();
+});
+$('plots').addEventListener('pointerleave',()=>{ pointer = undefined; pointAtPlot(); });
 document.addEventListener('click', e => {
   let b = e.target.closest('[data-cmd]');
-  if (b && e.detail && b.closest('#map.far #plots')) b = nearestPlot(e);
+  if (b && e.detail && b.closest('#map.far #plots')) b = nearestPlot(e.clientX,e.clientY);
   if (!b || racing) return;
   if (b.dataset.cmd === 'reload') return location.reload();
   if (b.dataset.cmd !== 'close' && retire()) return;
@@ -793,7 +827,10 @@ function freeCamera() {
     redraw();
   });
   for (const type of ['pointerup','pointercancel']) addEventListener(type,e=>points.delete(e.pointerId));
-  map.addEventListener('click',e=>{ if (moved && e.detail) { moved=false; e.stopPropagation(); } },true);
+  map.addEventListener('click',e=>{
+    if (moved && e.detail && !e.target.closest(HUD)) e.stopPropagation();
+    moved=false;
+  },true);
   addEventListener('keydown',e=>{
     if (e.metaKey || e.ctrlKey || e.altKey) return keys.clear();
     if (!(e.code in MOVES || e.code in TURNS) || modal.open || e.target.closest?.('input,select,textarea,[contenteditable]')) return;
