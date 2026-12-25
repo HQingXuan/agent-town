@@ -23,12 +23,14 @@ export const discount = (town, cost) => Math.ceil(cost * (1 - .2 * perk(town, 'p
 
 // ---------- trips ----------
 export const wear = town => knows(town, 'rubber') ? .5 : 1;
+const pace = car => .8 + stats(car).power / 400, TOP = 1.6;
+export const atTopSpeed = car => pace(car) >= TOP; // more power no longer shortens its trips
 export function contract(town, car) {
   const lot = town.lots[car.route];
   const remote = car.route >= center.plots.length, load = payload(car.model);
   const base = routeTerms(BUILDINGS[lot.type], regionAt(town, car.route), lot.level);
   const pay = Math.round(base.pay * load * (1 + (remote ? .2 * perk(town, 'remote') : .15 * perk(town, 'local'))));
-  const speed = Math.min(1.6, .8 + stats(car).power / 400) *
+  const speed = Math.min(TOP, pace(car)) *
     (1 + .1 * perk(town, 'sprint') + .1 * knows(town, 'routing') + (load >= 1.5 ? .25 * perk(town, 'haulers') : 0));
   const seconds = base.seconds / (speed * (.65 + .0035 * car.cond));
   return { pay, seconds };

@@ -1,7 +1,7 @@
 import { act, buildCost, buildError, capacity, carCost, contract, expandCost, fleetLimit, landError, has, income, newTown, partLimit, regular, reserve, tick, workers, wreckCost, wreckWorth } from './engine.js';
 import { BUILDINGS, PAINTS, PARTS, payload, repairCost, routeTerms, sellPrice, upgradeCost } from './data/economy.js';
 import { DIVISIONS, ORDERS, PERKS, RESTORE, ROUNDS, SETUPS, SPONSORS, TEAMS, TECH } from './data/goals.js';
-import { discount, knows, perk, rivalAt, standings } from './progress.js';
+import { atTopSpeed, discount, knows, perk, rivalAt, standings } from './progress.js';
 import { CARS } from './data/cars.js';
 import { hpPerTonne, stats } from './race.js';
 import { center, regions, districtSpaces, ownedRegions, regionAt, regionById, loadTown, plotAt } from './regions.js';
@@ -9,7 +9,7 @@ import { LABELS } from './vehicles.js';
 import { loadArt, carSide } from './sprites.js';
 import { showRace } from './race-view.js';
 import { claimSave } from './tab.js';
-import { candidates as candidatesOf, carName as name, crew as crewOf, money, nextStep, orderTitle, rankRoutes, routes as routesOf } from './guide.js';
+import { bestRate, candidates as candidatesOf, carName as name, crew as crewOf, money, nextStep, orderTitle, rankRoutes, routes as routesOf } from './guide.js';
 
 const $ = id => document.getElementById(id);
 const SAVE = 'car-town-owner-v1';
@@ -218,7 +218,7 @@ function updateLand() {
 }
 function buildPanel() {
   const district=selectedPlot==null?area:districtAt(selectedPlot);
-  return `<h2>Construction</h2><p>${selectedPlot != null ? 'Choose a building for plot '+(selectedPlot+1)+'.' : 'Select a building, then choose an empty plot.'}</p><div class="stack">` +
+  return `<h2>Construction</h2><p>${selectedPlot != null ? 'Choose a building for plot '+(selectedPlot+1)+'.' : 'Select a building, then choose an empty plot.'} Each delivery business you own adds the list price again to the next one.</p><div class="stack">` +
     Object.entries(BUILDINGS).map(([type,b]) => {
       const reason = buildError(town,type), built = !b.pay && has(town,type);
       const base=b.pay && routeTerms(b,district);
@@ -322,13 +322,18 @@ function render() {
   $('panel').innerHTML = tab === 'Build' ? buildPanel() : tab === 'Orders' ? ordersPanel() : tab === 'Fleet' ? fleetPanel() : racePanel();
   progress(); view.draw(town);
 }
+function earns(model) {
+  const best = bestRate(town,{ model, cond: 100, up: {} });
+  return best ? `<p class="green">${money(Math.round(best.rate))}/min at ${best.full?'your best route (full now)':'your best open route'}</p>` : '';
+}
 function buyMenu() {
   const scroll = modal.open ? modal.scrollTop : 0;
   if (!has(town,'factory')) return;
   popup('Car factory', `<p>Cash ${money(town.cash)} · ${reserve(town,'car') ? 'Keep $300 for a depot' : 'Choose paint and a model'}</p>
+    <p>Each car you own adds 15% to the next one's price.</p>
     <div class="actions">${paintDots('paint')}</div><div class="grid">` +
     Object.entries(CARS).filter(([,m]) => !m.barn).sort((a,b) => a[1].price-b[1].price).map(([id,m]) =>
-      `<div class="card">${previewButton(id,paint)}<h3>${m.name}</h3><p class="bodyType">${LABELS[m.shape]}</p><p>Class ${m.class} · ${m.power} hp · ${m.grip} grip · ${m.weight} kg</p><p>${payload(id)}× delivery pay</p>
+      `<div class="card">${previewButton(id,paint)}<h3>${m.name}</h3><p class="bodyType">${LABELS[m.shape]}</p><p>Class ${m.class} · ${m.power} hp · ${m.grip} grip · ${m.weight} kg</p><p>${payload(id)}× delivery pay</p>${earns(id)}
       ${button('Buy · '+money(carCost(town,id)),'buy',id,'primary wide',town.cash < carCost(town,id) + reserve(town,'car') || town.cars.length>=fleetLimit(town))}</div>`).join('')+'</div>','catalog');
   modal.scrollTop = scroll;
   view.draw(town);
@@ -349,7 +354,7 @@ function manage(c) {
     (shop ? `<div class="line"><b>Repair to 100%</b>${button(money(repair),'repair',c.id,'',c.cond===100 || town.cash<repair+reserve(town))}</div>` +
       Object.entries(PARTS).filter(([,p]) => !p.tech || knows(town,p.tech)).map(([id,p]) => {
         const cost = discount(town,upgradeCost(c,id)), level = c.up[id] || 0;
-        return `<div class="line"><div><b>${p.label} · ${level}/${max}</b><p>${p.effect}</p></div>${button(level>=max?'Max':money(cost),'upgrade',id,'',level>=max || town.cash<cost+reserve(town))}</div>`;
+        return `<div class="line"><div><b>${p.label} · ${level}/${max}</b><p>${p.effect}${id==='engine'||id==='turbo'?atTopSpeed(c)?' · for races, deliveries already at top speed':' · faster deliveries and races':' · for races'}</p></div>${button(level>=max?'Max':money(cost),'upgrade',id,'',level>=max || town.cash<cost+reserve(town))}</div>`;
       }).join('') : '<div class="notice">Build a maintenance shop for repairs and upgrades.</div>') +
     (busy ? '<p>'+(c.job && c.back!=null?'Recall sends it back to '+siteName(c.back)+'.':'Servicing and racing do not interrupt its route. Recall it to sell it.')+' An unfinished trip pays for the part it has done.</p>' : '') +
     '<div class="actions">'+(busy ? button('Recall','recall',c.id)+button('Change route','route',c.id) : button('Sell · '+money(sellPrice(c)),'sellAsk',c.id,'danger'))+button('Race','enter',c.id,'primary')+'</div>');

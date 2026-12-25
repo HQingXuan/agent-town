@@ -14,6 +14,8 @@ export const perMinute = (town,car,plot) => { const {pay,seconds} = contract(tow
 // Open routes first, best earner on top. A car's own route always counts as open.
 export const rankRoutes = (town,car) => routes(town).map(plot => ({ plot, full: !hasRoom(town,plot) && regular(car) !== plot, rate: perMinute(town,car,plot) }))
   .sort((a,b) => a.full - b.full || b.rate - a.rate);
+// What a car would earn at the best route with room, or at the best route of all when every one is full.
+export const bestRate = (town,car) => rankRoutes(town,{ ...car, route: null })[0];
 const trip = (town,o,c) => contract(town,{...c,route:o.plot}).seconds;
 export const crew = (town,o) => town.cars.filter(c => c.job === o.id);
 // Cars that may take an order, parked ones first, then the quickest.

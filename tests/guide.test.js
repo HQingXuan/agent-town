@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { act, newTown, tick } from '../src/engine.js';
 import { CARS } from '../src/data/cars.js';
-import { candidates, crew, hasRoom, nextStep, perMinute, rankRoutes, routes } from '../src/guide.js';
+import { candidates, crew, hasRoom, nextStep, perMinute, rankRoutes, routes, bestRate } from '../src/guide.js';
 
 // Click exactly what the guide says, one step every ten seconds.
 function follow(town, seconds, seen = []) {
@@ -42,6 +42,7 @@ test('the route list puts the best earner first and full routes last', () => {
   assert.deepEqual(rankRoutes(town,town.cars[0]).map(r => r.plot),[2,3,1]);
   act(town,{ type:'assign', car:1, plot:2 });
   assert.deepEqual(rankRoutes(town,town.cars[1]).map(r => [r.plot,r.full]),[[3,false],[1,false],[2,true]]);
+  assert.equal(bestRate(town,{ model:'iron-ox', cond:100, up:{} }).plot,3,'the best route with room');
   assert.equal(rankRoutes(town,town.cars[0])[0].full,false,'its own route is not full to itself');
 });
 test('the guide never hides an order that is about to end, and stops teaching a big town', () => {

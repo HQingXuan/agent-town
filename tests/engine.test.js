@@ -4,7 +4,7 @@ import { act, advance, capacity, contract, income, newTown, reserve, tick, worke
 import { BUILDINGS } from '../src/data/economy.js';
 import { CARS } from '../src/data/cars.js';
 import { DIVISIONS, PERKS, SPONSORS, TECH } from '../src/data/goals.js';
-import { findWreck } from '../src/progress.js';
+import { atTopSpeed, findWreck } from '../src/progress.js';
 import { loadTown } from '../src/regions.js';
 import { position } from '../src/map.js';
 import { rng, stats } from '../src/race.js';
@@ -157,6 +157,13 @@ test('sending and recalling a car over and over never beats leaving it on its ro
     assert.ok(busy.cash<=whole+1,`step ${step}: ${busy.cash} against ${whole}`);
     assert.ok(busy.cars[0].cond<=calm.cars[0].cond+1e-9,'trips cut short still wear the car');
     assert.ok(busy.dry-found<=calm.dry,'cut trips are not deliveries for barn finds');
+  }
+});
+test('engine and turbo stop helping deliveries exactly when the game says so', () => {
+  const t=starter();
+  for (const [model,top] of [['iron-ox',true],['rusty-pickup',false],['stallion-v8',false],['crusher-4x4',true]]) {
+    const car={model,cond:100,up:{},route:7}, faster=contract(t,{...car,up:{engine:1}}).seconds<contract(t,car).seconds;
+    assert.equal(atTopSpeed(car),top); assert.equal(faster,!top);
   }
 });
 test('income counts a car on an order at its regular route', () => {
