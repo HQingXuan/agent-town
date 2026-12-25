@@ -296,7 +296,7 @@ function cat({group,b,ball,line}) {
     for(let i=-1;i<=1;i++) ball(yellow,i*.69,3.29,.88,.47,.83,.54);
   });
   let time=0;
-  return dt=>{ time+=dt; paw.rotation.x=.25+.38*Math.sin(time*1.7); };
+  return dt=>{ time+=dt; paw.rotation.x=.05+.2*Math.sin(time*1.7); };
 }
 
 function spanner({b,ball,line}) {
@@ -331,7 +331,7 @@ function taxi({group,b,ball}) {
   for(let i=-5;i<=5;i++) b(i%2?ink:cream,i*.81,15.96,0,.81,.78,3.81);
 }
 
-function routeMap({group,b,ball}) {
+function routeMap({group,b}) {
   for(const s of pair) {
     b(teal,5.21*s,5.48,0,.83,10.96,.9);
     b(ink,5.21*s,.93,0,2,1.86,2.26);
@@ -348,10 +348,13 @@ function routeMap({group,b,ball}) {
       g.fillStyle=cream; g.beginPath(); g.arc(x,y,18,0,tau); g.fill(); g.stroke();
     }
   });
-  for(let i=-3;i<=3;i++) {
-    b(ink,i*1.59,3.09,0,1.59,1.52,1.3);
-    for(const s of pair) ball(colors[i+3],i*1.59,3.09,s*.69,.57,.57,.36);
-  }
+  b(ink,0,3.09,0,11.13,1.52,1.3);
+  draw(group,({ball})=>{
+    for(let i=-3;i<=3;i++) for(const s of pair) {
+      ball(colors[i+3],i*1.59,3.09,s*.69,.57,.57,.36);
+      ball(cream,i*1.59-.1,3.22,s*.96,.18,.16,.12);
+    }
+  },luminous);
 }
 
 function fountain({group,b,ball,line},cup) {
@@ -412,8 +415,14 @@ function compass({b,ball}) {
     b(gold,1.53*x,.79,1.53*z,.39,.13,2.76,0,a);
     b(cream,2.49*x,.81,2.49*z,.57,.15,.57,0,a+.785);
     b(colors[i],3.15*x,.85,3.15*z,1.13,.26,.83,0,a);
-    for(let j=0;j<3;j++) if((i+1)&(1<<j))
-      ball(cream,3.15*x+(j-1)*.29*z,1,3.15*z-(j-1)*.29*x,.14,.09,.16);
+    // Seven little floral crests match the colors of the direction boards.
+    const petals=3+i;
+    for(let j=0;j<petals;j++) {
+      const angle=j*tau/petals;
+      ball(cream,3.15*x+.21*Math.sin(angle),1,3.15*z+.21*Math.cos(angle),
+        .108,.07,.19,0,angle);
+    }
+    ball(gold,3.15*x,1,3.15*z,.11,.11,.11);
   }
   ball(gold,0,.87,0,.74,.4,.74);
 }
@@ -628,7 +637,6 @@ function shellStage({group,b,line,ball}) {
   disc(b,cream,0,1.64,0,8.92,.49);
   disc(b,'#de975d',0,1.93,0,8.34,.31);
   for(const s of pair) {
-    line(white,s*6.19,2.07,-1.69,s*8.25,11.13,.93,.4);
     b(ink,s*5.73,3.66,2.19,2.22,3.17,2.2);
     for(const y of [3.2,4.52]) disc(b,steel,s*5.73,y,3.34,.52,.2,true);
     for(let i=0;i<4;i++) ball(gold,7*s,2.33,3-i*2,.34,.33,.35);
@@ -641,6 +649,7 @@ function shellStage({group,b,line,ball}) {
     return [9.62*Math.sin(a)*t,2+Math.sin(t*1.61)*(8+5.77*Math.cos(a)+fold),
       -6.8+(8.97+fold)*t*t+.79*t*Math.cos(a)];
   };
+  for(const s of pair) line(white,s*6.19,2.07,-1.69,...point(s<0?0:18,7),.4);
   for(let i=0;i<18;i++) for(let j=0;j<8;j++) {
     const a=point(i,j),d=point(i,j+1),c=point(i+1,j+1),v=point(i+1,j);
     const shade=new T.Color(i%2?white:'#ffdcd0');

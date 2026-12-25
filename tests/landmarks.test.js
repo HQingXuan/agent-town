@@ -44,8 +44,15 @@ function parts(group,scenery=false) {
 }
 
 const models=Object.keys(LANDMARKS).map(id=>{
-  const {group}=makeLandmark(id);
-  return {id,boxes:parts(group).map(p=>p.box),bounds:new T.Box3().setFromObject(group)};
+  const {group,move}=makeLandmark(id);
+  const boxes=parts(group).map(p=>p.box);
+  // Include the fully extended paw, then the other end of its swing.
+  if(id==='golden-cat') for(const dt of [Math.PI/3.4,Math.PI/1.7]) {
+    move(dt); boxes.push(...parts(group).map(p=>p.box));
+  }
+  const bounds=new T.Box3();
+  for(const box of boxes) bounds.union(box);
+  return {id,boxes,bounds};
 });
 
 test('all earned landmarks fit off the roads, lots, forecourts, parking and other landmarks',()=>{
