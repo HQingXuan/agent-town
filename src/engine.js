@@ -1,10 +1,11 @@
 // Only player commands change construction, fleet ownership or assignments.
 import { CARS } from './data/cars.js';
 import { BUILDINGS, PAINTS, PARTS, repairCost, sellPrice, upgradeCost } from './data/economy.js';
-import { DIVISIONS, ORDERS, PERKS, RESTORE, SETUPS, SPONSORS, TECH } from './data/goals.js';
+import { ORDERS, orderWork, PERKS, RESTORE, SETUPS, SPONSORS, TECH } from './data/goals.js';
 import { race } from './race.js';
-import { closeOrder, contract, deliver, discount, findWreck, fresh, knows, passTime, perk, release, rivalAt, roll, scoreRound, settle, sponsor, wear } from './progress.js';
-export { contract };
+import { carries, closeOrder, contract, deliver, discount, findWreck, fresh, income, knows, passTime, perk, regular, release, rivalAt, roll, scoreRound, settle, sponsor, wear } from './progress.js';
+export { contract, income, regular };
+import { prizeFor } from './prizes.js';
 import { center, factorySpaces, districtSpaces, regionById } from './regions.js';
 
 export const LOTS = center.plots.length, FLEET_LIMIT = factorySpaces;
@@ -13,8 +14,6 @@ export function newTown() {
   return { cash: 2000, districts: [center.id], lots: Array(LOTS).fill(null), cars: [], nextId: 1, wins: 0, starts: 0, cups: 0, ...fresh() };
 }
 export const has = (town, type) => town.lots.some(lot => lot?.type === type);
-// A car on an order keeps its regular slot until it returns.
-export const regular = c => c.job ? c.back : c.route;
 export const workers = (town, index) => town.cars.filter(c => regular(c) === index);
 export const capacity = (town, index) => town.lots[index].level + perk(town, 'dock');
 export const partLimit = town => knows(town, 'works') ? 8 : 5;
@@ -22,13 +21,10 @@ export const wreckCost = w => Math.round(CARS[w.model].price * RESTORE[w.step].c
 export const wreckWorth = w => Math.round(CARS[w.model].price * RESTORE[w.step].worth);
 export const expandCost = lot => Math.round(BUILDINGS[lot.type].cost * lot.level * .6);
 
-// What the regular routes earn. A car away on an order still counts, because it comes back.
-export function income(town) {
-  return Math.round(town.cars.reduce((sum, c) => {
-    if (regular(c) == null) return sum;
-    const { pay, seconds } = contract(town, { ...c, route: regular(c) });
-    return sum + 60 * pay / seconds;
-  }, 0));
+// A passenger order needs no more cars once the seats on the way are enough.
+export function staffed(town, order) {
+  const crew = town.cars.filter(c => c.job === order.id), left = order.loads - order.done;
+  return orderWork(order.kind) === 'people' ? crew.reduce((sum, c) => sum + carries(order, c), 0) >= left : crew.length >= left;
 }
 
 // Work repeats only for assigned cars. Wear slows a route but never strands the player.
@@ -207,7 +203,7 @@ export function act(town, a) {
     if (!order) return no('Order is gone');
     if (c.job) return no('Already on an order');
     if (!ORDERS[order.kind].fits(c)) return no('Needs: ' + ORDERS[order.kind].needs);
-    if (town.cars.filter(car => car.job === order.id).length >= order.loads - order.done) return no('Enough cars on this order');
+    if (staffed(town, order)) return no('Enough cars on this order');
     const part = settle(town, c);
     c.back = c.route; c.job = order.id;
     c.route = order.plot; c.progress = 0;
@@ -215,7 +211,7 @@ export function act(town, a) {
   }
   if (a.type === 'assign') {
     if (a.plot !== null) {
-      if (!lot || !BUILDINGS[lot.type].pay) return no('Choose a delivery business');
+      if (!lot || !BUILDINGS[lot.type].pay) return no('Choose a business');
       if (!c.job && c.route === a.plot) return no('Already assigned');
       if (workers(town, a.plot).filter(w => w !== c).length >= capacity(town, a.plot)) return no('Route is full');
     }
@@ -254,7 +250,7 @@ export function act(town, a) {
       const wet = roll(town) * 100 < season.rain, rival = { ...rivalAt(town), wet }, round = season.round;
       const pace = setup[wet ? 'wet' : 'dry'] * (1 + .03 * perk(town, 'crowd'));
       const run = race({ ...c, skill: .7, pace, wet }, rival, ++town.starts);
-      const won = run.winner === 'a', prize = won ? DIVISIONS[season.div].prize : 0;
+      const won = run.winner === 'a', prize = won ? prizeFor(town) : 0;
       let deal = 0;
       if (won) {
         c.wins++; town.wins++;

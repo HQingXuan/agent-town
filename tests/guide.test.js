@@ -2,7 +2,16 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { act, newTown, tick } from '../src/engine.js';
 import { CARS } from '../src/data/cars.js';
-import { candidates, crew, hasRoom, nextStep, perMinute, rankRoutes, routes, bestRate } from '../src/guide.js';
+import { candidates, crew, hasRoom, nextStep, perMinute, rankRoutes, routes, bestRate, compactMoney, money } from '../src/guide.js';
+
+test('header amounts use three significant digits while purchase amounts stay exact', () => {
+  assert.equal(compactMoney(9999),'$9,999');
+  assert.equal(compactMoney(10000),'$10K');
+  assert.equal(compactMoney(552030),'$552K');
+  assert.equal(compactMoney(13926825),'$13.9M');
+  assert.equal(compactMoney(999999),'$1M');
+  assert.equal(money(13926825),'$13,926,825');
+});
 
 // Click exactly what the guide says, one step every ten seconds.
 function follow(town, seconds, seen = []) {
@@ -53,6 +62,7 @@ test('the guide never hides an order that is about to end, and stops teaching a 
   assert.equal(nextStep(town,{ placing: 'depot' })[5],'Orders','even while placing a building');
   town.orders = []; town.season.wait = 60; town.wrecks = []; town.cash = 1e6;
   while (town.cars.length < 12) town.cars.push({ ...town.cars[0], id: 500 + town.cars.length });
-  for (const c of town.cars) c.route = routes(town)[0], c.cond = 20, delete c.job;
+  // All trucks on cargo: a bus there would get a suggestion to move.
+  for (const c of town.cars) c.model = 'rusty-pickup', c.route = routes(town)[0], c.cond = 20, delete c.job;
   assert.equal(nextStep(town)[1],'Your fleet is working');
 });

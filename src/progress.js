@@ -1,9 +1,10 @@
 // The town's clock: orders, weekly boosts, barn finds and the season. All dice come from town.seed, so saves replay the same.
 import { CARS } from './data/cars.js';
-import { BUILDINGS, payload, routeTerms } from './data/economy.js';
-import { DIVISIONS, ORDERS, ORDER_LIMIT, PERKS, RACE_GAP, RUST, SPONSORS, TEAMS, WEEK } from './data/goals.js';
+import { big, BUILDINGS, fit, payload, routeTerms } from './data/economy.js';
+import { DIVISIONS, ORDERS, orderWork, ORDER_LIMIT, PERKS, RACE_GAP, RUST, SPONSORS, TEAMS, WEEK } from './data/goals.js';
 import { center, regionAt } from './regions.js';
 import { rng, stats } from './race.js';
+import { prizeFor } from './prizes.js';
 
 const FORECASTS = [10, 30, 50, 70, 90], WRECK_LIMIT = 3;
 export function newSeason(n, div) {
@@ -11,6 +12,7 @@ export function newSeason(n, div) {
     tally: { wins: 0, orders: 0, rain: 0 }, wait: 0, rain: 30 };
 }
 export const fresh = () => ({
+  rules: 2, // 2: cargo and passengers. loadTown brings older saves up to date.
   seed: 1, rp: 0, tech: [], perks: {}, week: 1, weekLeft: WEEK, offer: null,
   orders: [], nextOrder: 12, orderId: 1, wrecks: [], found: 0, dry: 0, season: newSeason(1, 0),
 });
@@ -27,13 +29,23 @@ const pace = car => .8 + stats(car).power / 400, TOP = 1.6;
 export const atTopSpeed = car => pace(car) >= TOP; // more power no longer shortens its trips
 export function contract(town, car) {
   const lot = town.lots[car.route];
-  const remote = car.route >= center.plots.length, load = payload(car.model);
+  const remote = car.route >= center.plots.length;
   const base = routeTerms(BUILDINGS[lot.type], regionAt(town, car.route), lot.level);
-  const pay = Math.round(base.pay * load * (1 + (remote ? .2 * perk(town, 'remote') : .15 * perk(town, 'local'))));
+  const pay = Math.round(base.pay * payload(car.model, lot.type) * (1 + (remote ? .2 * perk(town, 'remote') : .15 * perk(town, 'local'))));
   const speed = Math.min(TOP, pace(car)) *
-    (1 + .1 * perk(town, 'sprint') + .1 * knows(town, 'routing') + (load >= 1.5 ? .25 * perk(town, 'haulers') : 0));
+    (1 + .1 * perk(town, 'sprint') + .1 * knows(town, 'routing') + (big(car.model) ? .25 * perk(town, 'haulers') : 0));
   const seconds = base.seconds / (speed * (.65 + .0035 * car.cond));
   return { pay, seconds };
+}
+// A car on an order keeps its regular slot until it returns.
+export const regular = c => c.job ? c.back : c.route;
+// What the regular routes earn. A car away on an order still counts, because it comes back.
+export function income(town) {
+  return Math.round(town.cars.reduce((sum, c) => {
+    if (regular(c) == null) return sum;
+    const { pay, seconds } = contract(town, { ...c, route: regular(c) });
+    return sum + 60 * pay / seconds;
+  }, 0));
 }
 // This trip is cut short, by an order or by the player. The finished share pays and wears the car at the usual rate,
 // so breaking up trips never beats finishing them.
@@ -50,13 +62,14 @@ export function settle(town, c) {
 // ---------- orders ----------
 function spawnOrder(town) {
   const sites = town.lots.flatMap((l, i) => l && BUILDINGS[l.type].pay ? [i] : []);
-  const kinds = Object.keys(ORDERS), able = kinds.filter(k => town.cars.some(ORDERS[k].fits));
+  const plot = pick(town, sites), {work} = BUILDINGS[town.lots[plot].type];
+  const kinds = Object.keys(ORDERS).filter(k => orderWork(k) === work), able = kinds.filter(k => town.cars.some(ORDERS[k].fits));
   // One in five may need a car the player does not own yet, as a reason to buy or find it.
-  const kind = pick(town, roll(town) < .2 ? kinds : able), plot = pick(town, sites);
+  const kind = pick(town, roll(town) < .2 ? kinds : able), {group = 1} = ORDERS[kind];
   const lot = town.lots[plot], base = routeTerms(BUILDINGS[lot.type], regionAt(town, plot), lot.level);
   const loads = 2 + Math.floor(roll(town) * Math.min(5, 1 + town.cars.length));
   const time = Math.round(30 + loads * base.seconds * (.5 + .4 * roll(town)) + 20 * perk(town, 'calm'));
-  const order = { id: town.orderId++, kind, goods: pick(town, ORDERS[kind].goods), plot, loads, done: 0, time, left: time,
+  const order = { id: town.orderId++, kind, goods: pick(town, ORDERS[kind].goods), plot, loads: loads * group, done: 0, time, left: time,
     bonus: Math.round(base.pay * ORDERS[kind].mult * loads * (1 + .25 * perk(town, 'tickets'))) };
   town.orders.push(order);
   return order;
@@ -64,17 +77,19 @@ function spawnOrder(town) {
 export function release(car) {
   car.route = car.back;
   car.progress = 0;
-  delete car.back; delete car.job;
+  delete car.back; delete car.job; delete car.load;
 }
 export function closeOrder(town, order) {
   town.orders.splice(town.orders.indexOf(order), 1);
   order.part = 0;
   for (const c of town.cars) if (c.job === order.id) { order.part += settle(town, c); release(c); }
 }
+// What one trip adds to an order: passengers, or loads of cargo. car.load: a bus sent out before passenger work existed.
+export const carries = (order, car) => orderWork(order.kind) === 'people' ? fit(car.model).seats : car.load ?? fit(car.model).cargo;
 // Every load already paid the normal rate. Finishing in time adds the bonus.
 export function deliver(town, car) {
   const order = town.orders.find(o => o.id === car.job);
-  order.done += payload(car.model);
+  order.done = +(order.done + carries(order, car)).toFixed(2);
   if (order.done < order.loads) return null;
   closeOrder(town, order);
   town.cash += order.bonus; town.rp++;
@@ -115,7 +130,7 @@ export function sponsor(town, goal) {
   s.tally[goal]++;
   if (!deal || s.paid || s.tally[s.sponsor] < deal.goal) return 0;
   s.paid = true;
-  const pay = deal.pay * DIVISIONS[s.div].prize;
+  const pay = deal.pay * prizeFor(town);
   town.cash += pay;
   return pay;
 }
@@ -128,7 +143,7 @@ export function rivalAt(town, i = town.season.round) {
 // Index 0 is the player, 1 to 5 the visiting teams. Ties go to the player.
 export const standings = season => season.points.map((points, i) => ({ i, points })).sort((a, b) => b.points - a.points || a.i - b.i);
 export function scoreRound(town, won) {
-  const s = town.season, prize = DIVISIONS[s.div].prize;
+  const s = town.season, prize = prizeFor(town);
   s.points[0] += won ? 3 : 1;
   s.points[s.round + 1] += won ? 1 : 3;
   const rest = TEAMS.map((_, i) => i).filter(i => i !== s.round);
