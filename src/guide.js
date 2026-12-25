@@ -7,6 +7,8 @@ import { carries } from './progress.js';
 import { center, regionAt, regions } from './regions.js';
 
 export const money = n => '$' + n.toLocaleString('en-US');
+const compact = new Intl.NumberFormat('en-US',{ notation:'compact', maximumSignificantDigits:3 });
+export const compactMoney = n => n < 10000 ? money(n) : '$' + compact.format(n);
 export const carName = c => `${CARS[c.model].name} #${c.id}`;
 export const orderTitle = o => ORDERS[o.kind].name + ': ' + o.goods;
 export const cargoText = o => orderWork(o.kind) === 'people' ? `${o.loads} passengers to ${o.goods}` : `${o.loads} loads of ${o.goods}`;

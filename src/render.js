@@ -9,7 +9,7 @@ import { LABELS } from './vehicles.js';
 import { loadArt, carSide } from './sprites.js';
 import { showRace } from './race-view.js';
 import { claimSave } from './tab.js';
-import { bestRate, candidates as candidatesOf, cargoText, carName as name, crew as crewOf, money, nextStep, orderTitle, perMinute, rankRoutes, routes as routesOf } from './guide.js';
+import { bestRate, candidates as candidatesOf, cargoText, carName as name, compactMoney, crew as crewOf, money, nextStep, orderTitle, perMinute, rankRoutes, routes as routesOf } from './guide.js';
 import { act, can, goalsShown, paints, projectBoard, tick } from './goals.js';
 import { confirm, plan } from './commands.js';
 import { commandPreview, commandTitle, fleetCommands, goalNews, goalsPanel, goalStep, hireChoices, paintChoices, paintName } from './goals-view.js';
@@ -186,8 +186,11 @@ function finish(result) {
   hear(result.news); save(); beep(); cheer(); return result;
 }
 function statsBar() {
-  $('cash').textContent = money(town.cash);
-  $('income').textContent = '+' + money(income(town));
+  const rate = income(town);
+  $('cash').textContent = compactMoney(town.cash);
+  $('cash').title = money(town.cash);
+  $('income').textContent = '+' + compactMoney(rate);
+  $('income').title = '+' + money(rate);
   $('working').textContent = town.cars.filter(c => c.route != null).length + ' / ' + town.cars.length;
   $('rp').textContent = town.rp;
   $('week').textContent = town.week;
@@ -277,7 +280,8 @@ function updateLand() {
 }
 function buildPanel() {
   const district=selectedPlot==null?area:districtAt(selectedPlot);
-  return `<h2>Construction</h2><p>${selectedPlot != null ? 'Choose a building for plot '+(selectedPlot+1)+'.' : 'Select a building, then choose an empty plot.'} Each business you own adds the list price again to the next one.</p><div class="stack">` +
+  const cash = money(town.cash);
+  return `<h2>Construction</h2>${compactMoney(town.cash) !== cash ? `<p>Cash ${cash}</p>` : ''}<p>${selectedPlot != null ? 'Choose a building for plot '+(selectedPlot+1)+'.' : 'Select a building, then choose an empty plot.'} Each business you own adds the list price again to the next one.</p><div class="stack">` +
     Object.entries(BUILDINGS).map(([type,b]) => {
       const reason = buildError(town,type), built = !b.pay && has(town,type);
       const base=b.pay && routeTerms(b,district);

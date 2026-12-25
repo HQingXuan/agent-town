@@ -15,7 +15,7 @@ header{background:var(--navy);color:white;padding:15px max(24px,calc((100vw - 15
 .brand{font-weight:1000;font-size:29px;font-style:italic;letter-spacing:-1.7px;white-space:nowrap}
 .brand span{color:var(--gold);margin-left:5px}
 .brand svg{margin-right:8px}
-.stats{gap:clamp(20px,4vw,72px);font-variant-numeric:tabular-nums}
+.stats{gap:clamp(20px,4vw,72px);font-variant-numeric:tabular-nums;white-space:nowrap}
 .stats div{display:grid;gap:1px}
 small,.eyebrow{font-size:11px;text-transform:uppercase;font-weight:800;letter-spacing:1.1px;color:var(--muted)}
 .stats small{color:#abc0d6}
@@ -93,7 +93,8 @@ dialog.race{width:min(740px,95vw)}
 #track{width:100%;border-radius:12px;display:block;margin:14px auto}
 #result{text-align:center;font-size:20px;font-weight:800}
 [hidden]{display:none!important}
-@media(max-width:1020px){main{padding:15px;gap:12px;grid-template-columns:minmax(0,1fr) 320px}header{padding:13px 15px;gap:12px}.stats{gap:18px}.stats b{font-size:17px}.brand{font-size:24px}.guide{padding:12px;gap:10px}#guideIcon{display:none}#panel{padding:13px}.art{width:55px;height:50px}.entry{gap:7px}.controls button{width:32px}.plot.built span{font-size:9px;padding:4px}}
+@media(max-width:1200px){header{padding:13px 15px;gap:12px}.stats{gap:18px}.stats b{font-size:17px}.brand{font-size:24px}.controls button{width:32px}}
+@media(max-width:1020px){main{padding:15px;gap:12px;grid-template-columns:minmax(0,1fr) 320px}.guide{padding:12px;gap:10px}#guideIcon{display:none}#panel{padding:13px}.art{width:55px;height:50px}.entry{gap:7px}.plot.built span{font-size:9px;padding:4px}}
 @media(max-width:810px){header{flex-wrap:wrap}.stats{order:3;width:100%;justify-content:space-between}.stats small{font-size:10px}.controls button{height:32px}main{grid-template-columns:1fr;padding:10px}#panel{max-height:none;min-height:0}.guide{margin-top:10px}.guide button{font-size:12px;padding:9px}.guide strong{font-size:15px}.guide p{font-size:12px}#mapLabel{top:7px;left:8px;font-size:11px;padding:6px 9px}#count{font-size:10px}.plot.built span{font-size:clamp(7px,2vw,11px);white-space:normal;text-align:center;min-width:52px}#toast{font-size:12px;padding:7px 10px;bottom:6px}.tab{padding:13px 0}.entry{padding:10px 12px}.art{width:68px}dialog{padding:15px}}
 
 @media(min-width:1021px) and (max-height:800px){
@@ -217,6 +218,7 @@ button small{display:block;text-transform:none;letter-spacing:0;font-weight:600;
 .badge.new{background:#14875f}
 #title{display:block;color:#ffda81;font-size:10px;font-style:normal;line-height:1}
 #title:empty{display:none}
+@media(max-width:550px){.brand svg{width:36px;margin-right:6px}#title{letter-spacing:.3px;text-transform:none}}
 .goal{border-left:5px solid #14875f}.project{border-left:5px solid #236bdc}
 .goal .row b,.project .row b{font-variant-numeric:tabular-nums}
 .reward{background:#fff8e5;border-radius:10px;padding:8px 10px;margin-top:10px}
