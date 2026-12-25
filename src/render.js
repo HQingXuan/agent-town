@@ -246,6 +246,7 @@ function mapButtons() {
     const top = frontage ? place(b,x,z-side*14,0) : place(b,x,z+(lot?side*8:0),lot ? 16 : 0);
     b.style.setProperty('--depth',Math.max(0,Math.round(top*10))); // nearer on top
   });
+  pointAtPlot();
   for (const el of $('map').querySelectorAll('.float')) place(el,...el.spot);
 }
 function place(el,x,z,y) {
@@ -487,14 +488,33 @@ function seasonEnd(f) {
     ${f.promoted?`<div class="notice">Promoted to the ${DIVISIONS[town.season.div].name}. Bigger prizes, faster rivals.</div>`:''}
     ${table(f.table)}<div class="actions">${button('Next season','tab','Race','primary')}</div>`);
 }
-// Zoomed far out the click areas overlap, so a pointer opens the plot nearest to it.
-function nearestPlot(e) {
-  const gap = el => { const r = el.getBoundingClientRect(); return Math.hypot(r.x+r.width/2-e.clientX,r.y+r.height/2-e.clientY); };
-  return [...$('plots').querySelectorAll('.plot:not([hidden])')].sort((a,b) => gap(a)-gap(b))[0];
+// Dots have overlapping touch targets. Highlight and open the same nearest plot.
+function nearestPlot(x,y) {
+  let nearest, distance = Infinity;
+  for (const b of $('plots').children) {
+    if (b.hidden) continue;
+    const r = b.getBoundingClientRect(), gap = Math.hypot(r.x+r.width/2-x,r.y+r.height/2-y);
+    if (gap < distance) { nearest = b; distance = gap; }
+  }
+  return nearest;
 }
+let pointer, pointed;
+function pointAtPlot() {
+  const onDot = pointer && $('map').classList.contains('far') && document.elementFromPoint(...pointer)?.closest('.plot');
+  const b = onDot ? nearestPlot(...pointer) : undefined;
+  if (pointed === b) return;
+  pointed?.classList.remove('pointed');
+  pointed = b;
+  pointed?.classList.add('pointed');
+}
+$('plots').addEventListener('pointermove',e=>{
+  if (e.pointerType === 'touch') return;
+  pointer = [e.clientX,e.clientY]; pointAtPlot();
+});
+$('plots').addEventListener('pointerleave',()=>{ pointer = undefined; pointAtPlot(); });
 document.addEventListener('click', e => {
   let b = e.target.closest('[data-cmd]');
-  if (b && e.detail && b.closest('#map.far #plots')) b = nearestPlot(e);
+  if (b && e.detail && b.closest('#map.far #plots')) b = nearestPlot(e.clientX,e.clientY);
   if (!b || racing) return;
   if (b.dataset.cmd === 'reload') return location.reload();
   if (b.dataset.cmd !== 'close' && retire()) return;
