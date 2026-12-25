@@ -33,7 +33,7 @@ export function contract(town, car) {
   const seconds = base.seconds / (speed * (.65 + .0035 * car.cond));
   return { pay, seconds };
 }
-// An order cut this trip short. The finished share pays and wears the car at the usual rate,
+// This trip is cut short, by an order or by the player. The finished share pays and wears the car at the usual rate,
 // so breaking up trips never beats finishing them.
 export function settle(town, c) {
   if (c.route == null) return 0;

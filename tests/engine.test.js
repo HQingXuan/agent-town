@@ -63,8 +63,8 @@ test('routes accept only owned cars, enforce capacity, and allow explicit reassi
   deny(t,{type:'assign',car:99,plot:7}); deny(t,{type:'assign',car:2,plot:7});
   deny(t,{type:'remove',plot:7}); deny(t,{type:'sell',car:1});
   doIt(t,{type:'expand',plot:7}); assign(t,2,7); assert.equal(workers(t,7).length,2);
-  build(t,'depot',1); advance(t,5); assign(t,c.id,1);
-  assert.equal(c.progress,0); assert.equal(c.earned,0); assert.equal(c.route,1);
+  build(t,'depot',1); advance(t,5); const share=Math.floor(contract(t,c).pay*c.progress); assert.ok(share>0); assign(t,c.id,1);
+  assert.equal(c.progress,0); assert.equal(c.earned,share); assert.equal(c.route,1);
   assert.equal(t.cars[0].route,7);
 });
 test('maintenance unlocks repairs and capped mechanical upgrades', () => {
@@ -135,6 +135,15 @@ test('orders pay the finished share of every trip they cut short', () => {
   const pays=t.cars.map(c=>contract(t,c).pay), {payouts}=tick(t,.05);
   assert.ok(payouts[0].order); assert.ok(o.part>=Math.floor(pays[1]*.5)); assert.equal(t.cash-cash,pays[0]+o.bonus+o.part);
   assert.ok(t.cars.every(c=>!c.job));
+});
+test('a Recall pays the finished share, and recalling over and over earns nothing extra', () => {
+  for (const step of [.05,.5,3]) {
+    const make=()=>{ const t=starter(); t.nextOrder=1e9; assign(t,1,7); return t; }, calm=make(), busy=make();
+    for (let s=0;s<120;s+=step) { tick(calm,step); tick(busy,step); assign(busy,1,null); assign(busy,1,7); }
+    assert.ok(busy.cash<=calm.cash+contract(calm,calm.cars[0]).pay*calm.cars[0].progress+1);
+    if (step===3) assert.ok(busy.cars[0].earned>calm.cars[0].earned*.8,'the finished shares are paid');
+    assert.ok(busy.cars[0].cond<=calm.cars[0].cond+1e-9);
+  }
 });
 test('sending and recalling a car over and over never beats leaving it on its route', () => {
   for (const step of [.05,.5,3]) {

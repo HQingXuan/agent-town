@@ -336,7 +336,7 @@ function buyMenu() {
 }
 function routeMenu(c) {
   selectedCar = c.id;
-  popup('Assign ' + name(c), '<p>Choose a repeating route from your factory. Switching or recalling cancels the current trip.</p><div class="stack">' +
+  popup('Assign ' + name(c), '<p>Choose a repeating route from your factory. Switching ends the current trip and pays for the part it has done.</p><div class="stack">' +
     routes().map(i => {
       const l = town.lots[i], job = contract(town,{...c,route:i}), full = workers(town,i).length >= capacity(town,i);
       return `<button class="entry" data-cmd="assign" data-value="${i}" ${full || i===c.route?'disabled':''}>${image(l.type)}<div class="copy"><h3>${siteName(i)}</h3><p>${money(job.pay)} every ${job.seconds.toFixed(1)}s</p></div>${i===c.route?'Current':full?'Full':'Assign'}</button>`;
@@ -352,7 +352,7 @@ function manage(c) {
         const cost = discount(town,upgradeCost(c,id)), level = c.up[id] || 0;
         return `<div class="line"><div><b>${p.label} · ${level}/${max}</b><p>${p.effect}</p></div>${button(level>=max?'Max':money(cost),'upgrade',id,'',level>=max || town.cash<cost+reserve(town))}</div>`;
       }).join('') : '<div class="notice">Build a maintenance shop for repairs and upgrades.</div>') +
-    (busy ? '<p>'+(c.job && c.back!=null?'Recall sends it back to '+siteName(c.back)+'.':'Servicing and racing do not interrupt its route. Recall it to sell it.')+' Unfinished trips do not pay.</p>' : '') +
+    (busy ? '<p>'+(c.job && c.back!=null?'Recall sends it back to '+siteName(c.back)+'.':'Servicing and racing do not interrupt its route. Recall it to sell it.')+' An unfinished trip pays for the part it has done.</p>' : '') +
     '<div class="actions">'+(busy ? button('Recall','recall',c.id)+button('Change route','route',c.id) : button('Sell · '+money(sellPrice(c)),'sellAsk',c.id,'danger'))+button('Race','enter',c.id,'primary')+'</div>');
   view.draw(town);
 }
@@ -479,7 +479,10 @@ document.addEventListener('click', e => {
     case 'manage': return manage(car(n));
     case 'assign': case 'recall': case 'send': {
       const id = cmd==='assign'?selectedCar:n, plot = cmd==='recall'?null:cmd==='send'?selectedPlot:n;
-      if (command({type:'assign',car:id,plot})) switchTab('Fleet');
+      const r = command({type:'assign',car:id,plot});
+      if (!r) return;
+      switchTab('Fleet');
+      if (r.result) toast(name(car(id))+' · '+money(r.result)+' for the unfinished trip');
       return;
     }
     case 'expand':

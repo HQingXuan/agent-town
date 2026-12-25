@@ -219,13 +219,13 @@ export function act(town, a) {
       if (!c.job && c.route === a.plot) return no('Already assigned');
       if (workers(town, a.plot).filter(w => w !== c).length >= capacity(town, a.plot)) return no('Route is full');
     }
+    const part = settle(town, c);
     if (c.job) {
       release(c);
-      if (a.plot === null) return ok(); // back to its regular route, if it has one
+      if (a.plot === null) return ok(part); // back to its regular route, if it has one
     }
     c.route = a.plot;
-    c.progress = 0;
-    return ok();
+    return ok(part);
   }
   // Races and servicing take no town time, so a working car keeps its trip. Only a sale ends it.
   if (c.route !== null && a.type === 'sell') return no('Recall this car before selling it');
