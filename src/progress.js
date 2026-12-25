@@ -4,6 +4,7 @@ import { big, BUILDINGS, fit, payload, routeTerms } from './data/economy.js';
 import { DIVISIONS, ORDERS, orderWork, ORDER_LIMIT, PERKS, RACE_GAP, RUST, SPONSORS, TEAMS, WEEK } from './data/goals.js';
 import { center, regionAt } from './regions.js';
 import { rng, stats } from './race.js';
+import { prizeFor } from './prizes.js';
 
 const FORECASTS = [10, 30, 50, 70, 90], WRECK_LIMIT = 3;
 export function newSeason(n, div) {
@@ -35,6 +36,16 @@ export function contract(town, car) {
     (1 + .1 * perk(town, 'sprint') + .1 * knows(town, 'routing') + (big(car.model) ? .25 * perk(town, 'haulers') : 0));
   const seconds = base.seconds / (speed * (.65 + .0035 * car.cond));
   return { pay, seconds };
+}
+// A car on an order keeps its regular slot until it returns.
+export const regular = c => c.job ? c.back : c.route;
+// What the regular routes earn. A car away on an order still counts, because it comes back.
+export function income(town) {
+  return Math.round(town.cars.reduce((sum, c) => {
+    if (regular(c) == null) return sum;
+    const { pay, seconds } = contract(town, { ...c, route: regular(c) });
+    return sum + 60 * pay / seconds;
+  }, 0));
 }
 // This trip is cut short, by an order or by the player. The finished share pays and wears the car at the usual rate,
 // so breaking up trips never beats finishing them.
@@ -119,7 +130,7 @@ export function sponsor(town, goal) {
   s.tally[goal]++;
   if (!deal || s.paid || s.tally[s.sponsor] < deal.goal) return 0;
   s.paid = true;
-  const pay = deal.pay * DIVISIONS[s.div].prize;
+  const pay = deal.pay * prizeFor(town);
   town.cash += pay;
   return pay;
 }
@@ -132,7 +143,7 @@ export function rivalAt(town, i = town.season.round) {
 // Index 0 is the player, 1 to 5 the visiting teams. Ties go to the player.
 export const standings = season => season.points.map((points, i) => ({ i, points })).sort((a, b) => b.points - a.points || a.i - b.i);
 export function scoreRound(town, won) {
-  const s = town.season, prize = DIVISIONS[s.div].prize;
+  const s = town.season, prize = prizeFor(town);
   s.points[0] += won ? 3 : 1;
   s.points[s.round + 1] += won ? 1 : 3;
   const rest = TEAMS.map((_, i) => i).filter(i => i !== s.round);
