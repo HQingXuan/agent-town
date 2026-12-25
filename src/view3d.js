@@ -9,7 +9,7 @@ import { building, place } from './businesses.js';
 import { batch, district, emptyPlot, rideRails, sign, solidsIn } from './district.js';
 import { CARS } from './data/cars.js';
 import { BUILDINGS } from './data/economy.js';
-import { position, PARKED_LENGTH } from './map.js';
+import { position, BAYS, PARKED_LENGTH } from './map.js';
 import { center, plotAt, ownedRegions, regionAt, orbitCamera, FOV } from './regions.js';
 import { landscape } from './landscape.js';
 import { harbor, hillside } from './neighborhoods.js';
@@ -99,11 +99,12 @@ export function create3D(canvas) {
       const address=plotAt(town,i);
       pads.get(address).visible=!lot;
       const old = sites.get(i);
-      if (old?.name === lot?.type) return;
+      const key = lot && lot.type+lot.level;
+      if (old?.name === (key ?? undefined)) return;
       if (old) { scene.remove(old); sites.delete(i); }
       if (!lot) return;
       const {x,z,side:sign} = address;
-      const g = new THREE.Group(); g.name = lot.type; sites.set(i, g); scene.add(at(g,x,0,z));
+      const g = new THREE.Group(); g.name = key; sites.set(i, g); scene.add(at(g,x,0,z));
       const {box:slab,finish}=batch(g);
       slab('#c6c9ba', 0, .16, 0, 49, .48, 43);
       slab('#78859a', 0, .3, -sign*20, 48, .37, 15);
@@ -115,6 +116,7 @@ export function create3D(canvas) {
       for(let i=-3;i<=3;i++) {
         slab(white,8*i,.55,-sign*(factory?16.5:17), .24,.06,factory?20:8.7);
       }
+      if (BUILDINGS[lot.type].pay) for (const x of BAYS.slice(0,lot.level)) slab('#3fa7b5', x, .53, -sign*17, 7.5, .06, 8.7);
       place(g, models.get(lot.type), sign);
       for (const side of [-1,1]) slab('#49a463', side*23, 1.4, sign*8, 2, 2.8, 24);
       finish();

@@ -185,8 +185,9 @@ export function hillside(scene) {
   b(ink,cx,20,-23,30,1.6,3.7); b(gold,cx,16,-21.8,3,5,.7);
   for(const [x,z] of [[-415,-60],[-356,-47],[-401,-25],[-354,-20],[-319,-31],[-307,-67],[-197,-50],[-475,28],[-267,62],[-358,22],[-280,56],[-475,-55],[-365,62]]) tree(x,z,0,1.25,true);
   for(const x of [-473,-429,-409,-395,-361,-331,-306,-258,-196]) {
-    tree(x,-15,0,.79,true);
-    if(x!==-196) tree(x,14,0,.67,true);
+    // Not in front of a parking space.
+    if(x!==-429) tree(x,-15,0,.79,true);
+    if(x!==-196 && x!==-395) tree(x,14,0,.67,true);
   }
   for(const x of [-392,-363,-334,-310]) tree(x,-84,6,1.2,true);
   // Tea garden by the station with a hedge, umbrellas and benches.

@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-globalThis.document={createElement:()=>({getContext:()=>({fillRect(){},fillText(){}})})};
+globalThis.document={createElement:()=>({getContext:()=>({fillRect(){},fillText(){},beginPath(){},ellipse(){},arc(){},fill(){},moveTo(){},lineTo(){},stroke(){},strokeRect(){}})})};
 const T=await import('../vendor/three/three.module.min.js');
 const {district,rideRails}=await import('../src/district.js');
 const {landscape}=await import('../src/landscape.js');
@@ -15,6 +15,9 @@ const {SPEC}=await import('../src/vehicles.js');
 const {position,PARKED_LENGTH}=await import('../src/map.js');
 const {center,regions,regionById,loadTown,plotAt,orbitCamera,townCamera}=await import('../src/regions.js');
 const {act,advance,contract,fleetLimit,newTown}=await import('../src/engine.js');
+
+const {goalScenery}=await import('../src/landmarks.js');
+const {GOALS}=await import('../src/data/ladder.js');
 
 const draw={heights:hillside,port:harbor,onsen:onsenVillage,valley:riceValley,island:beachIsland,bay:neonBay};
 const outer=regions.filter(r=>r!==center), fresh=['onsen','valley','bay','island'];
@@ -29,7 +32,7 @@ function rich(plot=1) {
 }
 const factoryAt=(districts,plot)=>{
   const lots=Array(8+6*(districts.length-1)).fill(null); lots[plot]={type:'factory'};
-  return {districts,lots};
+  return {districts,lots,cars:[]};
 };
 
 test('every trip to a new district is continuous, turns smoothly and ends at its loading bay',()=>{
@@ -115,6 +118,28 @@ test('drawn road and nothing in the way: '+ids.join(', '),()=>{
       assert.ok(roads.some(r=>p.x>r.min.x-.01&&p.x<r.max.x+.01&&p.z>r.min.z-.01&&p.z<r.max.z+.01),`no road at ${key} on the way to ${region.id}`);
     }
   }
+});
+
+test('nothing stands in the way between the street and the parking spaces, with every landmark earned',()=>{
+  const scene=new T.Scene(), rewards=goalScenery(scene,true), town=factoryAt(['center',...outer.map(r=>r.id)],0);
+  rewards.sync({...town,goals:{done:GOALS.map(g=>g.id)}});
+  const solid=[...world(outer.map(r=>r.id)),...shapes(scene)].filter(s=>s.max.y>2.9 && s.min.y<8.8 && !(s.round && s.max.y+s.min.y>8));
+  town.lots.forEach((lot,route)=>{
+    if (lot) return;
+    town.lots[route]={type:'depot',level:3};
+    town.cars=[1,2,3].map(id=>({id,route,progress:0}));
+    const at=plotAt(town,route), near=solid.filter(s=>s.max.x>at.x-30 && s.min.x<at.x+30 && s.max.z>at.z-40 && s.min.z<at.z+40);
+    for (const c of town.cars) for (c.progress=.3;c.progress<.7;c.progress+=.0005) {
+      const p=position(town,c,0);
+      if (Math.abs(p.z-at.z)>28.1) continue;
+      for (const l of [-5.5,-4,-2,0,2,4,5.5]) for (const w of [-2.2,0,2.2]) { // points of a car body, about the size of a small car
+        const cos=Math.cos(p.yaw), sin=Math.sin(p.yaw), x=p.x+l*cos+w*sin, z=p.z-l*sin+w*cos;
+        const hit=near.find(b=>x>b.min.x && x<b.max.x && z>b.min.z && z<b.max.z);
+        assert.ok(!hit,`${hit?.color} at ${hit?.min.x},${hit?.min.z} blocks plot ${route}, space ${c.id}, trip ${c.progress.toFixed(3)} at ${(p.x-at.x).toFixed(1)},${(p.z-at.z).toFixed(1)}`);
+      }
+    }
+    town.lots[route]=null;
+  });
 });
 
 test('trains cross the southern road on the viaduct, above the tallest car',()=>{

@@ -298,7 +298,7 @@ function buildPanel() {
 function fleetPanel() {
   const factory = has(town,'factory');
   return `<div class="row"><h2>My fleet</h2>${button('+ Buy car','buyMenu','','primary',!factory || town.cars.length>=fleetLimit(town))}</div>
-  <p>${town.cars.length} / ${fleetLimit(town)} cars owned</p>` + (town.cars.length > 2 ? fleetCommands() : '') + (!town.cars.length ? `<div class="notice">${factory?'Buy a car at your factory. It stays parked until you give it a job.':'Build a car factory to buy your first car.'}</div>` : '') +
+  <p>${town.cars.length} / ${fleetLimit(town)} cars owned${town.cars.length>=fleetLimit(town)?'. Expand a business for one more space.':''}</p>` + (town.cars.length > 2 ? fleetCommands() : '') + (!town.cars.length ? `<div class="notice">${factory?'Buy a car at your factory. It stays parked until you give it a job.':'Build a car factory to buy your first car.'}</div>` : '') +
   '<div class="stack">' + town.wrecks.map(w => `<div class="card found"><div class="row">${image(w.model,w.paint)}<div class="copy"><small>Barn find</small><h3>${CARS[w.model].name}</h3><p>${w.step} / ${RESTORE.length} steps restored</p></div></div>
       <div class="actions">${button('Restore','wreck',w.id,'primary')}</div></div>`).join('') + town.cars.map(c => {
     const busy = c.route != null;
@@ -440,7 +440,7 @@ function siteMenu(i) {
   let body = '';
   if (b.pay) {
     body = `<p>${workTag(b.work,b.best?' · '+b.best+' earn 25% more':'')}</p><p>Level ${l.level} · ${staff.length}/${capacity(town,i)} cars · ${money(Math.round(routeTerms(b,districtAt(i),l.level).pay))} base pay</p>`;
-    if (l.level < 3) body += `<div class="line"><div><b>Expand site</b><p>+1 car and +25% base pay</p></div>${button(money(expandCost(l)),'expand',i,'primary',town.cash < expandCost(l)+reserve(town))}</div>`;
+    if (l.level < 3) body += `<div class="line"><div><b>Expand site</b><p>+1 parking space, +1 car in your fleet and +25% base pay</p></div>${button(money(expandCost(l)),'expand',i,'primary',town.cash < expandCost(l)+reserve(town))}</div>`;
     if (staff.length < capacity(town,i) && town.cars.length < fleetLimit(town)) body += `<div class="line"><div><b>Buy a car for this place</b><p>It starts work here at once.</p></div>${button('Choose car','hireMenu',i,'blue')}</div>`;
     if (staff.length && can(town,'livery')) body += `<div class="line"><div><b>Team livery</b><p>Paint every car that works here. It is free.</p>${paintChoices(town,'livery',i)}</div></div>`;
   }
@@ -632,7 +632,7 @@ document.addEventListener('click', e => {
       if (command({type:cmd,car:selectedCar,part:v})) { render(); manage(car(selectedCar)); }
       return;
     case 'sellAsk': return popup('Sell '+name(car(n))+'?', '<p>All upgrades go with the car.</p><div class="actions">'+button('Sell for '+money(sellPrice(car(n))),'sell',n,'danger')+'</div>');
-    case 'removeAsk': return popup('Remove '+siteName(n)+'?', '<p>The plot will be empty. Site upgrades are lost.</p><div class="actions">'+button('Remove building','remove',n,'danger')+'</div>');
+    case 'removeAsk': return popup('Remove '+siteName(n)+'?', '<p>The plot will be empty. Site upgrades and their fleet spaces are lost. You keep your cars.</p><div class="actions">'+button('Remove building','remove',n,'danger')+'</div>');
     case 'sell': case 'remove':
       modal.close();
       if (command({type:cmd,car:n,plot:n})) switchTab(cmd==='sell'?'Fleet':'Build');
