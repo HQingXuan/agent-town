@@ -545,7 +545,7 @@ function payout({lot,pay,order}) {
   el.className = order ? 'float big' : 'float'; el.textContent = '+'+money(pay);
   $('map').append(el); setTimeout(()=>el.remove(),1600);
 }
-let last = performance.now(), savedAt = last;
+let last = performance.now(), savedAt = last, chimed = 0;
 function loop(now) {
   // The map is mostly static. Limit redraws while the train and cars are moving.
   if (now-last < 1000/32) { requestAnimationFrame(loop); return; }
@@ -556,7 +556,8 @@ function loop(now) {
     const {payouts,news} = tick(town,dt);
     if (payouts.length || news.length) {
       announce(news); payouts.forEach(payout);
-      if (!modal.open && payouts.length) beep(1050);
+      // A busy town would beep without pause: finished orders always sound, plain loads every five seconds at most.
+      if (!modal.open && payouts.length && (now-chimed > 5000 || payouts.some(p => p.order))) { beep(1050); chimed = now; }
       refresh();
       if (!held && modal.open && modal.className === 'catalog') buyMenu();
       if (modal.open && modal.className === 'landMenu') updateLand();
