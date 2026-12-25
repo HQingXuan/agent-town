@@ -461,7 +461,7 @@ function siteMenu(i) {
 let shown;
 function planMenu(ask) {
   shown = plan(town,ask);
-  popup(commandTitle(ask),commandPreview(town,shown),'',() => planMenu(ask));
+  popup(commandTitle(ask),commandPreview(town,shown),'fleetPlan',() => planMenu(ask));
 }
 function switchTab(t) {
   const top = t === tab ? $('panel').scrollTop : 0;

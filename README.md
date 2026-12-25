@@ -15,7 +15,7 @@ On macOS, double-click `play.command`. Alternatively, run `npm start` and open [
 7. Every week (150 simulated seconds), choose one of two boosts (one of three once you earn the town council). Boosts last for the rest of the town.
 8. Deliveries sometimes uncover an abandoned car. Restore it in three steps at the maintenance shop, or sell it. Six models can only be found this way, and each hides free upgrades.
 9. Open **Race** for the season: pick a sponsor, then meet five rival towns, one race a minute. Read the rain forecast, choose a car and tires. A working car goes straight back to its route after the race. The top two move up a league. Races, orders and restorations earn research points for new parts and town upgrades. After the first league, prizes and sponsor money grow with your town's income.
-10. Open **Goals**, which appears after your first paid trip, for something to aim at beyond the next purchase.
+10. Open **Goals**, which appears after your first paid trip, for something to aim at beyond the next purchase. Town messages appear below the map.
 
 ## Town goals
 
