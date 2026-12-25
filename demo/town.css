@@ -205,7 +205,7 @@ button small{display:block;text-transform:none;letter-spacing:0;font-weight:600;
 #map.free:active{cursor:grabbing}
 #map.far .plot{width:4.5%;height:6%}
 #map.far .plot span{font-size:0;width:13px;min-width:0;height:13px;padding:0;border:2px solid #fff;border-radius:50%}
-#map.far .plot.pointed span{background:var(--gold)}
+#map.far .plot[data-pointed] span{background:var(--gold)}
 
 /* Cargo or passengers: an icon and a word */
 .work{display:inline-flex;align-items:center;gap:4px;margin-top:3px;font-size:12px;font-weight:750;color:#4b3aa0}

@@ -503,9 +503,9 @@ function pointAtPlot() {
   const onDot = pointer && $('map').classList.contains('far') && document.elementFromPoint(...pointer)?.closest('.plot');
   const b = onDot ? nearestPlot(...pointer) : undefined;
   if (pointed === b) return;
-  pointed?.classList.remove('pointed');
+  pointed?.removeAttribute('data-pointed');
   pointed = b;
-  pointed?.classList.add('pointed');
+  pointed?.setAttribute('data-pointed','');
 }
 $('plots').addEventListener('pointermove',e=>{
   if (e.pointerType === 'touch') return;
