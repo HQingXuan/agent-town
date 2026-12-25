@@ -178,9 +178,9 @@ export const TITLES = {
   legend: { name: 'Legend of Sakuragawa', text: 'For reaching every town goal' },
 };
 export const CHOICES = {
-  booth: { name: 'Paint booth', text: 'Repaint any car you own, for free' },
-  livery: { name: 'Team livery', text: 'Repaint every car of one business at once' },
-  council: { name: 'Town council', text: 'Choose from three weekly boosts instead of two' },
+  booth: { name: 'Paint booth', text: 'Repaint any car for free. Choose Manage on the car.' },
+  livery: { name: 'Team livery', text: 'Repaint every car of one business at once. Click the business on the map.' },
+  council: { name: 'Town council', text: 'Choose from three weekly boosts instead of two.' },
 };
 
 // Town projects use up late money. Each is built in three stages, then can be done again in the next set of colors.

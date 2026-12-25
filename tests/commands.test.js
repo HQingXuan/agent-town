@@ -2,8 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as E from '../src/engine.js';
 import { act } from '../src/goals.js';
-import { confirm, plan } from '../src/commands.js';
-import { commandPreview, commandTitle, fleetCommands } from '../src/goals-view.js';
+import { confirm, hires, plan } from '../src/commands.js';
+import { commandPreview, commandTitle, fleetCommands, hireChoices } from '../src/goals-view.js';
 import { perMinute } from '../src/guide.js';
 
 function town() {
@@ -57,6 +57,15 @@ test('buy and assign does both or neither',() => {
   assert.equal(same(t,() => plan(t,{ type: 'hire', model: 'mochi-mini' })).ok,false);
   const broke = town(); broke.cash = 10;
   assert.equal(plan(broke,{ type: 'hire', model: 'mochi-mini' }).ok,false);
+});
+test('the list for one place shows every model, best earner first, and says why one cannot be bought',() => {
+  const t = town(); act(t,{ type: 'build', building: 'bus', plot: 4 }); t.cash = 5000;
+  const list = same(t,() => hires(t,4));
+  assert.equal(list[0].model,'lumbus');
+  assert.ok(list.every((h,i) => !i || h.rate <= list[i-1].rate) && list.some(h => h.error === 'Not enough cash'));
+  const html = hireChoices(t,4);
+  assert.match(html,/data-value="lumbus\/4"/);
+  assert.match(commandPreview(t,plan(t,{ type: 'hire', model: 'lumbus', plot: 4 })),/Bus terminal · 5 · Passengers/);
 });
 test('a preview that no longer holds changes nothing',() => {
   const t = town(), p = plan(t,{ type: 'fill' });

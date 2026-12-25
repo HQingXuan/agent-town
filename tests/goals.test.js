@@ -5,8 +5,9 @@ import { CARS } from '../src/data/cars.js';
 import { PAINTS } from '../src/data/economy.js';
 import { DIVISIONS, PERKS, WEEK } from '../src/data/goals.js';
 import { CHAPTERS, GOALS, LANDMARKS, PROJECTS, PROJECTS_FROM } from '../src/data/ladder.js';
-import { act, activeGoals, can, goalState, ladder, ladderDone, landmarks, paints, progressOf, project, projectBoard, projectPrice, rewardOf, tick, titles, waiting } from '../src/goals.js';
+import { act, activeGoals, can, goalsShown, goalState, ladder, ladderDone, landmarks, paints, progressOf, project, projectBoard, projectPrice, rewardOf, tick, titles, waiting } from '../src/goals.js';
 import { goalNews, goalsPanel, goalStep, paintChoices } from '../src/goals-view.js';
+import { misfit, nextStep } from '../src/guide.js';
 import { prizeFor } from '../src/prizes.js';
 import { rng } from '../src/race.js';
 import { loadTown, regions } from '../src/regions.js';
@@ -166,6 +167,39 @@ test('the goals panel, news and guide step are plain text or escaped markup',() 
   GOALS.push(evil); t.goals.active = [evil.id];
   const bad = goalsPanel(t); GOALS.pop();
   assert.ok(!bad.includes('<img') && !bad.includes('<script') && !bad.includes('"><u>'));
+});
+
+test('races, seasons and sponsors pay the prize that follows income',() => {
+  const t = oldTown(1,['heights','port','valley','bay','onsen','island']);
+  for (const l of t.lots) if (l.type === 'depot') l.type = 'airport';
+  Object.assign(t.season,{ n: 1, sponsor: 'orders', wait: 0 });
+  t.cars.push({ ...t.cars[0], id: 99, model: 'ghost-racer', cond: 100, route: null, up: { engine: 8, turbo: 8, tires: 8, weight: 8, nitro: 8, aero: 8 } });
+  const prize = prizeFor(t), cash = t.cash;
+  assert.ok(prize > DIVISIONS[4].prize);
+  const r = act(t,{ type: 'race', car: 99 }).result;
+  assert.ok(r.won && r.prize === prize && t.cash === cash + prize);
+  t.season.tally.orders = 4;
+  t.orders.push({ id: 90, kind: 'rush', goods: 'x', plot: 1, loads: 1, done: 0, time: 90, left: 90, bonus: 10 });
+  act(t,{ type: 'dispatch', car: 99, order: 90 });
+  let deal; for (let i = 0; i < 90 && deal == null; i++) deal = tick(t,1).payouts.find(p => p.order?.id === 90)?.order.deal;
+  assert.equal(deal,4 * prizeFor(t));
+});
+test('goals wait for the first paid trip, and the guide names one only when nothing else needs attention',() => {
+  const t = start(7);
+  assert.equal(goalsShown(t),false);
+  for (let i = 0; i < 20; i++) tick(t,1);
+  assert.equal(goalsShown(t),true);
+  assert.notDeepEqual(nextStep(t,{ goal: goalStep(t) }),goalStep(t)); // a newcomer still gets the guide's own advice
+  const late = play(start(7),50);
+  late.orders = []; late.wrecks = []; late.offer = null; late.season.wait = 9; late.cars = late.cars.filter(c => c.route != null);
+  assert.equal(misfit(late) ? 'Fleet' : 'Goals',nextStep(late,{ goal: goalStep(late) })[0]);
+});
+test('a repainted car is a new object, because the 3D town only paints cars it has not seen',() => {
+  const t = start(2); goalState(t).done.push('good-as-new');
+  const before = t.cars[0];
+  act(t,{ type: 'repaint', car: 1, paint: PAINTS[4] });
+  assert.notEqual(t.cars[0],before);
+  assert.deepEqual(t.cars[0],{ ...before, paint: PAINTS[4] });
 });
 
 // The long proofs. A rested, unhurried player who only follows the guide and the goals.

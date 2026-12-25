@@ -90,7 +90,8 @@ export function growth(town) {
   return near;
 }
 
-export function nextStep(town, { tab, placing } = {}) {
+// goal: the step to show once nothing else needs attention.
+export function nextStep(town, { tab, placing, goal } = {}) {
   const idle = town.cars.find(c => c.route == null), free = routes(town).some(i => hasRoom(town,i));
   const working = town.cars.filter(c => c.route != null).length, learning = town.districts.length === 1 || town.cars.length < 12; // then the player knows the game
   // Trucks earn little with passengers, so a passenger order is only worth sending them if it can be finished.
@@ -103,7 +104,7 @@ export function nextStep(town, { tab, placing } = {}) {
   if (!has(town,'factory')) return ['Build','Start with a car factory','Your factory sells cars and parks your fleet.','Build factory','choose','factory'];
   if (!town.cars.length) return ['Fleet','Buy your first car','Choose a workhorse for deliveries or a quick car for racing.','Buy car','buyMenu'];
   if (!routes(town).length) return ['Build','Open a delivery route','Build a depot, then assign a car to start earning.','Build depot','choose','depot'];
-  if (town.offer) return ['Week','Week ' + town.week + ': choose a boost','Pick one of two. It lasts for the rest of this town.','Choose','weekMenu'];
+  if (town.offer) return ['Week','Week ' + town.week + ': choose a boost',`Pick one of ${town.offer.length > 2 ? 'three' : 'two'}. It lasts for the rest of this town.`,'Choose','weekMenu'];
   const race = town.season.wait === 0 && tab !== 'Race' && ['Race','Race day against ' + TEAMS[town.season.round].town,DIVISIONS[town.season.div].name + ' · Round ' + (town.season.round+1) + ' of ' + ROUNDS + '. Any car can go. A working one returns to its route.','Go to race','tab','Race'];
   if (race && working >= 6) return race;
   if (idle && free) return ['Fleet','Put a car to work','Choose a business for ' + carName(idle) + '. Deliveries repeat until you recall it.','Assign route','route',idle.id];
@@ -123,5 +124,5 @@ export function nextStep(town, { tab, placing } = {}) {
   if (wrong) return ['Fleet','Move ' + carName(wrong.car),`It would earn about ${money(Math.round(wrong.gain))}/min more with ${WORK[wrong.work].toLowerCase()} at your ${BUILDINGS[town.lots[wrong.plot].type].name.toLowerCase()}.`,'Change route','route',wrong.car.id];
   if (grow) return grow.step;
   if (idle) return ['Build','Add delivery capacity','Select a business on the map to expand it, or build another.','Build','tab','Build'];
-  return ['Fleet','Your fleet is working','Each completed round trip pays automatically.','View fleet','tab','Fleet'];
+  return goal ?? ['Fleet','Your fleet is working','Each completed round trip pays automatically.','View fleet','tab','Fleet'];
 }

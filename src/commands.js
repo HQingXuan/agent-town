@@ -49,6 +49,9 @@ const PLANS = {
       steps: [{ type: 'buy', model, paint },{ type: 'assign', car: town.nextId, plot: best.plot }] };
   },
 };
+// What each model would cost and earn at one place, best earner first.
+export const hires = (town,plot) => Object.keys(CARS).filter(m => !CARS[m].barn).map(model => ({ ...plan(town,{ type: 'hire', model, plot }), model,
+  cost: carCost(town,model), rate: perMinute(town,{ model, cond: 100, up: {} },plot) })).sort((a,b) => b.rate - a.rate || a.cost - b.cost);
 // ask: { type: 'fill' }, { type: 'repair' } or { type: 'hire', model, paint, plot }. Changes nothing.
 export function plan(town,ask) {
   const p = Object.hasOwn(PLANS,ask.type) ? PLANS[ask.type](town,ask) : no('Unknown command');

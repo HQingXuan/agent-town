@@ -34,6 +34,8 @@ export function waiting(town) {
   return undone(town).filter(g => g.chapter <= chapter && !s.active.includes(g.id)).sort((a,b) => s.later.indexOf(a.id) - s.later.indexOf(b.id));
 }
 export const activeGoals = town => goalState(town).active.map(goalById);
+// Goals stay out of a newcomer's way until the first trip has paid.
+export const goalsShown = town => goalState(town).done.length > 0 || town.cars.some(c => c.earned);
 export const progressOf = (town,g) => { goalState(town); return Math.min(g.need,g.count(town)); };
 
 // ---------- rewards, all derived from the goals reached ----------
@@ -118,7 +120,8 @@ function own(town,a) {
       if (!paints(town).includes(a.paint)) return no('Unknown paint');
       const cars = a.type === 'repaint' ? town.cars.filter(c => c.id === a.car) : engine.workers(town,a.plot);
       if (!cars.length) return no(a.type === 'repaint' ? 'Select a car you own' : 'No cars work here');
-      for (const c of cars) c.paint = a.paint;
+      // A new object, because the 3D town paints a car only when it first sees it.
+      for (const c of cars) town.cars[town.cars.indexOf(c)] = { ...c, paint: a.paint };
       return { ok: true };
     }
   }
