@@ -17,7 +17,7 @@ export const ORDERS = {
     goods: ['championship trophies', 'golden maneki-neko', 'crown jewels', 'museum teapots'] },
   concert: { name: 'Concert crowd', needs: 'Any car', mult: 3, work: 'people', group: 4, fits: () => true,
     goods: ['the lantern festival', 'the brass band final', 'the fireworks night', 'the drum contest', 'the open-air opera'] },
-  school: { name: 'School trip', needs: 'Bus', mult: 4, work: 'people', group: 24, fits: c => fit(c.model).seats >= 24,
+  school: { name: 'School trip', needs: 'Bus, 24 seats', mult: 4, work: 'people', group: 24, fits: c => fit(c.model).seats >= 24,
     goods: ['the aquarium', 'the castle ruins', 'the space museum', 'the strawberry farm'] },
   flight: { name: 'Airport run', needs: '120+ hp per tonne', mult: 5, work: 'people', group: 2, fits: swift,
     goods: ['the last flight', 'the island hopper', 'the sunrise flight', 'the snow festival charter'] },

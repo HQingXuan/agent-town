@@ -8,9 +8,9 @@ export const BUILDINGS = {
   freight: { name: 'Freight terminal', cost: 1500, color: '#8a6cdf', pay: 150, seconds: 18, job: 'Freight', work: 'cargo' },
   airport: { name: 'Air cargo hub', cost: 3500, color: '#229dbb', pay: 240, seconds: 20, job: 'Air cargo', work: 'cargo' },
   // Places for passengers. Cars whose shape is in suits earn 25% more there.
-  taxi: { name: 'Taxi stand', cost: 350, color: '#f5c542', pay: 40, seconds: 10, job: 'Taxi rides', work: 'people', suits: ['kei', 'hatch', 'sedan'], best: 'small cars' },
+  taxi: { name: 'Taxi stand', cost: 360, color: '#f5c542', pay: 40, seconds: 10, job: 'Taxi rides', work: 'people', suits: ['kei', 'hatch', 'sedan'], best: 'small cars' },
   bus: { name: 'Bus terminal', cost: 1500, color: '#e86f9a', pay: 130, seconds: 16, job: 'Bus lines', work: 'people', suits: ['bus'], best: 'buses' },
-  hotel: { name: 'Grand hotel', cost: 3800, color: '#7a3b5e', pay: 240, seconds: 20, job: 'Hotel guests', work: 'people', suits: ['limo', 'coupe', 'muscle', 'super'], best: 'limos and sports cars' },
+  hotel: { name: 'Grand hotel', cost: 4500, color: '#7a3b5e', pay: 225, seconds: 20, job: 'Hotel guests', work: 'people', suits: ['limo', 'coupe', 'muscle', 'super'], best: 'limos and sports cars' },
 };
 export const PARTS = {
   engine: { label: 'Engine', cost: 150, effect: '+8% base power' },
@@ -30,7 +30,7 @@ const truck = { cargo: 1.5, people: .5, seats: 2 }, small = { cargo: 1, people: 
 const FITS = {
   semi: { ...truck, cargo: 2 }, pickup: truck, van: truck, monster: truck, suv: { ...truck, cargo: 1.4, seats: 4 },
   kei: small, hatch: small, sedan: small, coupe: sports, muscle: sports, super: sports,
-  bus: { cargo: .75, people: 1.5, seats: 24 }, limo: { cargo: 1, people: 1.6, seats: 6 },
+  bus: { cargo: .75, people: 1.5, seats: 24 }, limo: { cargo: 1, people: 1.7, seats: 6 },
 };
 export const fit = model => FITS[CARS[model].shape];
 export const suits = (model, type) => !!BUILDINGS[type].suits?.includes(CARS[model].shape);
