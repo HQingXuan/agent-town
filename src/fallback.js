@@ -1,3 +1,5 @@
+import { landmarks } from './goals.js';
+import { locations } from './landmarks.js';
 import { position, PARKED_LENGTH } from './map.js';
 import { plotAt, heights, port, regionAt, regions, townCamera } from './regions.js';
 import { BUILDINGS } from './data/economy.js';
@@ -149,6 +151,19 @@ export function create2D(canvas) {
     }
     return c.toDataURL();
   }
+  // A little enamel star at each earned site. For pairs and rows, pin one
+  // member rather than the center of the road between them.
+  let markers=[];
+  function sync(town) {
+    markers=town.goals ? landmarks(town).map(({id,region})=>{
+      if(id==='flower-beds') return [58,11];
+      if(id==='stone-lions') return [73,-19];
+      if(id==='start-gate') return [-159,12];
+      const [x,z]=locations[id];
+      // The flat map ends at -111 until the northern districts open.
+      return [x,region==='center' ? Math.max(-106,z) : z];
+    }) : [];
+  }
   function draw(town) {
     ctx.setTransform(4*zoom,0,0,4*zoom,656-4*cx*zoom,444-4*cz*zoom);
     outskirts(ctx);
@@ -166,6 +181,15 @@ export function create2D(canvas) {
       ctx.fillStyle = BUILDINGS[lot.type].color; ctx.fillRect(x-22,y-12,44,16);
       ctx.fillStyle = '#ffffff36'; ctx.fillRect(x-22,y-12,44,7);
     });
+    for(const [x,z] of markers) {
+      ctx.fillStyle='#25344c'; ctx.beginPath(); ctx.arc(x,z,3.57,0,2*Math.PI); ctx.fill();
+      ctx.fillStyle='#ffca43'; ctx.beginPath();
+      for(let i=0;i<10;i++) {
+        const a=i*Math.PI/5, r=i%2?1.43:3.07;
+        ctx.lineTo(x+r*Math.sin(a),z-r*Math.cos(a));
+      }
+      ctx.fill();
+    }
     town.cars.forEach((c,i) => {
       const p = position(town,c,i);
       const {shape} = CARS[c.model];
@@ -182,5 +206,5 @@ export function create2D(canvas) {
     }
     return c.toDataURL();
   }
-  return { draw, thumbnail, setCamera, preview, sync() {}, project: (x,z) => [50 + (x-cx)*zoom/3.28, 50 + (z-cz)*zoom/2.22] };
+  return { draw, thumbnail, setCamera, preview, sync, project: (x,z) => [50 + (x-cx)*zoom/3.28, 50 + (z-cz)*zoom/2.22] };
 }
